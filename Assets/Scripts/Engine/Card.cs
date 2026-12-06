@@ -35,6 +35,8 @@ namespace Lullbreakers.Engine
         public bool Unplayable;
         public bool Burn;
         public bool Smash;
+        /// <summary>La carte peut ouvrir un choix en jouant ; Faster! ne la rejoue pas.</summary>
+        public bool Choice;
         public bool Taunt;
         /// <summary>`Dismissable` : jouable seulement sur un ennemi non boss ayant DismissMaxVoice ou moins.</summary>
         public bool Dismissable;
