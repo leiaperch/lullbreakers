@@ -25,6 +25,8 @@ namespace Lullbreakers.Engine
         public int Cost;
         /// <summary>Coût quand le champion est en Loud, s'il diffère.</summary>
         public int? LoudCost;
+        /// <summary>Remise de coût par carte défaussée ce tour (Coldwave).</summary>
+        public int DiscountPerDiscard;
         public CardType Type;
         public Rarity Rarity;
         public TargetMode Target;

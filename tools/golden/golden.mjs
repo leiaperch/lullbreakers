@@ -1,6 +1,6 @@
 /**
  * Exporte des traces de combat du moteur JS du prototype (lecture seule) vers
- * Assets/Tests/Engine/Golden/rasp-traces.json. Les tests EditMode rejouent les mêmes
+ * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena). Les tests EditMode rejouent les mêmes
  * scénarios en C# et comparent ligne à ligne.
  *
  * Usage : node tools/golden/golden.mjs [chemin du dossier proto]
@@ -19,7 +19,8 @@ const { Rng } = await engine('rng.js');
 const { ENCOUNTER_POOLS } = await engine('enemies.js');
 const { CHAMPIONS } = await engine('cards.js');
 
-const OUT = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden', 'rasp-traces.json');
+const OUT_DIR = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden');
+const CHAMPION_IDS = ['rasp', 'keena'];
 const SCENARIO_COUNT = 40;
 const MAX_STEPS = 400;
 const MAX_TURNS = 60;
@@ -43,6 +44,23 @@ function barText(bar) {
   return `len${bar.length} [${notes}] s[${bar.silences.join(',')}] h[${bar.hums.join(',')}] ${bar.ally ?? '-'} fe${bar.feedbackEnd ?? '-'} fb${bar.fullBar ? 1 : 0}`;
 }
 
+/** Champs de joueur déjà écrits en clair dans le digest ; le reste vient du kit du champion. */
+const PLAYER_BASE_KEYS = new Set([
+  'voice', 'maxVoice', 'brace', 'mute', 'beats', 'spent', 'slots', 'lull', 'accentNext', 'feedback', 'feedbackMax', 'posture',
+]);
+const CHAMPION_BASE_KEYS = new Set(['id']);
+
+const sortedKeys = (obj, skip) => Object.keys(obj).filter((k) => !skip.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** Champs propres au champion, clés triées, `joueur.clé=valeur` puis `champion.clé=valeur` ; vide pour Rasp. */
+function extrasText(s) {
+  const parts = [
+    ...sortedKeys(s.player, PLAYER_BASE_KEYS).map((k) => `player.${k}=${s.player[k]}`),
+    ...sortedKeys(s.champion, CHAMPION_BASE_KEYS).map((k) => `champion.${k}=${s.champion[k]}`),
+  ];
+  return parts.length ? ` | ex ${parts.join(',')}` : '';
+}
+
 function digest(combat) {
   const s = combat.snapshot();
   const p = s.player;
@@ -54,7 +72,7 @@ function digest(combat) {
   const choice = s.choice ? `${s.choice.kind}:${s.choice.options.join(',')}` : '-';
   return `${s.state} t${s.turn} v${p.voice}/${p.maxVoice} b${p.brace} m${p.mute} f${p.feedback} ${p.posture} bt${p.beats} sp${p.spent} sl${p.slots} lu${p.lull} ac${p.accentNext}`
     + ` | hand ${hand} | pile ${s.piles.draw}/${s.piles.discard}/${s.piles.burn}`
-    + ` | an ${s.anthems.map((c) => c.id).join(',')} | al ${ally} | en ${enemies} | ch ${choice}`;
+    + ` | an ${s.anthems.map((c) => c.id).join(',')} | al ${ally} | en ${enemies} | ch ${choice}${extrasText(s)}`;
 }
 
 function line(action, result, bar, combat) {
@@ -78,10 +96,10 @@ function nextAction(combat, mode, botRng) {
   return { kind: 'play', card, enemy };
 }
 
-function buildScenario(index) {
+function buildScenario(championId, index) {
   const seed = index + 1;
   const plan = new Rng(seed + PLAN_SEED_OFFSET);
-  const champion = CHAMPIONS.rasp;
+  const champion = CHAMPIONS[championId];
   const rewards = plan.int(MAX_REWARDS + 1);
   const deck = [...champion.starterDeck];
   for (let i = 0; i < rewards; i++) deck.push(plan.pick(champion.rewardPool));
@@ -89,7 +107,7 @@ function buildScenario(index) {
   const enemies = plan.pick(pool);
   const mode = index % 2 === 0 ? 'random' : 'greedy';
   const voice = index % 5 === 0 ? LONG_VOICE : 60;
-  return { name: `rasp-${seed}`, seed, champion: 'rasp', voice, deck, enemies, mode, botSeed: seed + BOT_SEED_OFFSET };
+  return { name: `${championId}-${seed}`, seed, champion: championId, voice, deck, enemies, mode, botSeed: seed + BOT_SEED_OFFSET };
 }
 
 function runScenario(sc) {
@@ -117,8 +135,12 @@ function runScenario(sc) {
   return { ...sc, enemies: sc.enemies, result: combat.result ?? 'unfinished', lines };
 }
 
-const scenarios = Array.from({ length: SCENARIO_COUNT }, (_, i) => runScenario(buildScenario(i)));
-mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(OUT, `${JSON.stringify({ source: 'roguelike-cartes/proto/src/engine', scenarios }, null, 1)}\n`);
-const results = scenarios.reduce((acc, s) => ({ ...acc, [s.result]: (acc[s.result] ?? 0) + 1 }), {});
-console.log(`${scenarios.length} scénarios, ${scenarios.reduce((n, s) => n + s.lines.length, 0)} lignes`, results);
+function exportChampion(championId) {
+  const scenarios = Array.from({ length: SCENARIO_COUNT }, (_, i) => runScenario(buildScenario(championId, i)));
+  mkdirSync(OUT_DIR, { recursive: true });
+  writeFileSync(join(OUT_DIR, `${championId}-traces.json`), `${JSON.stringify({ source: 'roguelike-cartes/proto/src/engine', scenarios }, null, 1)}\n`);
+  const results = scenarios.reduce((acc, s) => ({ ...acc, [s.result]: (acc[s.result] ?? 0) + 1 }), {});
+  console.log(`${championId} : ${scenarios.length} scénarios, ${scenarios.reduce((n, s) => n + s.lines.length, 0)} lignes`, results);
+}
+
+CHAMPION_IDS.forEach(exportChampion);

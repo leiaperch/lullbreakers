@@ -39,13 +39,15 @@ namespace Lullbreakers.Engine.Tests
         private const int MaxSteps = 400;
         private const int MaxTurns = 60;
         private const int EarlyEndOneIn = 6;
-        private const string GoldenFileName = "Golden/rasp-traces.json";
+        private static readonly string[] Champions = { "rasp", "keena" };
+        private static readonly string[] LegacyExtras = { "feedback", "feedbackMax", "posture" };
 
-        private static string GoldenPath([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here), GoldenFileName);
+        private static string GoldenPath(string champion, [CallerFilePath] string here = "") =>
+            Path.Combine(Path.GetDirectoryName(here), "Golden", $"{champion}-traces.json");
 
-        private static GoldenScenario[] Load()
+        private static GoldenScenario[] Load(string champion)
         {
-            string json = File.ReadAllText(GoldenPath());
+            string json = File.ReadAllText(GoldenPath(champion));
 #if UNITY_2018_1_OR_NEWER
             return UnityEngine.JsonUtility.FromJson<GoldenFile>(json).scenarios;
 #else
@@ -53,20 +55,21 @@ namespace Lullbreakers.Engine.Tests
 #endif
         }
 
-        public static IEnumerable<string> ScenarioNames() => Load().Select(s => s.name);
+        public static IEnumerable<TestCaseData> ScenarioNames() =>
+            Champions.SelectMany(champion => Load(champion).Select(s => new TestCaseData(champion, s.name)));
 
-        [Test]
-        public void TheGoldenFileHoldsEveryScenario()
+        [TestCaseSource(nameof(Champions))]
+        public void TheGoldenFileHoldsEveryScenario(string champion)
         {
-            var scenarios = Load();
+            var scenarios = Load(champion);
             Assert.AreEqual(40, scenarios.Length);
             Assert.IsTrue(scenarios.All(s => s.lines.Length > 1));
         }
 
         [TestCaseSource(nameof(ScenarioNames))]
-        public void ReplayMatchesTheJsEngine(string name)
+        public void ReplayMatchesTheJsEngine(string champion, string name)
         {
-            var scenario = Load().First(s => s.name == name);
+            var scenario = Load(champion).First(s => s.name == name);
             var played = Replay(scenario, out string result);
             for (int i = 0; i < Math.Min(played.Count, scenario.lines.Length); i++)
             {
@@ -155,7 +158,24 @@ namespace Lullbreakers.Engine.Tests
             string anthems = string.Join(",", s.Anthems.Select(c => c.Id));
             return $"{s.State} t{s.Turn} v{p.Voice}/{p.MaxVoice} b{p.Brace} m{p.Mute} f{p.Extras["feedback"]} {p.Extras["posture"]} bt{p.Beats} sp{p.Spent} sl{p.Slots} lu{p.Lull} ac{p.AccentNext}"
                 + $" | hand {hand} | pile {s.Piles.Draw}/{s.Piles.Discard}/{s.Piles.Burn}"
-                + $" | an {anthems} | al {ally} | en {enemies} | ch {choice}";
+                + $" | an {anthems} | al {ally} | en {enemies} | ch {choice}{ExtrasText(s)}";
+        }
+
+        private static string Plain(object value) => value switch
+        {
+            bool b => b ? "true" : "false",
+            double d => Num(d),
+            _ => Convert.ToString(value, CultureInfo.InvariantCulture),
+        };
+
+        private static IEnumerable<string> SortedPairs(string prefix, IReadOnlyDictionary<string, object> fields, params string[] skip) =>
+            fields.Keys.Where(k => !skip.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).Select(k => $"{prefix}.{k}={Plain(fields[k])}");
+
+        /// <summary>Champs propres au champion, clés triées ; vide pour Rasp. Miroir de extrasText dans golden.mjs.</summary>
+        private static string ExtrasText(Snapshot s)
+        {
+            var parts = SortedPairs("player", s.Player.Extras, LegacyExtras).Concat(SortedPairs("champion", s.Champion, "id")).ToList();
+            return parts.Count == 0 ? "" : $" | ex {string.Join(",", parts)}";
         }
 
         private static string Line(string action, ActionResult result, Bar bar, Combat combat)

@@ -6,7 +6,7 @@ namespace Lullbreakers.Engine
 {
     /// <summary>
     /// Cartes communes (Hit, Cover, Static) et registre des cartes de chaque champion.
-    /// Lot 1 : seul Rasp est enregistré ; les cinq autres champions s'ajoutent à `Champions`.
+    /// Rasp et Keena sont enregistrés ; les quatre autres champions s'ajoutent à `Champions`.
     /// </summary>
     public static class Cards
     {
@@ -41,13 +41,14 @@ namespace Lullbreakers.Engine
         public static readonly IReadOnlyDictionary<string, ChampionDef> Champions = new Dictionary<string, ChampionDef>
         {
             { "rasp", RaspChampion.Def },
+            { "keena", KeenaChampion.Def },
         };
 
         public static readonly IReadOnlyDictionary<string, CardDef> ById = Build();
 
         private static IReadOnlyDictionary<string, CardDef> Build()
         {
-            var defs = Common.Concat(RaspChampion.Def.Cards).Concat(StatusCards).ToList();
+            var defs = Common.Concat(Champions.Values.SelectMany(c => c.Cards)).Concat(StatusCards).ToList();
             var byId = new Dictionary<string, CardDef>();
             foreach (var def in defs)
             {
