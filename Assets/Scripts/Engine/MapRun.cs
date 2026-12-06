@@ -1,0 +1,366 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Lullbreakers.Engine
+{
+    public static class MapStage
+    {
+        public const string Crossroad = "crossroad";
+        public const string Combat = "combat";
+        public const string Reward = "reward";
+        public const string Campfire = "campfire";
+        /// <summary>Receleur : l'étape existe, son contenu reste à décider ; elle se traverse sans effet.</summary>
+        public const string Fence = "fence";
+        /// <summary>Événement : même statut que le receleur.</summary>
+        public const string Event = "event";
+        public const string End = "end";
+    }
+
+    /// <summary>Une étape traversée, dans l'ordre : la setlist de la run.</summary>
+    public sealed class PathStep
+    {
+        public int District;
+        public StepType Type;
+    }
+
+    /// <summary>
+    /// La run en carte : par quartier, N carrefours à 2 ou 3 portes, un feu de camp imposé, le boss ; trois quartiers.
+    /// Le moteur seul, sans écran. La run du prototype à trois combats reste dans `Run`.
+    /// </summary>
+    public sealed class MapRun
+    {
+        /// <summary>Appliqué à la graine : le tirage des portes laisse intact celui des récompenses et des combats.</summary>
+        public const uint DoorSalt = 0x3a9c11;
+        /// <summary>Cartes d'un champion qu'un allié peut proposer : celles du pool de type Ally.</summary>
+        private const int AllyChoices = Constants.RewardChoices;
+        /// <summary>
+        /// TODO(pools-quartiers) : les quartiers 2 et 3 n'ont pas de pools de rencontres ; tous réutilisent
+        /// les pools du prototype, un lot par type d'étape (ordinaire, élite, boss).
+        /// </summary>
+        private const int OrdinaryPool = 0;
+        private const int ElitePool = 1;
+        private const int BossPool = 2;
+
+        private readonly MapConfig _config;
+        private readonly uint _seed;
+        private readonly ChampionDef _champion;
+        private readonly Rng _rng;
+        private readonly Rng _doorRng;
+        private readonly Rng _encounterRng;
+        private List<DeckEntry> _deck;
+        private int _deckSeq;
+        private readonly List<string> _smashedIds = new List<string>();
+        private readonly List<PathStep> _path = new List<PathStep>();
+        private readonly List<TrackEvent> _track = new List<TrackEvent>();
+
+        private string _stage;
+        private int _district;
+        private int _crossroad;
+        private int _eliteCrossroad;
+        private bool _previousHadFence;
+        private List<Door> _doors = new List<Door>();
+        private Door _door;
+        private StepType _stepType;
+        private bool _forcedCampfire;
+        private bool _campfireDone;
+        private Combat _combat;
+        private int _combats;
+        private List<string> _rewardChoices = new List<string>();
+        private int _gold;
+        private int _voice;
+        private int _maxVoice;
+        private string _result;
+
+        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null)
+        {
+            _config = config ?? MapConfig.Default;
+            _seed = seed;
+            _champion = Cards.ChampionOf(champion);
+            _rng = new Rng(seed);
+            _doorRng = new Rng(seed ^ DoorSalt);
+            _encounterRng = new Rng(seed ^ Run.EncounterSalt);
+            _deck = (deck ?? _champion.StarterDeck).Select(Entry).ToList();
+            _maxVoice = Math.Max(Constants.MaxVoice, startVoice ?? 0);
+            _voice = startVoice ?? Constants.StartVoice;
+            _gold = _config.StartGold;
+            _district = 0;
+            BeginDistrict();
+        }
+
+        public uint Seed => _seed;
+        public string Champion => _champion.Id;
+        public MapConfig Config => _config;
+        public string Stage => _stage;
+        public int District => _district;
+        /// <summary>Position du carrefour courant, à partir de 1 ; hors d'un carrefour, celle du dernier traversé.</summary>
+        public int Crossroad => _crossroad;
+        public IReadOnlyList<Door> Doors => _doors;
+        public StepType StepType => _stepType;
+        public Combat Combat => _combat;
+        public int CombatsPlayed => _combats;
+        public int Voice => _voice;
+        public int MaxVoice => _maxVoice;
+        public int Gold => _gold;
+        public string Result => _result;
+        public bool CampfireDone => _campfireDone;
+        public bool ForcedCampfire => _forcedCampfire;
+        /// <summary>Récompense de la porte à réclamer : null quand ce n'est pas l'étape Reward.</summary>
+        public Door PendingReward => _stage == MapStage.Reward ? _door : null;
+        public IReadOnlyList<string> RewardChoices => _rewardChoices;
+        public IReadOnlyList<PathStep> Path => _path;
+        public IReadOnlyList<TrackEvent> Track => _track;
+        public IReadOnlyList<string> SmashedIds => _smashedIds.ToList();
+        public IReadOnlyList<DeckEntry> Deck => _deck.Select(c => new DeckEntry { Uid = c.Uid, Id = c.Id, Name = Cards.ById[c.Id].Name }).ToList();
+        /// <summary>Carrefour où l'élite est garantie dans le quartier courant.</summary>
+        public int EliteCrossroad => _eliteCrossroad;
+
+        // ---- carrefour ------------------------------------------------------
+
+        public bool ChooseDoor(int index)
+        {
+            if (_stage != MapStage.Crossroad || index < 0 || index >= _doors.Count) return false;
+            _door = _doors[index];
+            _stepType = _door.Type;
+            _forcedCampfire = false;
+            EnterStep(_door.Type);
+            return true;
+        }
+
+        // ---- combat ---------------------------------------------------------
+
+        /// <summary>À appeler une fois le combat fini : reporte la Voice, verse l'or, puis ouvre la récompense ou l'étape suivante.</summary>
+        public bool FinishCombat()
+        {
+            if (_stage != MapStage.Combat || _combat.Result == null) return false;
+            _voice = _combat.Voice;
+            if (_combat.Result == "lost")
+            {
+                _result = "defeat";
+                _stage = MapStage.End;
+                return true;
+            }
+            RemoveSmashed(_combat.Smashed);
+            if (_stepType == StepType.Boss) FinishBoss();
+            else
+            {
+                if (_stepType == StepType.Elite) _gold += _config.EliteGold;
+                OpenReward();
+            }
+            return true;
+        }
+
+        private void FinishBoss()
+        {
+            _gold += _config.BossGold;
+            _district += 1;
+            if (_district >= _config.DistrictCount)
+            {
+                _result = "victory";
+                _stage = MapStage.End;
+            }
+            else BeginDistrict();
+        }
+
+        // ---- récompense -----------------------------------------------------
+
+        /// <summary>Réclame la récompense de la porte. Carte ou allié : `cardId` parmi les choix, ou null pour refuser. Or et Voice : sans argument.</summary>
+        public bool ClaimReward(string cardId = null)
+        {
+            if (_stage != MapStage.Reward) return false;
+            switch (_door.Reward)
+            {
+                case RewardKind.Gold: _gold += _door.Amount; break;
+                case RewardKind.Voice:
+                    _maxVoice += _config.VoiceMaxBonus;
+                    _voice = Math.Min(_maxVoice, _voice + _door.Amount);
+                    break;
+                case RewardKind.Card:
+                case RewardKind.Ally:
+                    if (cardId != null)
+                    {
+                        if (!_rewardChoices.Contains(cardId)) return false;
+                        _deck.Add(Entry(cardId));
+                    }
+                    break;
+            }
+            Advance();
+            return true;
+        }
+
+        // ---- feu de camp ----------------------------------------------------
+
+        /// <summary>Rest : rend RestPercent de la Voice maximale.</summary>
+        public bool Rest()
+        {
+            if (!CanUseCampfire()) return false;
+            _voice = Math.Min(_maxVoice, _voice + _maxVoice * _config.RestPercent / 100);
+            _campfireDone = true;
+            return true;
+        }
+
+        /// <summary>Cut : retire du deck toutes les copies d'une carte.</summary>
+        public bool Cut(string cardId)
+        {
+            if (!CanUseCampfire() || !_deck.Any(c => c.Id == cardId)) return false;
+            _deck = _deck.Where(c => c.Id != cardId).ToList();
+            _campfireDone = true;
+            return true;
+        }
+
+        public int FullRestCost => _maxVoice * _config.FullRestCostFactor;
+
+        /// <summary>Full Rest : toute la Voice contre de l'or.</summary>
+        public bool FullRest()
+        {
+            if (!CanUseCampfire() || _gold < FullRestCost) return false;
+            _gold -= FullRestCost;
+            _voice = _maxVoice;
+            _campfireDone = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Le Rehearse du prototype : retire une carte du deck. Il a quitté le feu de camp et n'est branché sur aucune étape,
+        /// le code est gardé pour le receleur ou une autre étape qui le reprendra.
+        /// </summary>
+        public bool Rehearse(string uid)
+        {
+            int before = _deck.Count;
+            _deck = _deck.Where(c => c.Uid != uid).ToList();
+            return _deck.Count < before;
+        }
+
+        public bool LeaveCampfire()
+        {
+            if (_stage != MapStage.Campfire || !_campfireDone) return false;
+            if (_forcedCampfire) StartBoss();
+            else Advance();
+            return true;
+        }
+
+        // ---- receleur et événement : étapes vides ---------------------------
+
+        /// <summary>Traverse un receleur ou un événement sans effet, en attendant la décision de contenu.</summary>
+        public bool LeaveStep()
+        {
+            if (_stage != MapStage.Fence && _stage != MapStage.Event) return false;
+            Advance();
+            return true;
+        }
+
+        // ---- mécanique ------------------------------------------------------
+
+        private void EnterStep(StepType type)
+        {
+            _path.Add(new PathStep { District = _district, Type = type });
+            switch (type)
+            {
+                case StepType.Combat: StartCombat(OrdinaryPool); break;
+                case StepType.Elite: StartCombat(ElitePool); break;
+                case StepType.Campfire: _campfireDone = false; _stage = MapStage.Campfire; break;
+                case StepType.Fence: _stage = MapStage.Fence; break;
+                case StepType.Event: _stage = MapStage.Event; break;
+            }
+        }
+
+        private bool CanUseCampfire() => _stage == MapStage.Campfire && !_campfireDone;
+
+        private void OpenReward()
+        {
+            _rewardChoices = new List<string>();
+            if (_door.Reward == RewardKind.Card) _rewardChoices = Run.DrawCards(_champion, _rng);
+            if (_door.Reward == RewardKind.Ally) _rewardChoices = DrawAllies();
+            _stage = MapStage.Reward;
+        }
+
+        /// <summary>Jusqu'à AllyChoices alliés distincts du pool du champion.</summary>
+        private List<string> DrawAllies()
+        {
+            var pool = _champion.RewardPool.Where(id => Cards.ById[id].Type == CardType.Ally).ToList();
+            var picks = new List<string>();
+            while (picks.Count < AllyChoices && pool.Count > 0)
+            {
+                string pick = _rng.Pick(pool);
+                picks.Add(pick);
+                pool.Remove(pick);
+            }
+            return picks;
+        }
+
+        private void Advance()
+        {
+            if (_crossroad >= _config.CrossroadsPerDistrict) StartForcedCampfire();
+            else BeginCrossroad();
+        }
+
+        private void BeginDistrict()
+        {
+            _crossroad = 0;
+            _previousHadFence = false;
+            _eliteCrossroad = MapDoors.PickEliteCrossroad(_config, _doorRng);
+            BeginCrossroad();
+        }
+
+        private void BeginCrossroad()
+        {
+            _crossroad += 1;
+            _doors = MapDoors.Draw(_config, _doorRng, _crossroad, _previousHadFence, _eliteCrossroad);
+            _previousHadFence = _doors.Any(d => d.Type == StepType.Fence);
+            _stage = MapStage.Crossroad;
+        }
+
+        private void StartForcedCampfire()
+        {
+            _forcedCampfire = true;
+            _campfireDone = false;
+            _stepType = StepType.Campfire;
+            _path.Add(new PathStep { District = _district, Type = StepType.Campfire });
+            _stage = MapStage.Campfire;
+        }
+
+        private void StartBoss()
+        {
+            _forcedCampfire = false;
+            _stepType = StepType.Boss;
+            _path.Add(new PathStep { District = _district, Type = StepType.Boss });
+            StartCombat(BossPool);
+        }
+
+        private void StartCombat(int pool)
+        {
+            int fight = _combats;
+            _combats += 1;
+            var enemies = _encounterRng.Pick(Enemies.EncounterPools[pool]);
+            _combat = new Combat(new CombatOptions
+            {
+                Rng = _rng,
+                Champion = _champion.Id,
+                Deck = _deck.Select(c => new DeckCard(c.Id, c.Uid)).ToList(),
+                RunDeckSize = _deck.Count,
+                SmashedBefore = _smashedIds.ToList(),
+                Enemies = enemies.Select(id => new EnemySpec(id)).ToList(),
+                Voice = _voice,
+                MaxVoice = _maxVoice,
+                OnTrack = item => _track.Add(new TrackEvent { Kind = item.Kind, Bar = item.Bar, Sound = item.Sound, Coverage = item.Coverage, Fight = fight }),
+            });
+            _stage = MapStage.Combat;
+        }
+
+        private DeckEntry Entry(string id)
+        {
+            _deckSeq += 1;
+            return new DeckEntry { Uid = $"k{_deckSeq}", Id = id };
+        }
+
+        private void RemoveSmashed(IReadOnlyList<string> uids)
+        {
+            foreach (string uid in uids)
+            {
+                var card = _deck.FirstOrDefault(c => c.Uid == uid);
+                if (card != null) _smashedIds.Add(card.Id);
+            }
+            _deck = _deck.Where(c => !uids.Contains(c.Uid)).ToList();
+        }
+    }
+}

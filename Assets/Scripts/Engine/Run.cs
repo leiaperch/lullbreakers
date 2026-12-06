@@ -156,14 +156,15 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Tire RewardChoices cartes distinctes : une rareté au poids, puis une carte de cette rareté.</summary>
-        public List<string> DrawRewards(Rng rng = null)
+        public List<string> DrawRewards(Rng rng = null) => DrawCards(_champion, rng ?? _rng);
+
+        public static List<string> DrawCards(ChampionDef champion, Rng rng)
         {
-            rng = rng ?? _rng;
             var chosen = new List<string>();
             while (chosen.Count < Constants.RewardChoices)
             {
                 var rarity = rng.Weighted(Constants.RarityWeights);
-                var options = _champion.RewardPool.Where(id => Cards.ById[id].Rarity == rarity && !chosen.Contains(id)).ToList();
+                var options = champion.RewardPool.Where(id => Cards.ById[id].Rarity == rarity && !chosen.Contains(id)).ToList();
                 if (options.Count > 0) chosen.Add(rng.Pick(options));
             }
             return chosen;
