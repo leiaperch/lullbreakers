@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+
+namespace Lullbreakers.Engine
+{
+    /// <summary>Valeurs de réglage lues par le moteur, l'interface ou l'audio. Portées telles quelles de constants.js.</summary>
+    public static class Constants
+    {
+        public const int StartVoice = 60;
+        public const int MaxVoice = 60;
+        public const int BeatsPerTurn = 4;
+        public const int HandSize = 5;
+        public const int FullBarMinSpend = 4;
+        public const int AccentDraw = 1;
+
+        public const int FeedbackMax = 10;
+        public const int GoLoudMultiplier = 2;
+        public const int OverloadFactor = 2;
+        public const int EverySpeakerReleases = 2;
+        public const int QuietPlayFeedback = 1;
+
+        public const double CrackFactor = 1.5;
+        public const double MuteFactor = 0.75;
+        public const double MuffleFactor = 0.5;
+        public const int LullMaxPerTurn = 2;
+
+        public const int AllyTargetOneIn = 3;
+        public const int WhistleMaxCalls = 2;
+        public const int EvictionStaticCount = 2;
+        public const int BailiffEvictionBelow = 60;
+
+        public const int RestHeal = 18;
+        public const int RewardChoices = 3;
+
+        public const int LogLimit = 80;
+
+        /// <summary>Taille maximale d'une main quand un effet y ajoute une carte ; le surplus part à la défausse.</summary>
+        public const int MaxHand = 10;
+        /// <summary>Un Smash qui ramènerait le deck de la run à cette taille ou moins brûle la carte au lieu de la retirer.</summary>
+        public const int SmashFloor = 5;
+
+        /// <summary>Foule de Rally : les gens debout et les tombés se partagent ce plafond.</summary>
+        public const int CrowdMax = 10;
+        /// <summary>Plafond de la Chain de Mend.</summary>
+        public const int ChainMax = 6;
+        /// <summary>Une carte `Dismissable` ne prend qu'un ennemi non boss ayant cette Voice ou moins.</summary>
+        public const int DismissMaxVoice = 15;
+
+        public static readonly IReadOnlyList<(Rarity Rarity, int Weight)> RarityWeights = new[]
+        {
+            (Rarity.Common, 60),
+            (Rarity.Uncommon, 30),
+            (Rarity.Rare, 10),
+        };
+    }
+
+    /// <summary>Natures du choix laissé au joueur par un effet de carte (`snapshot.Choice.Kind`).</summary>
+    public static class ChoiceKinds
+    {
+        public const string Discard = "discard";
+        public const string BurnHand = "burnHand";
+        public const string ReturnBurned = "returnBurned";
+        public const string Machine = "machine";
+        public const string DrawTop = "drawTop";
+        public const string DrawPile = "drawPile";
+        public const string SmashHand = "smashHand";
+    }
+}

@@ -1,0 +1,44 @@
+using System;
+
+namespace Lullbreakers.Engine
+{
+    public enum CardType { Attack, Guard, Trick, Anthem, Ally, Status }
+
+    public enum Rarity { Starter, Common, Uncommon, Rare, Status, Token }
+
+    /// <summary>Quand la carte demande une cible : toujours, jamais, ou seulement jouée en Quiet.</summary>
+    public enum TargetMode { Always, Never, Quiet }
+
+    /// <summary>Instance d'une carte dans un combat. Une carte `Temp` brûle au lieu de rejoindre la défausse ou de casser.</summary>
+    public sealed class Card
+    {
+        public string Uid;
+        public string Id;
+        public bool Temp;
+    }
+
+    /// <summary>Définition d'une carte. `Play` reçoit l'API d'effets construite par Combat.</summary>
+    public sealed class CardDef
+    {
+        public string Id;
+        public string Name;
+        public int Cost;
+        /// <summary>Coût quand le champion est en Loud, s'il diffère.</summary>
+        public int? LoudCost;
+        public CardType Type;
+        public Rarity Rarity;
+        public TargetMode Target;
+        public string Text;
+        public string Image;
+        public bool Unplayable;
+        public bool Burn;
+        public bool Smash;
+        public bool Taunt;
+        /// <summary>`Dismissable` : jouable seulement sur un ennemi non boss ayant DismissMaxVoice ou moins.</summary>
+        public bool Dismissable;
+        /// <summary>Voice de l'allié ; null pour une carte qui n'est pas un Ally.</summary>
+        public int? AllyVoice;
+        public Action<Fx> Play = _ => { };
+        public Action<Fx> Requiem;
+    }
+}

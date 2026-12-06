@@ -1,0 +1,8 @@
+* text=auto
+*.cs text
+*.mjs text
+*.json text
+*.png binary
+*.unity merge=unityyamlmerge eol=lf
+*.prefab merge=unityyamlmerge eol=lf
+*.asset merge=unityyamlmerge eol=lf
