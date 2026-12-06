@@ -42,6 +42,8 @@ namespace Lullbreakers.Engine
         public Bar Bar;
         public string Sound;
         public double Coverage;
+        /// <summary>Numéro du combat de la run ; renseigné par Run.</summary>
+        public int Fight;
     }
 
     public sealed class DeckCard

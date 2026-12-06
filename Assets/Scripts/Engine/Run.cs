@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Lullbreakers.Engine
+{
+    public static class RunStage
+    {
+        public const string Combat = "combat";
+        public const string Reward = "reward";
+        public const string Campfire = "campfire";
+        public const string End = "end";
+    }
+
+    /// <summary>Une carte du deck de la run, avec son identifiant propre.</summary>
+    public sealed class DeckEntry
+    {
+        public string Uid;
+        public string Id;
+        public string Name;
+    }
+
+    public sealed class RunOptions
+    {
+        public uint Seed;
+        public string Champion = "rasp";
+        /// <summary>Remplace le deck de départ du champion.</summary>
+        public IReadOnlyList<string> Deck;
+        public int StartVoice = Constants.StartVoice;
+        /// <summary>FightCount listes d'ids d'ennemis qui remplacent le tirage.</summary>
+        public IReadOnlyList<IReadOnlyList<string>> Encounters;
+    }
+
+    /// <summary>
+    /// La run de trois combats : deck, Voix reportée d'un combat à l'autre, récompenses, feu de camp, piste enregistrée.
+    /// Étapes : combat, reward, campfire, end. Les combats sont tirés de `Enemies.EncounterPools` à la construction.
+    /// </summary>
+    public sealed class Run
+    {
+        public const int FightCount = 3;
+        /// <summary>Appliqué à la graine : le tirage des rencontres laisse intact celui des récompenses.</summary>
+        public const uint EncounterSalt = 0x5eed51;
+
+        private struct Step
+        {
+            public string Kind;
+            public int? Fight;
+        }
+
+        private static readonly Step[] Plan =
+        {
+            new Step { Kind = RunStage.Combat, Fight = 0 },
+            new Step { Kind = RunStage.Reward },
+            new Step { Kind = RunStage.Combat, Fight = 1 },
+            new Step { Kind = RunStage.Reward },
+            new Step { Kind = RunStage.Campfire },
+            new Step { Kind = RunStage.Combat, Fight = 2 },
+            new Step { Kind = RunStage.End },
+        };
+
+        private readonly uint _seed;
+        private readonly ChampionDef _champion;
+        private readonly Rng _rng;
+        private readonly List<string[]> _encounters;
+        private List<DeckEntry> _deck;
+        private int _deckSeq;
+        private readonly List<string> _smashedIds = new List<string>();
+        private int _voice;
+        private int _index;
+        private Combat _combat;
+        private List<string> _rewards = new List<string>();
+        private readonly List<TrackEvent> _track = new List<TrackEvent>();
+        private string _result;
+        private bool _campfireDone;
+
+        public Run(RunOptions options)
+        {
+            _champion = Cards.ChampionOf(options.Champion);
+            _seed = options.Seed;
+            _voice = options.StartVoice;
+            _rng = new Rng(_seed);
+            var encounterRng = new Rng(_seed ^ EncounterSalt);
+            if (options.Encounters != null) CheckEncounters(options.Encounters);
+            _encounters = options.Encounters != null
+                ? options.Encounters.Select(ids => ids.ToArray()).ToList()
+                : Enemies.EncounterPools.Select(pool => encounterRng.Pick(pool).ToArray()).ToList();
+            _deck = (options.Deck ?? _champion.StarterDeck).Select(Entry).ToList();
+            EnterStage();
+        }
+
+        public uint Seed => _seed;
+        public string Champion => _champion.Id;
+        public string Stage => Plan[_index].Kind;
+        public IReadOnlyList<string[]> Encounters => _encounters.Select(ids => ids.ToArray()).ToList();
+        public int? Fight => Plan[_index].Fight;
+        public Combat Combat => _combat;
+        public int Voice => _voice;
+        public int MaxVoice => Constants.MaxVoice;
+        public string Result => _result;
+        public IReadOnlyList<string> Rewards => _rewards;
+        public IReadOnlyList<DeckEntry> Deck => _deck.Select(c => new DeckEntry { Uid = c.Uid, Id = c.Id, Name = Cards.ById[c.Id].Name }).ToList();
+        /// <summary>Ids des cartes cassées dans les combats gagnés, dans l'ordre ; ces cartes sont hors du deck.</summary>
+        public IReadOnlyList<string> SmashedIds => _smashedIds.ToList();
+        public IReadOnlyList<TrackEvent> Track => _track;
+        public bool CampfireDone => _campfireDone;
+        public int BarCount => _track.Count(item => item.Kind == "bar");
+
+        /// <summary>À appeler une fois le combat gagné ou perdu : reporte la Voix et passe à l'étape suivante.</summary>
+        public bool FinishCombat()
+        {
+            if (Stage != RunStage.Combat || _combat.Result == null) return false;
+            _voice = _combat.Voice;
+            if (_combat.Result == "lost") Finish("defeat");
+            else
+            {
+                RemoveSmashed(_combat.Smashed);
+                Advance();
+            }
+            return true;
+        }
+
+        public bool PickReward(string cardId)
+        {
+            if (Stage != RunStage.Reward) return false;
+            if (cardId != null)
+            {
+                if (!_rewards.Contains(cardId)) return false;
+                _deck.Add(Entry(cardId));
+            }
+            Advance();
+            return true;
+        }
+
+        public bool Rest()
+        {
+            if (Stage != RunStage.Campfire || _campfireDone) return false;
+            _voice = Math.Min(Constants.MaxVoice, _voice + Constants.RestHeal);
+            _campfireDone = true;
+            return true;
+        }
+
+        public bool Rehearse(string uid)
+        {
+            if (Stage != RunStage.Campfire || _campfireDone) return false;
+            int before = _deck.Count;
+            _deck = _deck.Where(c => c.Uid != uid).ToList();
+            _campfireDone = _deck.Count < before;
+            return _campfireDone;
+        }
+
+        public bool LeaveCampfire()
+        {
+            if (Stage != RunStage.Campfire || !_campfireDone) return false;
+            Advance();
+            return true;
+        }
+
+        /// <summary>Tire RewardChoices cartes distinctes : une rareté au poids, puis une carte de cette rareté.</summary>
+        public List<string> DrawRewards(Rng rng = null)
+        {
+            rng = rng ?? _rng;
+            var chosen = new List<string>();
+            while (chosen.Count < Constants.RewardChoices)
+            {
+                var rarity = rng.Weighted(Constants.RarityWeights);
+                var options = _champion.RewardPool.Where(id => Cards.ById[id].Rarity == rarity && !chosen.Contains(id)).ToList();
+                if (options.Count > 0) chosen.Add(rng.Pick(options));
+            }
+            return chosen;
+        }
+
+        private static void CheckEncounters(IReadOnlyList<IReadOnlyList<string>> encounters)
+        {
+            bool valid = encounters.Count == FightCount
+                && encounters.All(ids => ids != null && ids.Count > 0 && ids.All(Enemies.ById.ContainsKey));
+            if (!valid) throw new ArgumentException($"encounters: expected {FightCount} non-empty lists of known enemy ids");
+        }
+
+        private DeckEntry Entry(string id)
+        {
+            _deckSeq += 1;
+            return new DeckEntry { Uid = $"k{_deckSeq}", Id = id };
+        }
+
+        /// <summary>Les cartes du deck cassées dans un combat gagné le quittent pour de bon ; leurs ids restent, dans l'ordre.</summary>
+        private void RemoveSmashed(IReadOnlyList<string> uids)
+        {
+            foreach (string uid in uids)
+            {
+                var card = _deck.FirstOrDefault(c => c.Uid == uid);
+                if (card != null) _smashedIds.Add(card.Id);
+            }
+            _deck = _deck.Where(c => !uids.Contains(c.Uid)).ToList();
+        }
+
+        private void Advance()
+        {
+            _index += 1;
+            EnterStage();
+        }
+
+        private void EnterStage()
+        {
+            var step = Plan[_index];
+            switch (step.Kind)
+            {
+                case RunStage.Combat: StartCombat(step.Fight.Value); break;
+                case RunStage.Reward: _rewards = DrawRewards(); break;
+                case RunStage.Campfire: _campfireDone = false; break;
+                case RunStage.End: _result = "victory"; break;
+            }
+        }
+
+        private void StartCombat(int fight)
+        {
+            _combat = new Combat(new CombatOptions
+            {
+                Rng = _rng,
+                Champion = _champion.Id,
+                Deck = _deck.Select(c => new DeckCard(c.Id, c.Uid)).ToList(),
+                RunDeckSize = _deck.Count,
+                SmashedBefore = _smashedIds.ToList(),
+                Enemies = _encounters[fight].Select(id => new EnemySpec(id)).ToList(),
+                Voice = _voice,
+                MaxVoice = Constants.MaxVoice,
+                OnTrack = item => _track.Add(WithFight(item, fight)),
+            });
+        }
+
+        private static TrackEvent WithFight(TrackEvent item, int fight)
+        {
+            return new TrackEvent { Kind = item.Kind, Bar = item.Bar, Sound = item.Sound, Coverage = item.Coverage, Fight = fight };
+        }
+
+        private void Finish(string result)
+        {
+            _result = result;
+            _index = Plan.Length - 1;
+        }
+    }
+}
