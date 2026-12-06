@@ -10,9 +10,9 @@ namespace Lullbreakers.Engine
         public const string Combat = "combat";
         public const string Reward = "reward";
         public const string Campfire = "campfire";
-        /// <summary>Receleur : l'étape existe, son contenu reste à décider ; elle se traverse sans effet.</summary>
+        /// <summary>Receleur : boutique de cartes, d'alliés et de Rehearse (voir MapRunExtras.cs).</summary>
         public const string Fence = "fence";
-        /// <summary>Événement : même statut que le receleur.</summary>
+        /// <summary>Événement : un des six événements, avec ses choix (voir MapRunExtras.cs).</summary>
         public const string Event = "event";
         public const string End = "end";
     }
@@ -28,7 +28,7 @@ namespace Lullbreakers.Engine
     /// La run en carte : par quartier, N carrefours à 2 ou 3 portes, un feu de camp imposé, le boss ; trois quartiers.
     /// Le moteur seul, sans écran. La run du prototype à trois combats reste dans `Run`.
     /// </summary>
-    public sealed class MapRun
+    public sealed partial class MapRun
     {
         /// <summary>Appliqué à la graine : le tirage des portes laisse intact celui des récompenses et des combats.</summary>
         public const uint DoorSalt = 0x3a9c11;
@@ -141,7 +141,12 @@ namespace Lullbreakers.Engine
                 return true;
             }
             RemoveSmashed(_combat.Smashed);
-            if (_stepType == StepType.Boss) FinishBoss();
+            if (_eventFight)
+            {
+                _eventFight = false;
+                Advance();
+            }
+            else if (_stepType == StepType.Boss) FinishBoss();
             else
             {
                 if (_stepType == StepType.Elite) _gold += _config.EliteGold;
@@ -239,9 +244,9 @@ namespace Lullbreakers.Engine
             return true;
         }
 
-        // ---- receleur et événement : étapes vides ---------------------------
+        // ---- receleur et événement : sortie ---------------------------------
 
-        /// <summary>Traverse un receleur ou un événement sans effet, en attendant la décision de contenu.</summary>
+        /// <summary>Quitte un receleur ou un événement sans autre effet (achats et choix déjà faits restent acquis).</summary>
         public bool LeaveStep()
         {
             if (_stage != MapStage.Fence && _stage != MapStage.Event) return false;
@@ -259,8 +264,8 @@ namespace Lullbreakers.Engine
                 case StepType.Combat: StartCombat(OrdinaryPool); break;
                 case StepType.Elite: StartCombat(ElitePool); break;
                 case StepType.Campfire: _campfireDone = false; _stage = MapStage.Campfire; break;
-                case StepType.Fence: _stage = MapStage.Fence; break;
-                case StepType.Event: _stage = MapStage.Event; break;
+                case StepType.Fence: OpenShop(); break;
+                case StepType.Event: OpenEvent(); break;
             }
         }
 
@@ -327,11 +332,12 @@ namespace Lullbreakers.Engine
             StartCombat(BossPool);
         }
 
-        private void StartCombat(int pool)
+        private void StartCombat(int pool) => StartCombat(_encounterRng.Pick(Enemies.EncounterPools[pool]));
+
+        private void StartCombat(IReadOnlyList<string> enemies)
         {
             int fight = _combats;
             _combats += 1;
-            var enemies = _encounterRng.Pick(Enemies.EncounterPools[pool]);
             _combat = new Combat(new CombatOptions
             {
                 Rng = _rng,

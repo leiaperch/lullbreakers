@@ -59,6 +59,32 @@ namespace Lullbreakers.Engine
         /// <summary>Full Rest coûte Voice maximale × ce facteur en or (5 dans la spec, marqué [PLACEHOLDER] ; la proposition du 2026-12-06 suggère 2).</summary>
         public int FullRestCostFactor = 5;
 
+        // ---- receleur : propositions de la spec, `[PLACEHOLDER]` ----
+
+        public int ShopCards = 5;
+        /// <summary>Chances sur 100 qu'un allié soit en rayon.</summary>
+        public int ShopAllyPercent = 50;
+        public int PriceCommon = 40;
+        public int PriceUncommon = 70;
+        public int PriceRare = 110;
+        public int PriceAlly = 120;
+        public int RehearsePrice = 50;
+
+        // ---- événements : propositions de la spec, `[PLACEHOLDER]` ----
+
+        public int JamVoiceLoss = 8;
+        /// <summary>Écart à la spec : « améliorer 2 cartes » n'existe pas dans le moteur, remplacé par de l'or.</summary>
+        public int JamGold = 60;
+        public int ControlFee = 40;
+        public int SpeakerMaxVoice = 5;
+        public int MealHeal = 20;
+
         public static MapConfig Default => new MapConfig();
+
+        /// <summary>Réglage de la version jouable : les recommandations de la spec (5 carrefours, élite aux carrefours 3 à 4, Full Rest à Voice max x 2).</summary>
+        public static MapConfig Playable() => new MapConfig
+        {
+            CrossroadsPerDistrict = 5, EliteWindowFirst = 3, EliteWindowLast = 4, FullRestCostFactor = 2,
+        };
     }
 }
