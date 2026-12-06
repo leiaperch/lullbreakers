@@ -54,9 +54,9 @@ namespace Lullbreakers.Engine
     {
         private const int BaseSlots = 3;
         private const int MaxSlots = 5;
-        private const int FenDamage = 4;
-        private const int DorseyReplayBonus = 3;
-        private const int BodyMusicBrace = 2;
+        private const int FenDamage = 8;
+        private const int DorseyReplayBonus = 5;
+        private const int BodyMusicBrace = 4;
 
         private sealed class Entry
         {
@@ -237,13 +237,13 @@ namespace Lullbreakers.Engine
         private const int HammerDamage = 9;
         private const int RivetDamage = 2;
         private const int SheetMetalBrace = 4;
-        private const int NightShiftBracePerCard = 2;
+        private const int NightShiftBracePerCard = 4;
         private const int ClockInDraw = 1;
         private const int NoiseWallDamage = 3;
         private const int OvertimeBase = 5;
-        private const int OvertimePerCard = 3;
+        private const int OvertimePerCard = 5;
         private const int SpannerMute = 2;
-        private const int ClockworkBrace = 8;
+        private const int ClockworkBrace = 14;
         private const int OffTheClockBeats = 2;
         private const int MetronomeBase = 3;
         private const int MetronomePerReplay = 2;
@@ -282,7 +282,7 @@ namespace Lullbreakers.Engine
                 "Gain 4 Brace. Loop 1.",
                 fx => fx.Guard(SheetMetalBrace), loop: 1),
             Card("nightShift", "Night Shift", 1, CardType.Guard, Rarity.Common, TargetMode.Never,
-                "Gain 2 Brace for each card in the Machine.",
+                "Gain 4 Brace for each card in the Machine.",
                 fx => fx.Guard(NightShiftBracePerCard * fx.MachineCount)),
             Card("clockIn", "Clock In", 0, CardType.Trick, Rarity.Common, TargetMode.Never,
                 "Draw a card. Loop 1.",
@@ -297,7 +297,7 @@ namespace Lullbreakers.Engine
                 "Deal 3 damage to all enemies. Loop 1.",
                 fx => fx.HitAll(NoiseWallDamage), loop: 1),
             Card("overtime", "Overtime", 1, CardType.Attack, Rarity.Common, TargetMode.Always,
-                "Deal 5 damage, +3 for each card in the Machine.",
+                "Deal 5 damage, +5 for each card in the Machine.",
                 fx => fx.Hit(OvertimeBase + OvertimePerCard * fx.MachineCount)),
             Card("sequencer", "Sequencer", 1, CardType.Anthem, Rarity.Uncommon, TargetMode.Never,
                 "Your Machine gains 1 slot.",
@@ -309,10 +309,10 @@ namespace Lullbreakers.Engine
                 "Apply 2 Mute to an enemy. Loop 1.",
                 fx => fx.Mute(SpannerMute, false), loop: 1),
             Card("bodyMusic", "Body Music", 1, CardType.Anthem, Rarity.Uncommon, TargetMode.Never,
-                "Whenever a card replays from the Machine, gain 2 Brace.",
+                "Whenever a card replays from the Machine, gain 4 Brace.",
                 fx => { }),
             Card("clockworkGuard", "Clockwork Guard", 2, CardType.Guard, Rarity.Uncommon, TargetMode.Never,
-                "Gain 8 Brace. Loop 2.",
+                "Gain 14 Brace. Loop 2.",
                 fx => fx.Guard(ClockworkBrace), loop: 2),
             Card("offTheClock", "Off the Clock", 0, CardType.Trick, Rarity.Uncommon, TargetMode.Never,
                 "Discard a card from the Machine. Gain 2 Beats.",
@@ -334,10 +334,10 @@ namespace Lullbreakers.Engine
                     if (removed > 0) fx.Hit(WalkoutPerCard * removed);
                 }, burn: true),
             Card("fen", "Fen, Freed Welder", 2, CardType.Ally, Rarity.Uncommon, TargetMode.Never,
-                "At the start of your turn, deal 4 damage to a random enemy.",
+                "At the start of your turn, deal 8 damage to a random enemy.",
                 fx => { }, allyVoice: 12, image: "fen_zine_a"),
             Card("dorsey", "Dorsey, Turned Foreman", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
-                "Your Machine gains 1 slot. Cards replaying from the Machine deal 3 more damage.",
+                "Your Machine gains 1 slot. Cards replaying from the Machine deal 5 more damage.",
                 fx => { }, allyVoice: 14, image: "dorsey_zine_a"),
         };
 

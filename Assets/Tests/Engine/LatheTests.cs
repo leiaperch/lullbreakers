@@ -180,7 +180,7 @@ namespace Lullbreakers.Engine.Tests
             Play(c, "conveyor");
             int before = Brace(c);
             Play(c, "nightShift");
-            Assert.AreEqual(4, Brace(c) - before);
+            Assert.AreEqual(8, Brace(c) - before);
             Assert.AreEqual(new[] { "press", "conveyor" }, MachineIds(c));
         }
 
@@ -255,14 +255,14 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void OvertimeAddsThreePerCardInTheMachine()
+        public void OvertimeAddsFivePerCardInTheMachine()
         {
             var c = Lathe(Deck("press", "conveyor", "overtime"));
             Play(c, "press");
             Play(c, "conveyor");
             int before = Voice(c);
             Play(c, "overtime");
-            Assert.AreEqual(5 + 3 * 2, before - Voice(c));
+            Assert.AreEqual(5 + 5 * 2, before - Voice(c));
         }
 
         [Test]
@@ -298,24 +298,24 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void BodyMusicGivesTwoBracePerReplayPerCopy()
+        public void BodyMusicGivesFourBracePerReplayPerCopy()
         {
             var c = Lathe(Deck("bodyMusic", "press", "conveyor"));
             Play(c, "bodyMusic");
             Play(c, "press");
             Play(c, "conveyor");
             Cycle(c);
-            Assert.AreEqual(3 + 2 * 2, Brace(c));
+            Assert.AreEqual(3 + 4 * 2, Brace(c));
         }
 
         [Test]
-        public void ClockworkGuardCosts2GivesEightBraceAndLoops2()
+        public void ClockworkGuardCosts2GivesFourteenBraceAndLoops2()
         {
             var c = Lathe(Deck("clockworkGuard"));
             int before = Beats(c);
             Play(c, "clockworkGuard");
             Assert.AreEqual(2, before - Beats(c));
-            Assert.AreEqual(8, Brace(c));
+            Assert.AreEqual(14, Brace(c));
             Assert.AreEqual(2, MachineLoops(c)[0]);
         }
 
@@ -430,7 +430,7 @@ namespace Lullbreakers.Engine.Tests
         // ---- alliés ----------------------------------------------------------
 
         [Test]
-        public void FenHitsARandomEnemyForFourAtEachTurnStart()
+        public void FenHitsARandomEnemyForEightAtEachTurnStart()
         {
             var c = Lathe(Deck("fen"));
             Play(c, "fen");
@@ -438,7 +438,7 @@ namespace Lullbreakers.Engine.Tests
             Assert.AreEqual(12, c.Snapshot().Ally.MaxVoice);
             Assert.AreEqual(0, Machine(c).Count);
             var events = Cycle(c);
-            Assert.AreEqual(Big - 4, Voice(c));
+            Assert.AreEqual(Big - 8, Voice(c));
             Assert.IsTrue(events.Any(e => e.Type == "allyAct"));
         }
 
@@ -454,14 +454,14 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void DorseyAddsASlotAndThreeDamageOnReplaysOnly()
+        public void DorseyAddsASlotAndFiveDamageOnReplaysOnly()
         {
             var c = Lathe(Deck("press", "dorsey", "cover", "cover", "cover", "hit"));
             Play(c, "press");
             Play(c, "dorsey");
             Assert.AreEqual(4, Champ(c, "slots"));
             Cycle(c);
-            Assert.AreEqual(Big - 4 - 7, Voice(c));
+            Assert.AreEqual(Big - 4 - 9, Voice(c));
             int before = Voice(c);
             Play(c, "hit");
             Assert.AreEqual(6, before - Voice(c));
@@ -512,12 +512,12 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void DorseyAddsThreeDamageToEachEnemyOnAReplayedNoiseWall()
+        public void DorseyAddsFiveDamageToEachEnemyOnAReplayedNoiseWall()
         {
             var c = Lathe(Deck("noiseWall", "dorsey"), new[] { new EnemySpec("leashedHound", Big), new EnemySpec("leashedHound", Big) });
             Play(c, "noiseWall");
             Play(c, "dorsey");
-            Assert.AreEqual(new[] { 6, 6 }, DamageAmounts(Cycle(c)));
+            Assert.AreEqual(new[] { 8, 8 }, DamageAmounts(Cycle(c)));
         }
 
         // ---- Machine ---------------------------------------------------------
