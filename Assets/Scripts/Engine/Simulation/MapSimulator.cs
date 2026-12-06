@@ -13,6 +13,12 @@ namespace Lullbreakers.Engine.Simulation
         public MapConfig Config = MapConfig.Default;
         /// <summary>Le bot achète au receleur et tranche les événements (règles dans <see cref="MapSimulator"/>) ; faux = il les quitte sans rien faire.</summary>
         public bool UseShopAndEvents = true;
+        /// <summary>Carte retirée au feu de camp, au receleur et au Repas ; null = ne jamais retirer (le feu de camp soigne toujours).</summary>
+        public string CutVictim = "cover";
+        /// <summary>Prend la meilleure carte proposée même si la liste de refus du bot du champion la rejette (cette liste vient de la run de 3 combats).</summary>
+        public bool TakeAnyReward;
+        /// <summary>Remplace la liste de refus du bot du champion ; null = la sienne.</summary>
+        public ISet<string> RewardSkip;
     }
 
     public sealed class MapRunSummary
@@ -26,6 +32,11 @@ namespace Lullbreakers.Engine.Simulation
         public int Gold;
         public int Voice;
         public List<FightResult> Fights = new List<FightResult>();
+        /// <summary>Pour une défaite : type d'étape et ennemis du combat perdu (vides pour une victoire).</summary>
+        public StepType? DefeatStep;
+        public string DefeatEnemies = "";
+        /// <summary>Cartes et alliés pris en récompense, dans l'ordre.</summary>
+        public List<string> Picks = new List<string>();
     }
 
     /// <summary>Durée moyenne d'une série de runs sur la carte, en combats et en tours.</summary>
@@ -52,7 +63,6 @@ namespace Lullbreakers.Engine.Simulation
         private const double CampfireDoorVoiceRatio = 0.5;
         private const double FullRestVoiceRatio = 0.4;
         private const double RestVoiceRatio = 0.75;
-        private const string CutVictim = "cover";
         private const double JamVoiceRatio = 0.6;
         private const int OptionTake = 0;
         private const int OptionDecline = 1;
@@ -73,6 +83,11 @@ namespace Lullbreakers.Engine.Simulation
                 if (!Step(run, ctx, policy, summary)) break;
             }
             summary.Win = run.Result == "victory";
+            if (!summary.Win && run.Combat != null)
+            {
+                summary.DefeatStep = run.StepType;
+                summary.DefeatEnemies = string.Join("+", run.Combat.Snapshot().Enemies.Select(e => e.Name));
+            }
             summary.District = System.Math.Min(run.District + 1, policy.Config.DistrictCount);
             summary.Crossroad = run.Crossroad;
             summary.Gold = run.Gold;
@@ -86,17 +101,17 @@ namespace Lullbreakers.Engine.Simulation
             {
                 case MapStage.Crossroad: return run.ChooseDoor(ChooseDoor(run, policy));
                 case MapStage.Combat: return Fight(run, ctx, summary);
-                case MapStage.Reward: Claim(run, ctx); return true;
-                case MapStage.Campfire: Camp(run); return true;
-                case MapStage.Fence: return policy.UseShopAndEvents ? Shop(run) : run.LeaveStep();
-                case MapStage.Event: return policy.UseShopAndEvents ? PlayEvent(run, ctx) : run.LeaveStep();
+                case MapStage.Reward: Claim(run, ctx, policy, summary); return true;
+                case MapStage.Campfire: Camp(run, policy); return true;
+                case MapStage.Fence: return policy.UseShopAndEvents ? Shop(run, policy) : run.LeaveStep();
+                case MapStage.Event: return policy.UseShopAndEvents ? PlayEvent(run, ctx, policy) : run.LeaveStep();
                 default: return run.LeaveStep();
             }
         }
 
-        private static bool Shop(MapRun run)
+        private static bool Shop(MapRun run, MapBotPolicy policy)
         {
-            var cover = run.Deck.FirstOrDefault(c => c.Id == CutVictim);
+            var cover = run.Deck.FirstOrDefault(c => c.Id == policy.CutVictim);
             if (cover != null) run.BuyRehearse(cover.Uid);
             while (true)
             {
@@ -120,26 +135,26 @@ namespace Lullbreakers.Engine.Simulation
 
         private static int Score(ShopItem item) => item.Kind == ShopKind.Ally ? int.MaxValue : item.Price;
 
-        private static bool PlayEvent(MapRun run, SimContext ctx)
+        private static bool PlayEvent(MapRun run, SimContext ctx, MapBotPolicy policy)
         {
             if (run.EventPhase == EventPhases.PickCard) return run.PickEventCard(Simulator.ChooseReward(run.RewardChoices, ctx, ctx.Rng));
-            if (run.EventPhase == EventPhases.RemoveCard) return run.EventRemoveCard(CardToRemove(run));
-            return run.ChooseEventOption(EventOption(run));
+            if (run.EventPhase == EventPhases.RemoveCard) return run.EventRemoveCard(CardToRemove(run, policy));
+            return run.ChooseEventOption(EventOption(run, policy));
         }
 
-        private static int EventOption(MapRun run)
+        private static int EventOption(MapRun run, MapBotPolicy policy)
         {
             double ratio = (double)run.Voice / run.MaxVoice;
             switch (run.EventId)
             {
                 case EventIds.Jam: return ratio > JamVoiceRatio ? OptionTake : OptionDecline;
                 case EventIds.Control: return run.Gold >= run.Config.ControlFee ? OptionTake : OptionDecline;
-                case EventIds.Meal: return ratio < RestVoiceRatio || !run.Deck.Any(c => c.Id == CutVictim) ? OptionTake : OptionDecline;
+                case EventIds.Meal: return ratio < RestVoiceRatio || !run.Deck.Any(c => c.Id == policy.CutVictim) ? OptionTake : OptionDecline;
                 default: return OptionTake;
             }
         }
 
-        private static string CardToRemove(MapRun run) => (run.Deck.FirstOrDefault(c => c.Id == CutVictim) ?? run.Deck[0]).Uid;
+        private static string CardToRemove(MapRun run, MapBotPolicy policy) => (run.Deck.FirstOrDefault(c => c.Id == policy.CutVictim) ?? run.Deck[0]).Uid;
 
         private static bool Fight(MapRun run, SimContext ctx, MapRunSummary summary)
         {
@@ -156,11 +171,15 @@ namespace Lullbreakers.Engine.Simulation
             return run.FinishCombat();
         }
 
-        private static void Claim(MapRun run, SimContext ctx)
+        private static void Claim(MapRun run, SimContext ctx, MapBotPolicy policy, MapRunSummary summary)
         {
             var kind = run.PendingReward.Reward;
             if (kind == RewardKind.Card || kind == RewardKind.Ally)
-                run.ClaimReward(Simulator.ChooseReward(run.RewardChoices, ctx, ctx.Rng));
+            {
+                string pick = Simulator.ChooseReward(run.RewardChoices, ctx, ctx.Rng, policy.TakeAnyReward, policy.RewardSkip);
+                if (pick != null) summary.Picks.Add(pick);
+                run.ClaimReward(pick);
+            }
             else run.ClaimReward();
         }
 
@@ -190,12 +209,12 @@ namespace Lullbreakers.Engine.Simulation
             }
         }
 
-        private static void Camp(MapRun run)
+        private static void Camp(MapRun run, MapBotPolicy policy)
         {
             double ratio = (double)run.Voice / run.MaxVoice;
             bool done = false;
             if (ratio <= FullRestVoiceRatio && run.Gold >= run.FullRestCost) done = run.FullRest();
-            else if (ratio >= RestVoiceRatio) done = run.Cut(CutVictim);
+            else if (ratio >= RestVoiceRatio && policy.CutVictim != null) done = run.Cut(policy.CutVictim);
             if (!done) run.Rest();
             run.LeaveCampfire();
         }

@@ -78,5 +78,25 @@ namespace Lullbreakers.Engine.Tests
             var skipped = MapSimulator.Series(Simulator.NewContext("rasp"), SeriesSize, idle);
             Assert.AreNotEqual(runs.Sum(r => r.Gold), skipped.Sum(r => r.Gold), "acheter et trancher doit changer l'or final");
         }
+
+        [Test]
+        public void ALostRunNamesTheStepAndEnemiesThatBeatIt()
+        {
+            var lost = MapSimulator.Series(Simulator.NewContext("lathe"), SeriesSize, new MapBotPolicy { Config = MapConfig.Playable() }).Where(r => !r.Win).ToList();
+            Assert.IsNotEmpty(lost);
+            Assert.IsTrue(lost.All(r => r.DefeatStep.HasValue && r.DefeatEnemies.Length > 0));
+        }
+
+        [Test]
+        public void RewardPicksAreRecordedAndTheSkipListCanBeReplaced()
+        {
+            var ctx = Simulator.NewContext("lathe");
+            var normal = MapSimulator.PlayRun(1000, ctx, new MapBotPolicy { StartVoice = FullLengthVoice });
+            Assert.IsNotEmpty(normal.Picks);
+            Assert.IsFalse(normal.Picks.Any(ctx.Bot.RewardSkip.Contains), "la liste de refus du bot est respectée");
+            var open = new MapBotPolicy { StartVoice = FullLengthVoice, RewardSkip = new System.Collections.Generic.HashSet<string>() };
+            var all = Enumerable.Range(0, SeriesSize).SelectMany(i => MapSimulator.PlayRun((uint)(1000 + i), ctx, open).Picks);
+            Assert.IsTrue(all.Any(ctx.Bot.RewardSkip.Contains), "sans liste de refus, une carte refusée d'habitude est prise");
+        }
     }
 }
