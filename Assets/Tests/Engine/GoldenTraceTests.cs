@@ -39,7 +39,8 @@ namespace Lullbreakers.Engine.Tests
         private const int MaxSteps = 400;
         private const int MaxTurns = 60;
         private const int EarlyEndOneIn = 6;
-        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "mend", "rally" };
+        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "mend", "rally", "enemy" };
+        private const int MinScenarios = 40;
         private static readonly string[] LegacyExtras = { "feedback", "feedbackMax", "posture" };
 
         private static string GoldenPath(string champion, [CallerFilePath] string here = "") =>
@@ -62,7 +63,7 @@ namespace Lullbreakers.Engine.Tests
         public void TheGoldenFileHoldsEveryScenario(string champion)
         {
             var scenarios = Load(champion);
-            Assert.AreEqual(40, scenarios.Length);
+            Assert.GreaterOrEqual(scenarios.Length, MinScenarios);
             Assert.IsTrue(scenarios.All(s => s.lines.Length > 1));
         }
 

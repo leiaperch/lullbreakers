@@ -1,0 +1,58 @@
+{
+ "source": "roguelike-cartes/proto/src/engine/enemies.js",
+ "enemies": [
+  "patrolRecruit|Patrol Recruit|22|patrol_recruit_zine_a|whistle|0|-|0|0|0|attack/10/1/0/-/0;attackBrace/7/1/5/-/0",
+  "curfewSiren|Curfew Siren|26|curfew_siren_zine_a|siren|0|-|0|0|0|lull/1/1/0/-/0;attack/11/1/0/-/0",
+  "whistleSergeant|Whistle Sergeant|60|whistle_sergeant_zine_a|doubleWhistle|1|patrolRecruit|0|0|0|attack/14/1/0/-/0",
+  "bailiff|The Bailiff|160|bailiff_zine_b|stamp|0|-|60|1|0|attack/18/1/0/-/0;attack/18/1/0/-/0;seize/0/1/0/-/0",
+  "loudspeakerPost|Loudspeaker Post|30|loudspeaker_post_zine_a|announce|0|-|0|0|0|static/1/1/0/-/0;attack/9/1/0/-/0",
+  "leashedHound|Leashed Hound|16|leashed_hound_zine_a|chain|0|-|0|0|0|attack/4/2/0/-/0",
+  "lineOverseer|Line Overseer|40|line_overseer_zine_a|punchClock|0|-|0|0|0|brace/8/1/0/all/0;attack/11/1/0/-/0",
+  "stampingPress|Stamping Press|50|stamping_press_zine_a|press|0|-|0|0|0|windup/0/1/0/-/0;windup/0/1/0/-/0;attack/30/1/0/-/0",
+  "shiftBell|Shift Bell|28|shift_bell_zine_a|bell|0|-|0|0|0|lull/1/1/0/-/0;cadence/2/1/0/-/1",
+  "riotSquad|Riot Squad|38|riot_squad_zine_a|shields|0|-|0|0|0|brace/8/1/0/self/0;attack/15/1/0/-/0",
+  "smileOfficer|Smile Officer|45|smile_officer_zine_b|laugh|0|-|0|0|0|mute/1/1/0/-/0;attack/14/1/0/-/0",
+  "announcer|Announcer|40|announcer_zine_a|attention|0|-|0|0|0|static/1/1/0/-/0;lull/1/1/0/-/0",
+  "soundBaffle|Sound Baffle|60|sound_baffle_zine_a|muffled|0|-|0|0|1|brace/15/1/0/others/0",
+  "guardCaptain|Guard Captain|55|guard_captain_zine_a|boots|0|-|0|0|0|attack/18/1/0/-/0;brace/10/1/0/self/0"
+ ],
+ "classic": [
+  "patrolRecruit,curfewSiren",
+  "whistleSergeant,patrolRecruit",
+  "bailiff"
+ ],
+ "pools": [
+  "patrolRecruit,curfewSiren|leashedHound,leashedHound|loudspeakerPost,patrolRecruit|smileOfficer,leashedHound|stampingPress,leashedHound",
+  "whistleSergeant,patrolRecruit|riotSquad,shiftBell,patrolRecruit|lineOverseer,stampingPress|guardCaptain,loudspeakerPost,leashedHound|soundBaffle,leashedHound,leashedHound|announcer,smileOfficer,riotSquad",
+  "bailiff"
+ ],
+ "intentTexts": [
+  "patrolRecruit:attack/10/1/0/-/0=Attack 10",
+  "patrolRecruit:attackBrace/7/1/5/-/0=Attack 7 and Brace 5",
+  "curfewSiren:lull/1/1/0/-/0=Lull 1",
+  "curfewSiren:attack/11/1/0/-/0=Attack 11",
+  "whistleSergeant:attack/14/1/0/-/0=Attack 14",
+  "bailiff:attack/18/1/0/-/0=Attack 18",
+  "bailiff:attack/18/1/0/-/0=Attack 18",
+  "bailiff:seize/0/1/0/-/0=Seize: Burn a card from your last hand",
+  "loudspeakerPost:static/1/1/0/-/0=Static: 1 Static in your discard",
+  "loudspeakerPost:attack/9/1/0/-/0=Attack 9",
+  "leashedHound:attack/4/2/0/-/0=Attack 4×2",
+  "lineOverseer:brace/8/1/0/all/0=Brace 8 to all enemies",
+  "lineOverseer:attack/11/1/0/-/0=Attack 11",
+  "stampingPress:windup/0/1/0/-/0=Winding up",
+  "stampingPress:windup/0/1/0/-/0=Winding up",
+  "stampingPress:attack/30/1/0/-/0=Attack 30",
+  "shiftBell:lull/1/1/0/-/0=Lull 1",
+  "shiftBell:cadence/2/1/0/-/1=Cadence 2 to all enemies",
+  "riotSquad:brace/8/1/0/self/0=Brace 8",
+  "riotSquad:attack/15/1/0/-/0=Attack 15",
+  "smileOfficer:mute/1/1/0/-/0=Mute 1 on you",
+  "smileOfficer:attack/14/1/0/-/0=Attack 14",
+  "announcer:static/1/1/0/-/0=Static: 1 Static in your discard",
+  "announcer:lull/1/1/0/-/0=Lull 1",
+  "soundBaffle:brace/15/1/0/others/0=Brace 15 to the others",
+  "guardCaptain:attack/18/1/0/-/0=Attack 18",
+  "guardCaptain:brace/10/1/0/self/0=Brace 10"
+ ]
+}

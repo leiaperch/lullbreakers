@@ -16,12 +16,16 @@ const engine = (file) => import(pathToFileURL(join(protoRoot, 'src', 'engine', f
 
 const { Combat } = await engine('combat.js');
 const { Rng } = await engine('rng.js');
-const { ENCOUNTER_POOLS } = await engine('enemies.js');
+const {
+  CLASSIC_ENCOUNTERS, ENCOUNTER_POOLS, ENEMIES, intentText,
+} = await engine('enemies.js');
 const { CHAMPIONS } = await engine('cards.js');
 
 const OUT_DIR = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden');
 const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally'];
 const SCENARIO_COUNT = 40;
+const ENEMY_PARTNERS = [null, 'leashedHound', 'soundBaffle'];
+const ENEMY_VOICE = 200;
 const MAX_STEPS = 400;
 const MAX_TURNS = 60;
 const MAX_REWARDS = 8;
@@ -144,6 +148,60 @@ function runScenario(sc) {
   return { ...sc, enemies: sc.enemies, result: combat.result ?? 'unfinished', lines };
 }
 
+/** Un ennemi seul, puis avec un chien, puis avec un Baffle ; le champion tourne sur les six. */
+function buildEnemyScenario(index, enemyIds) {
+  const enemyId = enemyIds[index % enemyIds.length];
+  const round = Math.floor(index / enemyIds.length);
+  const championId = CHAMPION_IDS[(index + round) % CHAMPION_IDS.length];
+  const seed = index + 1;
+  const plan = new Rng(seed + PLAN_SEED_OFFSET);
+  const champion = CHAMPIONS[championId];
+  const deck = [...champion.starterDeck];
+  const rewards = plan.int(MAX_REWARDS + 1);
+  for (let i = 0; i < rewards; i++) deck.push(plan.pick(champion.rewardPool));
+  const partner = ENEMY_PARTNERS[round];
+  const enemies = partner && partner !== enemyId ? [enemyId, partner] : [enemyId];
+  const mode = index % 2 === 0 ? 'random' : 'greedy';
+  return {
+    name: `enemy-${enemyId}-${round}`, seed, champion: championId, voice: ENEMY_VOICE, deck, enemies, mode, botSeed: seed + BOT_SEED_OFFSET,
+  };
+}
+
+function exportEnemyTraces() {
+  const enemyIds = Object.keys(ENEMIES);
+  const count = enemyIds.length * ENEMY_PARTNERS.length;
+  const scenarios = Array.from({ length: count }, (_, i) => runScenario(buildEnemyScenario(i, enemyIds)));
+  writeFileSync(join(OUT_DIR, 'enemy-traces.json'), `${JSON.stringify({ source: 'roguelike-cartes/proto/src/engine', scenarios }, null, 1)}
+`);
+  const results = scenarios.reduce((acc, s) => ({ ...acc, [s.result]: (acc[s.result] ?? 0) + 1 }), {});
+  console.log(`enemy : ${scenarios.length} scénarios, ${scenarios.reduce((n, s) => n + s.lines.length, 0)} lignes`, results);
+}
+
+/** Forme canonique d'une intention ; les valeurs absentes prennent le défaut du C#. */
+function intentLine(i) {
+  return `${i.kind}/${i.amount ?? 0}/${i.times ?? 1}/${i.brace ?? 0}/${i.to ?? '-'}/${i.all ? 1 : 0}`;
+}
+
+function enemyLine(e) {
+  const loop = (e.loop ?? []).map(intentLine).join(';');
+  return [e.id, e.name, e.voice, e.image ?? '-', e.sound ?? '-', e.callsAllies ? 1 : 0, e.callId ?? '-', e.evictionBelow ?? 0, e.boss ? 1 : 0, e.muffles ? 1 : 0, loop].join('|');
+}
+
+/** Définitions des ennemis, rencontres et libellés d'intention, comparés champ à champ par les tests C#. */
+function exportEnemyDefs() {
+  const intents = Object.values(ENEMIES).flatMap((e) => (e.loop ?? []).map((i) => `${e.id}:${intentLine(i)}=${intentText(i, i.amount ?? 0)}`));
+  const defs = {
+    source: 'roguelike-cartes/proto/src/engine/enemies.js',
+    enemies: Object.values(ENEMIES).map(enemyLine),
+    classic: CLASSIC_ENCOUNTERS.map((f) => f.join(',')),
+    pools: ENCOUNTER_POOLS.map((p) => p.map((f) => f.join(',')).join('|')),
+    intentTexts: intents,
+  };
+  writeFileSync(join(OUT_DIR, 'enemy-defs.json'), `${JSON.stringify(defs, null, 1)}
+`);
+  console.log(`enemy-defs : ${defs.enemies.length} ennemis, ${intents.length} intentions`);
+}
+
 function exportChampion(championId) {
   const scenarios = Array.from({ length: SCENARIO_COUNT }, (_, i) => runScenario(buildScenario(championId, i)));
   mkdirSync(OUT_DIR, { recursive: true });
@@ -153,3 +211,5 @@ function exportChampion(championId) {
 }
 
 CHAMPION_IDS.forEach(exportChampion);
+exportEnemyTraces();
+exportEnemyDefs();
