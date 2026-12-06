@@ -11,6 +11,8 @@ namespace Lullbreakers.Engine.Simulation
         /// <summary>Voix de départ, pour estimer la durée « pleine longueur » sans que la défaite coupe la run ; null = départ normal.</summary>
         public int? StartVoice;
         public MapConfig Config = MapConfig.Default;
+        /// <summary>Le bot achète au receleur et tranche les événements (règles dans <see cref="MapSimulator"/>) ; faux = il les quitte sans rien faire.</summary>
+        public bool UseShopAndEvents = true;
     }
 
     public sealed class MapRunSummary
@@ -41,6 +43,8 @@ namespace Lullbreakers.Engine.Simulation
     /// Le bot traverse la carte de run. Règle de porte, par ordre : feu de camp si la Voix est à 50 % du maximum ou moins ;
     /// sinon combat à carte, puis combat à or, puis combat à Voix, puis événement, receleur, feu de camp ; l'élite en dernier (ou en premier avec PreferElite).
     /// Feu de camp : repos complet si l'or le paie et Voix à 40 % ou moins, repos si Voix sous 75 %, sinon coupe de « cover » (repos s'il n'y en a plus).
+    /// Receleur : Rehearse sur une « cover » s'il y en a une et que l'or le paie ; puis achète l'allié, sinon la carte la plus chère qu'il peut payer, jusqu'à épuisement de l'or.
+    /// Événements : Radio, Speaker et Cassette acceptés ; Jam si la Voix dépasse 60 % ; Contrôle payé si l'or le permet, sinon combat ; Repas : soin si la Voix est sous 75 %, sinon retrait d'une « cover », sinon soin.
     /// Pour les bots des champions, `ctx.Fight` vaut 0 (ordinaire), 1 (élite) ou 2 (boss), comme les trois combats de la run historique.
     /// </summary>
     public static class MapSimulator
@@ -49,6 +53,9 @@ namespace Lullbreakers.Engine.Simulation
         private const double FullRestVoiceRatio = 0.4;
         private const double RestVoiceRatio = 0.75;
         private const string CutVictim = "cover";
+        private const double JamVoiceRatio = 0.6;
+        private const int OptionTake = 0;
+        private const int OptionDecline = 1;
         private const int FightOrdinary = 0;
         private const int FightElite = 1;
         private const int FightBoss = 2;
@@ -81,9 +88,58 @@ namespace Lullbreakers.Engine.Simulation
                 case MapStage.Combat: return Fight(run, ctx, summary);
                 case MapStage.Reward: Claim(run, ctx); return true;
                 case MapStage.Campfire: Camp(run); return true;
+                case MapStage.Fence: return policy.UseShopAndEvents ? Shop(run) : run.LeaveStep();
+                case MapStage.Event: return policy.UseShopAndEvents ? PlayEvent(run, ctx) : run.LeaveStep();
                 default: return run.LeaveStep();
             }
         }
+
+        private static bool Shop(MapRun run)
+        {
+            var cover = run.Deck.FirstOrDefault(c => c.Id == CutVictim);
+            if (cover != null) run.BuyRehearse(cover.Uid);
+            while (true)
+            {
+                int pick = BestPurchase(run);
+                if (pick < 0 || !run.Buy(pick)) break;
+            }
+            return run.LeaveStep();
+        }
+
+        private static int BestPurchase(MapRun run)
+        {
+            int best = -1;
+            for (int i = 0; i < run.Shop.Count; i++)
+            {
+                var item = run.Shop[i];
+                if (item.Sold || item.Price > run.Gold) continue;
+                if (best < 0 || Score(item) > Score(run.Shop[best])) best = i;
+            }
+            return best;
+        }
+
+        private static int Score(ShopItem item) => item.Kind == ShopKind.Ally ? int.MaxValue : item.Price;
+
+        private static bool PlayEvent(MapRun run, SimContext ctx)
+        {
+            if (run.EventPhase == EventPhases.PickCard) return run.PickEventCard(Simulator.ChooseReward(run.RewardChoices, ctx, ctx.Rng));
+            if (run.EventPhase == EventPhases.RemoveCard) return run.EventRemoveCard(CardToRemove(run));
+            return run.ChooseEventOption(EventOption(run));
+        }
+
+        private static int EventOption(MapRun run)
+        {
+            double ratio = (double)run.Voice / run.MaxVoice;
+            switch (run.EventId)
+            {
+                case EventIds.Jam: return ratio > JamVoiceRatio ? OptionTake : OptionDecline;
+                case EventIds.Control: return run.Gold >= run.Config.ControlFee ? OptionTake : OptionDecline;
+                case EventIds.Meal: return ratio < RestVoiceRatio || !run.Deck.Any(c => c.Id == CutVictim) ? OptionTake : OptionDecline;
+                default: return OptionTake;
+            }
+        }
+
+        private static string CardToRemove(MapRun run) => (run.Deck.FirstOrDefault(c => c.Id == CutVictim) ?? run.Deck[0]).Uid;
 
         private static bool Fight(MapRun run, SimContext ctx, MapRunSummary summary)
         {

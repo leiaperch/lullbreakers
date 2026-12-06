@@ -67,5 +67,16 @@ namespace Lullbreakers.Engine.Tests
             var bold = MapSimulator.Series(ctx, SeriesSize, new MapBotPolicy { StartVoice = FullLengthVoice, PreferElite = true });
             Assert.Greater(bold.Sum(r => r.Elites), shy.Sum(r => r.Elites));
         }
+
+        [Test]
+        public void TheBotShopsAndTakesEventsOnThePlayableMap()
+        {
+            var playable = new MapBotPolicy { Config = MapConfig.Playable(), StartVoice = FullLengthVoice };
+            var runs = MapSimulator.Series(Simulator.NewContext("rasp"), SeriesSize, playable);
+            Assert.IsTrue(runs.All(r => r.Combats > 0));
+            var idle = new MapBotPolicy { Config = MapConfig.Playable(), StartVoice = FullLengthVoice, UseShopAndEvents = false };
+            var skipped = MapSimulator.Series(Simulator.NewContext("rasp"), SeriesSize, idle);
+            Assert.AreNotEqual(runs.Sum(r => r.Gold), skipped.Sum(r => r.Gold), "acheter et trancher doit changer l'or final");
+        }
     }
 }
