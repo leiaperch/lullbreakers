@@ -1,6 +1,6 @@
 /**
  * Exporte des traces de combat du moteur JS du prototype (lecture seule) vers
- * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena). Les tests EditMode rejouent les mêmes
+ * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena, lathe). Les tests EditMode rejouent les mêmes
  * scénarios en C# et comparent ligne à ligne.
  *
  * Usage : node tools/golden/golden.mjs [chemin du dossier proto]
@@ -20,7 +20,7 @@ const { ENCOUNTER_POOLS } = await engine('enemies.js');
 const { CHAMPIONS } = await engine('cards.js');
 
 const OUT_DIR = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden');
-const CHAMPION_IDS = ['rasp', 'keena'];
+const CHAMPION_IDS = ['rasp', 'keena', 'lathe'];
 const SCENARIO_COUNT = 40;
 const MAX_STEPS = 400;
 const MAX_TURNS = 60;
@@ -50,13 +50,22 @@ const PLAYER_BASE_KEYS = new Set([
 ]);
 const CHAMPION_BASE_KEYS = new Set(['id']);
 
+/** Valeur d'un champ propre au champion : tableaux `[a;b]`, objets `{k=v,...}` à clés triées, null `null`. */
+function plain(value) {
+  if (Array.isArray(value)) return `[${value.map(plain).join(';')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((k) => `${k}=${plain(value[k])}`).join(',')}}`;
+  }
+  return String(value);
+}
+
 const sortedKeys = (obj, skip) => Object.keys(obj).filter((k) => !skip.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** Champs propres au champion, clés triées, `joueur.clé=valeur` puis `champion.clé=valeur` ; vide pour Rasp. */
 function extrasText(s) {
   const parts = [
-    ...sortedKeys(s.player, PLAYER_BASE_KEYS).map((k) => `player.${k}=${s.player[k]}`),
-    ...sortedKeys(s.champion, CHAMPION_BASE_KEYS).map((k) => `champion.${k}=${s.champion[k]}`),
+    ...sortedKeys(s.player, PLAYER_BASE_KEYS).map((k) => `player.${k}=${plain(s.player[k])}`),
+    ...sortedKeys(s.champion, CHAMPION_BASE_KEYS).map((k) => `champion.${k}=${plain(s.champion[k])}`),
   ];
   return parts.length ? ` | ex ${parts.join(',')}` : '';
 }

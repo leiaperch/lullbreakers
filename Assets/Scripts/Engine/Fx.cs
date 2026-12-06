@@ -42,8 +42,8 @@ namespace Lullbreakers.Engine
             Loud = loud;
         }
 
-        public void Hit(int n) => _verbs.Hit(n);
-        public void HitAll(int n) => _verbs.HitAll(n);
+        public virtual void Hit(int n) => _verbs.Hit(n);
+        public virtual void HitAll(int n) => _verbs.HitAll(n);
         public void HitRandom(int n) => _verbs.HitRandom(n);
         public void Guard(int n) => _verbs.Guard(n);
         public void Draw(int n) => _verbs.Draw(n);

@@ -38,6 +38,8 @@ namespace Lullbreakers.Engine
         public bool Taunt;
         /// <summary>`Dismissable` : jouable seulement sur un ennemi non boss ayant DismissMaxVoice ou moins.</summary>
         public bool Dismissable;
+        /// <summary>Nombre de rejeux depuis la Machine de Lathe ; 0 pour une carte sans Loop.</summary>
+        public int Loop;
         /// <summary>Voice de l'allié ; null pour une carte qui n'est pas un Ally.</summary>
         public int? AllyVoice;
         public Action<Fx> Play = _ => { };

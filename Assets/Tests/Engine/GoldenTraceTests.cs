@@ -39,7 +39,7 @@ namespace Lullbreakers.Engine.Tests
         private const int MaxSteps = 400;
         private const int MaxTurns = 60;
         private const int EarlyEndOneIn = 6;
-        private static readonly string[] Champions = { "rasp", "keena" };
+        private static readonly string[] Champions = { "rasp", "keena", "lathe" };
         private static readonly string[] LegacyExtras = { "feedback", "feedbackMax", "posture" };
 
         private static string GoldenPath(string champion, [CallerFilePath] string here = "") =>
@@ -161,10 +161,15 @@ namespace Lullbreakers.Engine.Tests
                 + $" | an {anthems} | al {ally} | en {enemies} | ch {choice}{ExtrasText(s)}";
         }
 
+        /// <summary>Miroir de plain dans golden.mjs : tableaux `[a;b]`, objets `{k=v,...}` à clés triées, null `null`.</summary>
         private static string Plain(object value) => value switch
         {
+            null => "null",
             bool b => b ? "true" : "false",
             double d => Num(d),
+            string str => str,
+            IDictionary<string, object> map => "{" + string.Join(",", map.Keys.OrderBy(k => k, StringComparer.Ordinal).Select(k => $"{k}={Plain(map[k])}")) + "}",
+            System.Collections.IEnumerable list => "[" + string.Join(";", list.Cast<object>().Select(Plain)) + "]",
             _ => Convert.ToString(value, CultureInfo.InvariantCulture),
         };
 
