@@ -40,3 +40,6 @@ crashlytics-build.properties
 Thumbs.db
 node_modules/
 /Packages/packages-lock.json
+
+# Fichiers temporaires du build Android
+.utmp/
