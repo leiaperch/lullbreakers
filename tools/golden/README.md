@@ -1,6 +1,6 @@
 # Traces dorées du moteur
 
-`golden.mjs` importe le moteur JS du prototype (`roguelike-cartes/proto/src/engine`, en lecture seule), joue 40 combats par champion (Rasp, Keena, Lathe, Bodge) à graine fixe avec un bot déterministe, et écrit `Assets/Tests/Engine/Golden/<champion>-traces.json`.
+`golden.mjs` importe le moteur JS du prototype (`roguelike-cartes/proto/src/engine`, en lecture seule), joue 40 combats par champion (Rasp, Keena, Lathe, Bodge, Mend) à graine fixe avec un bot déterministe, et écrit `Assets/Tests/Engine/Golden/<champion>-traces.json`.
 
 ```powershell
 node tools/golden/golden.mjs [chemin du dossier proto]

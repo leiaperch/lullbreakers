@@ -44,6 +44,15 @@ namespace Lullbreakers.Engine
         public int Loop;
         /// <summary>Voice de l'allié ; null pour une carte qui n'est pas un Ally.</summary>
         public int? AllyVoice;
+        /// <summary>Voix d'une carte de Mend ("clean", "scream", "any") ; null sans voix.</summary>
+        public string Voice;
+        /// <summary>Carte Breakdown de Mend : son effet compte la Chain.</summary>
+        public bool Breakdown;
+        public int BreakdownBase;
+        /// <summary>Le Breakdown touche tous les ennemis.</summary>
+        public bool BreakdownAll;
+        /// <summary>Rang de Chain gagné en plus par la carte (Bridge).</summary>
+        public int ChainBonus;
         public Action<Fx> Play = _ => { };
         public Action<Fx> Requiem;
     }

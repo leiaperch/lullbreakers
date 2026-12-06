@@ -39,7 +39,7 @@ namespace Lullbreakers.Engine.Tests
         private const int MaxSteps = 400;
         private const int MaxTurns = 60;
         private const int EarlyEndOneIn = 6;
-        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge" };
+        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "mend" };
         private static readonly string[] LegacyExtras = { "feedback", "feedbackMax", "posture" };
 
         private static string GoldenPath(string champion, [CallerFilePath] string here = "") =>

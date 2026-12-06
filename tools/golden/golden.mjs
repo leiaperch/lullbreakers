@@ -1,6 +1,6 @@
 /**
  * Exporte des traces de combat du moteur JS du prototype (lecture seule) vers
- * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena, lathe, bodge). Les tests EditMode rejouent les mêmes
+ * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena, lathe, bodge, mend). Les tests EditMode rejouent les mêmes
  * scénarios en C# et comparent ligne à ligne.
  *
  * Usage : node tools/golden/golden.mjs [chemin du dossier proto]
@@ -20,7 +20,7 @@ const { ENCOUNTER_POOLS } = await engine('enemies.js');
 const { CHAMPIONS } = await engine('cards.js');
 
 const OUT_DIR = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden');
-const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge'];
+const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend'];
 const SCENARIO_COUNT = 40;
 const MAX_STEPS = 400;
 const MAX_TURNS = 60;
