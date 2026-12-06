@@ -6,7 +6,7 @@ namespace Lullbreakers.Engine
 {
     /// <summary>
     /// Cartes communes (Hit, Cover, Static) et registre des cartes de chaque champion.
-    /// Rasp, Keena, Lathe, Bodge et Mend sont enregistrés ; les autres champions s'ajoutent à `Champions`.
+    /// Rasp, Keena, Lathe, Bodge, Mend et Rally sont enregistrés ; les autres champions s'ajoutent à `Champions`.
     /// </summary>
     public static class Cards
     {
@@ -45,6 +45,7 @@ namespace Lullbreakers.Engine
             { "lathe", LatheChampion.Def },
             { "bodge", BodgeChampion.Def },
             { "mend", MendChampion.Def },
+            { "rally", RallyChampion.Def },
         };
 
         public static readonly IReadOnlyDictionary<string, CardDef> ById = Build();
