@@ -93,9 +93,11 @@ namespace Lullbreakers.Engine.Simulation
             };
         }
 
-        public static string ChooseReward(Run run, SimContext ctx, Rng rng)
+        public static string ChooseReward(Run run, SimContext ctx, Rng rng) => ChooseReward(run.Rewards, ctx, rng);
+
+        /// <summary>Choisit parmi `options` selon la politique de récompense du contexte ; null pour refuser.</summary>
+        public static string ChooseReward(IReadOnlyList<string> options, SimContext ctx, Rng rng)
         {
-            var options = run.Rewards;
             if (ctx.Reward == "skip") return null;
             if (ctx.Reward == "random") return options[rng.Int(options.Count)];
             var order = ctx.Draft ? ctx.Bot.DraftPriority : ctx.Bot.RewardPriority;
