@@ -1,0 +1,135 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UI;
+using Lullbreakers.Engine;
+
+namespace Lullbreakers.Game.Tests
+{
+    /// <summary>Joue la partie en cliquant les boutons de l'interface, comme le ferait un joueur.</summary>
+    public class UiFlowTests
+    {
+        private const int SafeVoice = 400;
+        private const int MaxClicks = 6000;
+        /// <summary>Plafond de cartes jouées par tour : une carte à coût nul qui se repioche tournerait sans fin.</summary>
+        private const int MaxPlaysPerTurn = 12;
+        private GameApp _app;
+        private int _plays;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_app != null) Object.DestroyImmediate(_app.gameObject);
+        }
+
+        private List<Button> Buttons(string prefix) =>
+            _app.Content.GetComponentsInChildren<Button>(false).Concat(_app.Overlay.GetComponentsInChildren<Button>(false))
+                .Where(b => b.name.StartsWith(prefix) && b.interactable).ToList();
+
+        private bool Click(string prefix)
+        {
+            var b = Buttons(prefix).FirstOrDefault();
+            if (b == null) return false;
+            b.onClick.Invoke();
+            return true;
+        }
+
+        private void PlayCombatStep()
+        {
+            if (Click("choice:")) return;
+            var snap = _app.Session.Run.Combat.Snapshot();
+            var card = _plays >= MaxPlaysPerTurn ? null : snap.Hand.FirstOrDefault(c => c.Playable);
+            if (card == null)
+            {
+                _plays = 0;
+                Assert.IsTrue(Click("end"), "ni carte jouable ni bouton de fin de tour");
+                return;
+            }
+            _plays++;
+            Assert.IsTrue(Click("card:" + card.Uid), "carte jouable sans bouton");
+            if (card.NeedsTarget && snap.Enemies.Count > 1) Assert.IsTrue(Click("enemy:" + snap.Enemies[0].Uid), "cible sans bouton");
+        }
+
+        private void PlayFence(ref int visits)
+        {
+            if (Click("pick:")) return;
+            if (visits == 0 && Click("rehearse")) { visits++; return; }
+            if (visits <= 1 && Click("buy:")) { visits = 2; return; }
+            Assert.IsTrue(Click("leave"));
+            visits = 0;
+        }
+
+        private void Step(ref int fence)
+        {
+            switch (_app.ScreenName)
+            {
+                case "menu": Assert.IsTrue(Click("start")); break;
+                case "map": Assert.IsTrue(Click("door:")); break;
+                case "combat": PlayCombatStep(); break;
+                case "reward": Assert.IsTrue(Click("claim:") || Click("take") || Click("skip")); break;
+                case "campfire": Assert.IsTrue(Click("continue") || Click("rest")); break;
+                case "fence": PlayFence(ref fence); break;
+                case "event": Assert.IsTrue(Click("pick:") || Click("remove:") || Click("event:") || Click("skip")); break;
+                default: Assert.Fail("écran inattendu " + _app.ScreenName); break;
+            }
+        }
+
+        private HashSet<string> PlayToEnd(string champion)
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest(champion, SafeVoice);
+            var seen = new HashSet<string>();
+            int fence = 0;
+            for (int i = 0; i < MaxClicks && _app.ScreenName != "end"; i++)
+            {
+                seen.Add(_app.ScreenName);
+                Step(ref fence);
+            }
+            Assert.AreEqual("end", _app.ScreenName, "la partie ne finit pas : " + champion);
+            return seen;
+        }
+
+        [Test]
+        public void EveryChampionReachesTheEndScreen([ValueSource(nameof(ChampionIds))] string champion)
+        {
+            var seen = PlayToEnd(champion);
+            foreach (var screen in new[] { "map", "combat", "reward" }) Assert.Contains(screen, seen.ToList());
+            Assert.IsNotNull(_app.Content.Find("End/Stats") ?? _app.Content.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Stats"));
+            Assert.IsTrue(Buttons("again").Count == 1 && Buttons("menu").Count == 1);
+        }
+
+        public static IEnumerable<string> ChampionIds() => Cards.Champions.Keys;
+
+        [Test]
+        public void RunSurvivesLeavingToTheMenuAndContinuing()
+        {
+            var store = new MemoryStore();
+            _app = GameApp.Create(store, false);
+            _app.StartForTest(ChampionIds().First(), SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            Assert.IsTrue(Click("menu"));
+            Assert.IsTrue(Click("to-menu"));
+            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.IsTrue(Click("continue"));
+            Assert.AreNotEqual("menu", _app.ScreenName);
+        }
+
+        [Test]
+        public void HelpScreenOpensAndCloses()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            Assert.IsTrue(Click("help"));
+            Assert.AreEqual("help", _app.ScreenName);
+            Assert.IsTrue(Click("back"));
+            Assert.AreEqual("menu", _app.ScreenName);
+        }
+
+        [Test]
+        public void MenuListsEveryChampion()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            Assert.AreEqual(Cards.Champions.Count, Buttons("champion:").Count);
+        }
+    }
+}

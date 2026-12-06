@@ -1,0 +1,270 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Lullbreakers.Engine;
+
+namespace Lullbreakers.Game
+{
+    /// <summary>
+    /// L'appli : un canevas, un écran à la fois reconstruit après chaque action. Toute la logique de partie est dans GameSession ;
+    /// ici on ne fait que dessiner l'état et relayer les touches.
+    /// </summary>
+    public sealed partial class GameApp : MonoBehaviour
+    {
+        private const float ReferenceWidth = 1080f;
+        private const float ReferenceHeight = 1920f;
+        private const string DefaultChampion = "rasp";
+
+        private enum View { Menu, Help, Run }
+
+        private ISaveStore _store;
+        private RectTransform _safe;
+        private RectTransform _content;
+        private RectTransform _overlay;
+        private Rect _lastSafe;
+        private GameSession _s;
+        private View _view = View.Menu;
+        private string _champion = DefaultChampion;
+        private string _overlayKind;
+        private string _pendingCard;
+        private string _toast;
+        private bool _recorded;
+        private System.Random _seeds = new System.Random();
+
+        /// <summary>Nom de l'écran courant : menu, help, map, combat, reward, campfire, fence, event, end.</summary>
+        public string ScreenName
+        {
+            get
+            {
+                if (_view == View.Menu) return "menu";
+                if (_view == View.Help) return "help";
+                switch (_s.Run.Stage)
+                {
+                    case MapStage.Crossroad: return "map";
+                    default: return _s.Run.Stage;
+                }
+            }
+        }
+
+        public GameSession Session => _s;
+        public RectTransform Content => _content;
+        public RectTransform Overlay => _overlay;
+
+        public static GameApp Create(ISaveStore store, bool withCamera = true)
+        {
+            var go = new GameObject("Lullbreakers");
+            var app = go.AddComponent<GameApp>();
+            app._store = store;
+            app.Build(withCamera);
+            app.Render();
+            return app;
+        }
+
+        private void Build(bool withCamera)
+        {
+            if (withCamera)
+            {
+                var cam = new GameObject("Camera", typeof(Camera)).GetComponent<Camera>();
+                cam.transform.SetParent(transform, false);
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Pal.Bg;
+                cam.orthographic = true;
+                if (FindFirstObjectByType<EventSystem>() == null)
+                    new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
+            }
+            var canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(ReferenceWidth, ReferenceHeight);
+            scaler.matchWidthOrHeight = 0f;
+            var back = Ui.Node(canvasGo.transform, "Background");
+            Ui.Stretch(back);
+            back.gameObject.AddComponent<Image>().color = Pal.Bg;
+            _safe = Ui.Node(canvasGo.transform, "Safe");
+            Ui.Stretch(_safe);
+            _content = Ui.Node(_safe, "Content");
+            Ui.Stretch(_content);
+            _overlay = Ui.Node(_safe, "Overlay");
+            Ui.Stretch(_overlay);
+        }
+
+        private void Update()
+        {
+            if (Screen.safeArea != _lastSafe) ApplySafeArea();
+            if (Input.GetKeyDown(KeyCode.Escape) && _overlayKind != null) CloseOverlay();
+        }
+
+        private void ApplySafeArea()
+        {
+            _lastSafe = Screen.safeArea;
+            if (Screen.width <= 0 || Screen.height <= 0) return;
+            _safe.anchorMin = new Vector2(_lastSafe.xMin / Screen.width, _lastSafe.yMin / Screen.height);
+            _safe.anchorMax = new Vector2(_lastSafe.xMax / Screen.width, _lastSafe.yMax / Screen.height);
+            _safe.offsetMin = Vector2.zero;
+            _safe.offsetMax = Vector2.zero;
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) Persist();
+        }
+
+        // ---- état -----------------------------------------------------------
+
+        private void Act(Func<bool> action)
+        {
+            _toast = null;
+            _pendingCard = null;
+            _overlayKind = null;
+            if (action()) Persist();
+            Render();
+        }
+
+        private void Persist()
+        {
+            if (_s == null || _store == null) return;
+            if (_s.Run.Stage == MapStage.End)
+            {
+                _store.Clear();
+                if (!_recorded)
+                {
+                    _recorded = true;
+                    _store.Runs += 1;
+                    if (_s.Run.Result == "victory") _store.Wins += 1;
+                }
+            }
+            else _store.Save(_s.Serialize());
+        }
+
+        private void StartRun(string champion, int? startVoice = null)
+        {
+            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice);
+            _recorded = false;
+            _view = View.Run;
+            _overlayKind = null;
+            Persist();
+            Render();
+        }
+
+        private void ContinueRun()
+        {
+            var restored = GameSession.Restore(_store.Load());
+            if (restored == null)
+            {
+                _store.Clear();
+                Render();
+                return;
+            }
+            _s = restored;
+            _recorded = false;
+            _view = View.Run;
+            Render();
+        }
+
+        private void ToMenu()
+        {
+            _view = View.Menu;
+            _overlayKind = null;
+            Render();
+        }
+
+        /// <summary>Pour les tests : lance une partie avec une Voix de départ donnée.</summary>
+        public void StartForTest(string champion, int voice) => StartRun(champion, voice);
+
+        // ---- rendu ----------------------------------------------------------
+
+        private static void Clear(Transform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                var child = parent.GetChild(i).gameObject;
+                if (!Application.isPlaying)
+                {
+                    DestroyImmediate(child);
+                    continue;
+                }
+                child.name = "Destroyed";
+                child.SetActive(false);
+                Destroy(child);
+            }
+        }
+
+        private void Render()
+        {
+            Clear(_content);
+            Clear(_overlay);
+            switch (ScreenName)
+            {
+                case "menu": BuildMenu(); break;
+                case "help": BuildHelp(); break;
+                case "map": BuildMap(); break;
+                case "combat": BuildCombat(); break;
+                case "reward": BuildReward(); break;
+                case "campfire": BuildCampfire(); break;
+                case "fence": BuildFence(); break;
+                case "event": BuildEvent(); break;
+                default: BuildEnd(); break;
+            }
+            BuildOverlay();
+        }
+
+        private void CloseOverlay()
+        {
+            _overlayKind = null;
+            Render();
+        }
+
+        private void OpenOverlay(string kind)
+        {
+            _overlayKind = kind;
+            Render();
+        }
+
+        // ---- menu et aide ---------------------------------------------------
+
+        private void BuildMenu()
+        {
+            var col = Ui.Column(_content, "Menu", 18, 40);
+            Ui.Stretch(col);
+            Ui.Label(col, "LULLBREAKERS", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Dim, TextAnchor.MiddleCenter);
+            if (!string.IsNullOrEmpty(_store.Load())) Ui.Button(col, "continue", "Continue run", ContinueRun, primary: true);
+            Ui.Label(col, "Choose your champion", Ui.Body, Pal.Dim);
+            foreach (var info in GameText.Champions) ChampionRow(col, info);
+            var row = Ui.Row(col, "Actions", 16);
+            Ui.Size(row, h: Ui.Touch);
+            var start = Ui.Button(row, "start", "Start run", () => StartRun(_champion), primary: true);
+            Ui.Size(start, flexW: 2f);
+            var help = Ui.Button(row, "help", "How to play", () => { _view = View.Help; Render(); });
+            Ui.Size(help, flexW: 1f);
+        }
+
+        private void ChampionRow(Transform parent, GameText.ChampionInfo info)
+        {
+            bool picked = info.Id == _champion;
+            var name = Cards.Champions[info.Id].Name;
+            var b = Ui.Button(parent, "champion:" + info.Id, "", () => { _champion = info.Id; Render(); }, primary: false, height: 150f);
+            b.GetComponent<Image>().color = picked ? Pal.Accent : Pal.PanelHi;
+            var label = b.GetComponentInChildren<Text>();
+            label.text = $"{name}\n<size=26>{info.Slogan}  |  {info.Keywords}</size>";
+            label.supportRichText = true;
+            label.color = picked ? Pal.OnAccent : Pal.Text;
+            label.fontSize = 40;
+        }
+
+        private void BuildHelp()
+        {
+            var col = Ui.Column(_content, "Help", 18, 40);
+            Ui.Stretch(col);
+            Ui.Label(col, "HOW TO PLAY", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var scroll = Ui.Scroll(col, "HelpScroll", true);
+            Ui.Size(scroll.parent.parent, flexH: 1f);
+            Ui.Label(scroll, GameText.HowToPlay, Ui.Body);
+            Ui.Button(col, "back", "Back", () => { _view = View.Menu; Render(); }, primary: true);
+        }
+    }
+}
