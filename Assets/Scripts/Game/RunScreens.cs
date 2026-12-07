@@ -10,7 +10,7 @@ namespace Lullbreakers.Game
     {
         private const float DoorHeight = 300f;
         private const float WideCard = 960f;
-        private const float WideCardHeight = 260f;
+        private const float WideCardHeight = 340f;
         private const string OverlayDeck = "deck";
         private const string OverlayPiles = "piles";
         private const string OverlayAbandon = "abandon";
@@ -210,10 +210,8 @@ namespace Lullbreakers.Game
             string text = door.Reward == RewardKind.Gold
                 ? $"{door.Amount} gold"
                 : $"+{run.Config.VoiceMaxBonus} max Voice and heal {door.Amount}";
-            var panel = Ui.Panel(col, "Gain", Pal.Paper2, Pal.AccentInk, 8f, 30);
-            Ui.Size(panel, h: 420f, flexH: 0f);
-            Ui.Label(panel, text, Ui.Title, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Size(Ui.Node(col, "Gap"), flexH: 1f);
+            Ui.Size(Ui.ArtBox(col, Place(door.Reward == RewardKind.Gold ? StepType.Fence : StepType.Campfire), Color.white, Pal.Paper2), flexH: 1f);
+            Ui.Label(col, text, Ui.Title, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Button(col, "take", "Take it", () => Act(() => _s.ClaimReward()), primary: true);
         }
 
@@ -228,16 +226,16 @@ namespace Lullbreakers.Game
             Ui.Label(col, run.ForcedCampfire ? "LAST FIRE BEFORE THE BOSS" : "CAMPFIRE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (run.CampfireDone)
             {
-                var gap = Ui.Node(col, "Gap");
-                Ui.Size(gap, flexH: 1f);
+                Ui.Size(Ui.ArtBox(col, Place(StepType.Campfire), Color.white, Pal.Paper2), flexH: 1f);
                 Ui.Button(col, "continue", run.ForcedCampfire ? "Face the boss" : "Back to the road", () => Act(_s.LeaveCampfire), primary: true);
                 return;
             }
+            Ui.Size(Ui.ArtBox(col, Place(StepType.Campfire), Color.white, Pal.Paper2), h: 330f, flexH: 0f);
             Ui.Label(col, "Choose one.", Ui.Body, Concrete, TextAnchor.MiddleCenter);
             int heal = run.MaxVoice * run.Config.RestPercent / 100;
-            Ui.Size(Ui.Button(col, "rest", $"Rest\nHeal {heal} Voice", () => Act(_s.Rest), primary: true, height: 190f), flexH: 1f);
-            Ui.Size(Ui.Button(col, "cut", "Cut\nRemove every copy of one card", () => OpenOverlay(OverlayCut), height: 190f), flexH: 1f);
-            var full = Ui.Button(col, "full", $"Full Rest\nAll Voice for {run.FullRestCost} gold", () => Act(_s.FullRest), height: 190f);
+            Ui.Size(Ui.Button(col, "rest", $"Rest\nHeal {heal} Voice", () => Act(_s.Rest), primary: true, height: 150f), flexH: 1f);
+            Ui.Size(Ui.Button(col, "cut", "Cut\nRemove every copy of one card", () => OpenOverlay(OverlayCut), height: 150f), flexH: 1f);
+            var full = Ui.Button(col, "full", $"Full Rest\nAll Voice for {run.FullRestCost} gold", () => Act(_s.FullRest), height: 150f);
             full.interactable = run.Gold >= run.FullRestCost;
             Ui.Size(full, flexH: 1f);
         }
@@ -251,6 +249,7 @@ namespace Lullbreakers.Game
             Hud(col);
             Ui.Label(col, "THE FENCE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.AccentInk, TextAnchor.MiddleCenter);
+            Ui.Size(Ui.ArtBox(col, Place(StepType.Fence), Color.white, Pal.Paper2), h: 250f, flexH: 0f);
             var list = Ui.Scroll(col, "Stock", true, 14f);
             Ui.Size(list.parent.parent, flexH: 1f);
             for (int i = 0; i < run.Shop.Count; i++) ShopRow(list, i, run.Shop[i]);

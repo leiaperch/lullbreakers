@@ -236,7 +236,10 @@ namespace Lullbreakers.Game
             }
             var amp = Fill(root, "Amp", 262f, 218f - TopPx, 112f, 125f, AmpFill);
             Ink(amp.gameObject, 2.4f, 3f);
-            var dial = Sheet(amp, "Dial", 9f, 11f, 95f, 40f, Zine.Tape, 0f, false, false, 0f, 2);
+            var dial = Box(amp, "Dial", 9f, 11f, 95f, 40f);
+            var dialImg = dial.gameObject.AddComponent<Image>();
+            dialImg.sprite = Zine.Dial;
+            dialImg.raycastTarget = false;
             Txt(dial, "VU", 11.2f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 40f, 20f, 14f, 16f);
             float frac = cells.Count == 0 ? 0f : Mathf.Clamp01((float)cells[0].Value / cells[0].Max);
             var needle = Fill(dial, "Needle", 47.5f - 0.8f, 6f, 1.6f, 34f, Pal.AccentInk);
@@ -253,9 +256,21 @@ namespace Lullbreakers.Game
                 int on = cells[0].Value * shown / cells[0].Max;
                 for (int i = 0; i < shown; i++)
                 {
-                    var c = Fill(amp, "Cell", 9f + i * (cw + 1.5f), 55f, cw, 11f, i < on ? Pal.Accent : AmpFill);
-                    Ink(c.gameObject, 1.6f, 0f);
-                    c.GetComponent<Outline>().effectColor = Cream;
+                    float cx = 9f + i * (cw + 1.5f);
+                    var rim = Box(amp, "Cell", cx, 55f, cw, 11f);
+                    var rimImg = rim.gameObject.AddComponent<Image>();
+                    rimImg.sprite = Zine.Round;
+                    rimImg.type = Image.Type.Sliced;
+                    rimImg.pixelsPerUnitMultiplier = 6f;
+                    rimImg.color = i < on ? Pal.Accent : new Color(Cream.r, Cream.g, Cream.b, 0.8f);
+                    rimImg.raycastTarget = false;
+                    var core = Box(rim, "Core", 1.4f, 1.4f, cw - 2.8f, 8.2f);
+                    var coreImg = core.gameObject.AddComponent<Image>();
+                    coreImg.sprite = Zine.Round;
+                    coreImg.type = Image.Type.Sliced;
+                    coreImg.pixelsPerUnitMultiplier = 6f;
+                    coreImg.color = i < on ? Color.Lerp(Pal.Accent, Color.white, 0.25f) : AmpFill;
+                    coreImg.raycastTarget = false;
                 }
             }
             var stamp = Fill(amp, "Posture", 8f, 88f, 96f, 29f, Cream, 1.5f);
@@ -326,23 +341,24 @@ namespace Lullbreakers.Game
 
         private void LiftedCard(Transform root, CardView v, Snapshot snap)
         {
-            const float w = 132f, h = 214f;
-            var card = Box(root, "card:" + v.Uid, 195f - w / 2f, 418f - TopPx - h + 60f, w, h);
+            const float w = 225f, h = 260f;
+            var card = Box(root, "card:" + v.Uid, 83f, 221f, w, h);
             var bg = card.gameObject.AddComponent<Image>();
             bg.color = Cream;
-            Ink(card.gameObject, 2f, 3f);
-            var name = Ui.Ransom(card, v.Name, Mathf.RoundToInt(13f * K), (w - 14f) * K, 2f);
+            Ink(card.gameObject, 2.4f, 4f);
+            var name = Ui.Ransom(card, v.Name, Mathf.RoundToInt(15f * K), (w - 10f) * K, 2f);
             name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
             name.pivot = new Vector2(0f, 1f);
-            name.anchoredPosition = new Vector2(7f * K, -7f * K);
+            name.anchoredPosition = new Vector2(5f * K, -5f * K);
             name.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.UpperLeft;
-            name.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var art = Photo(card, Art.Card(v.Id, _s.Champion), 7f, 34f, w - 14f, 62f, Color.white);
+            var fit = name.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var art = Photo(card, Art.Card(v.Id, _s.Champion), 5f, 33f, 215f, 143f, Color.white);
             Ink(art.gameObject, 1.6f, 0f);
-            Txt(card, TypeLine(v), 9.5f, Zine.Marker, Concrete, TextAnchor.UpperLeft, 8f, 100f, w - 16f, 14f);
-            var body = Txt(card, CardText(v), 11.5f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 8f, 114f, w - 16f, 60f);
+            Txt(card, TypeLine(v), 11.52f, Ui.Font, Concrete, TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
+            var body = Txt(card, CardText(v), 13.12f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 5f, 190f, 215f, 33f);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var cost = Box(card, "Cost", 7f, h - 38f, 28f, 32f);
+            var cost = Box(card, "Cost", 5f, 223f, 28f, 32f);
             var disc = cost.gameObject.AddComponent<Image>();
             disc.sprite = Ui.DiscSprite;
             disc.color = Pal.Ink;
@@ -421,19 +437,14 @@ namespace Lullbreakers.Game
         private void BuildPedal(Transform root, Snapshot snap)
         {
             var rt = Box(root, "end", 249f, 597f - TopPx, 131f, 90f, -2f);
-            var bg = rt.gameObject.AddComponent<PaperGraphic>();
-            bg.color = new Color32(0x55, 0x55, 0x5A, 255);
-            bg.Configure(false, false, 0f, 22f, 4);
-            Ink(rt.gameObject, 2.4f, 5f);
-            for (int i = 0; i < 3; i++)
-            {
-                var knob = Box(rt, "Knob", i == 2 ? 96f : 37f + i * 29f, i == 2 ? 13f : 10f, i == 2 ? 9f : 16f, i == 2 ? 9f : 16f);
-                var disc = knob.gameObject.AddComponent<Image>();
-                disc.sprite = Ui.DiscSprite;
-                disc.color = i == 2 ? Pal.Accent : Pal.Ink;
-                disc.raycastTarget = false;
-            }
-            Fill(rt, "Switch", 28f, 60f, 90f, 19f, Pal.Ink);
+            var bg = rt.gameObject.AddComponent<Image>();
+            bg.sprite = Zine.Pedal;
+            bg.color = snap.State == "player" ? Color.white : new Color(0.62f, 0.62f, 0.64f, 1f);
+            var led = Box(rt, "Led", 96f, 9f, 9f, 9f);
+            var glow = led.gameObject.AddComponent<Image>();
+            glow.sprite = Ui.DiscSprite;
+            glow.color = snap.State == "player" ? Pal.Accent : new Color32(0x44, 0x44, 0x44, 255);
+            glow.raycastTarget = false;
             var plate = Sheet(rt, "Plate", 12f, 34f, 121f, 21f, Zine.Tape, 1.5f, false, false, 0f, 10);
             Txt(plate, EndLabel(snap), 15.2f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 121f, 21f);
             var button = rt.gameObject.AddComponent<Button>();
