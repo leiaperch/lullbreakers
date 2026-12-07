@@ -239,10 +239,10 @@ namespace Lullbreakers.Game
             var dial = Sheet(amp, "Dial", 9f, 11f, 95f, 40f, Zine.Tape, 0f, false, false, 0f, 2);
             Txt(dial, "VU", 11.2f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 40f, 20f, 14f, 16f);
             float frac = cells.Count == 0 ? 0f : Mathf.Clamp01((float)cells[0].Value / cells[0].Max);
-            var needle = Fill(dial, "Needle", 47.5f - 0.8f, 6f, 1.6f, 34f, RedInk);
+            var needle = Fill(dial, "Needle", 47.5f - 0.8f, 6f, 1.6f, 34f, Pal.AccentInk);
             needle.pivot = new Vector2(0.5f, 0f);
             needle.anchoredPosition = new Vector2(47.5f * K, -40f * K);
-            needle.localRotation = Quaternion.Euler(0f, 0f, 60f - frac * 120f);
+            needle.localRotation = Quaternion.Euler(0f, 0f, 52f - frac * 104f);
             var label = Sheet(amp, "FeedbackLabel", 9f, 69f, 95f, 18f, Zine.Tape, -1f, false, false, 0f, 4);
             string title = cells.Count > 0 ? cells[0].Title : "Feedback";
             Txt(label, cells.Count > 0 ? $"{title} {cells[0].Value}/{cells[0].Max}" : title, 11.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 95f, 18f);

@@ -284,8 +284,9 @@ namespace Lullbreakers.Game
 
         private void EventOptions(Transform col)
         {
-            var gap = Ui.Node(col, "Gap");
-            Ui.Size(gap, flexH: 1f);
+            var picture = Art.Door(_s.Run.District, StepType.Event);
+            if (picture != null) Ui.Size(Ui.ArtBox(col, picture, Color.white, Pal.Paper2), flexH: 1f);
+            else Ui.Size(Ui.Node(col, "Gap"), flexH: 1f);
             var options = _s.Run.EventOptions();
             for (int i = 0; i < options.Count; i++)
             {
