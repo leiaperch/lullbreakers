@@ -48,6 +48,7 @@ namespace Lullbreakers.Game.Tests
             }
             _plays++;
             Assert.IsTrue(Click("card:" + card.Uid), "carte jouable sans bouton");
+            Assert.IsTrue(Click("card:" + card.Uid), "second appui sans bouton");
             if (card.NeedsTarget && snap.Enemies.Count > 1) Assert.IsTrue(Click("enemy:" + snap.Enemies[0].Uid), "cible sans bouton");
         }
 

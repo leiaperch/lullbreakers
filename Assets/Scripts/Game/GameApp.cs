@@ -15,6 +15,7 @@ namespace Lullbreakers.Game
         private const float ReferenceWidth = 1080f;
         private const float ReferenceHeight = 1920f;
         private const string DefaultChampion = "rasp";
+        private const float TopbarHeight = 120f;
         private static readonly Color ConcreteTint = new Color(0.62f, 0.62f, 0.62f, 1f);
 
         private enum View { Menu, Help, Run }
@@ -22,6 +23,8 @@ namespace Lullbreakers.Game
         private ISaveStore _store;
         private RectTransform _safe;
         private RectTransform _content;
+        private RectTransform _top;
+        private bool _sound = true;
         private RectTransform _overlay;
         private Rect _lastSafe;
         private GameSession _s;
@@ -29,6 +32,7 @@ namespace Lullbreakers.Game
         private string _champion = DefaultChampion;
         private string _overlayKind;
         private string _pendingCard;
+        private string _lifted;
         private string _toast;
         private bool _recorded;
         private System.Random _seeds = new System.Random();
@@ -97,6 +101,12 @@ namespace Lullbreakers.Game
             Ui.Stretch(_safe);
             _content = Ui.Node(_safe, "Content");
             Ui.Stretch(_content);
+            _content.offsetMax = new Vector2(0f, -TopbarHeight + 14f);
+            _top = Ui.Node(_safe, "Topbar");
+            _top.anchorMin = new Vector2(0f, 1f);
+            _top.anchorMax = new Vector2(1f, 1f);
+            _top.pivot = new Vector2(0.5f, 1f);
+            _top.sizeDelta = new Vector2(0f, TopbarHeight);
             _overlay = Ui.Node(_safe, "Overlay");
             Ui.Stretch(_overlay);
         }
@@ -162,6 +172,7 @@ namespace Lullbreakers.Game
         {
             _toast = null;
             _pendingCard = null;
+            _lifted = null;
             _overlayKind = null;
             if (action()) Persist();
             Render();
@@ -243,6 +254,8 @@ namespace Lullbreakers.Game
             Pal.SetChampion(_view == View.Run && _s != null ? _s.Champion : _champion);
             Clear(_content);
             Clear(_overlay);
+            Clear(_top);
+            BuildTopbar();
             switch (ScreenName)
             {
                 case "menu": BuildMenu(); break;
@@ -271,6 +284,36 @@ namespace Lullbreakers.Game
             Render();
         }
 
+        // ---- bandeau --------------------------------------------------------
+
+        private string StageText()
+        {
+            if (_view != View.Run || _s == null) return "";
+            var run = _s.Run;
+            return run.Stage == MapStage.End ? "" : GameText.District(run.District);
+        }
+
+        /// <summary>Ruban collant en haut : le nom en lettres découpées, le lieu au feutre, le bouton du son.</summary>
+        private void BuildTopbar()
+        {
+            var bar = Ui.Row(_top, "Bar", 16, 0);
+            Ui.Stretch(bar);
+            var paper = bar.gameObject.AddComponent<PaperGraphic>();
+            paper.color = Zine.Tape;
+            paper.Configure(false, true, 12f, 24f, 11);
+            var hard = bar.gameObject.AddComponent<Outline>();
+            hard.effectColor = Pal.Ink;
+            hard.effectDistance = new Vector2(3f, -3f);
+            var group = bar.GetComponent<HorizontalLayoutGroup>();
+            group.padding = new RectOffset(24, 24, 10, 26);
+            group.childAlignment = TextAnchor.MiddleLeft;
+            Ui.Size(Ui.Ransom(bar, "Lullbreaker", 40, 460f, 2f), w: 460f, flexW: 0f);
+            var stage = Ui.Label(bar, StageText(), 30, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Italic);
+            Ui.Size(stage, flexW: 1f);
+            var toggle = Ui.Button(bar, "sound", _sound ? "Sound: on" : "Sound: off", () => { _sound = !_sound; AudioListener.volume = _sound ? 1f : 0f; Render(); }, size: 26, height: 72f);
+            Ui.Size(toggle, w: 210f, flexW: 0f);
+        }
+
         // ---- menu et aide ---------------------------------------------------
 
         private void BuildMenu()
@@ -295,7 +338,7 @@ namespace Lullbreakers.Game
             bool picked = info.Id == _champion;
             var name = Cards.Champions[info.Id].Name;
             var b = Ui.Button(parent, "champion:" + info.Id, "", () => { _champion = info.Id; Render(); }, primary: false, height: 150f);
-            b.GetComponent<Image>().color = picked ? Pal.Accent : Pal.PanelHi;
+            b.GetComponent<Graphic>().color = picked ? Pal.Accent : Pal.PanelHi;
             var label = b.GetComponentInChildren<Text>();
             label.text = $"{name}\n<size=26>{info.Slogan}  |  {info.Keywords}</size>";
             label.supportRichText = true;

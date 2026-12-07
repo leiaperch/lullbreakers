@@ -135,7 +135,7 @@ namespace Lullbreakers.Game
         public static RectTransform Panel(Transform parent, string name, Color fill, Color? line = null, float spacing = 8f, int pad = 20)
         {
             var rt = Column(parent, name, spacing, pad);
-            var img = rt.gameObject.AddComponent<Image>();
+            var img = rt.gameObject.AddComponent<PaperGraphic>();
             img.color = fill;
             if (line.HasValue)
             {
@@ -151,7 +151,7 @@ namespace Lullbreakers.Game
             var rt = Node(parent, "Label");
             var t = rt.gameObject.AddComponent<Text>();
             bool display = style == FontStyle.Bold;
-            t.font = display ? Display : Font;
+            t.font = display ? Display : style == FontStyle.Italic ? Zine.Marker : Font;
             t.text = display ? text.ToUpperInvariant() : text;
             t.fontSize = display ? Mathf.RoundToInt(size * DisplayScale) : size;
             t.color = color ?? Pal.Text;
@@ -196,6 +196,9 @@ namespace Lullbreakers.Game
         }
 
         private static Sprite _disc;
+
+        /// <summary>Le disque plein, pour les boutons d'ampli et les pastilles.</summary>
+        public static Sprite DiscSprite => Disc;
 
         /// <summary>Disque plein à bord franc, généré une fois : sert de pastille (coût d'une carte).</summary>
         private static Sprite Disc
@@ -272,23 +275,115 @@ namespace Lullbreakers.Game
             return img;
         }
 
-        /// <summary>Bouton rectangulaire ; le nom du GameObject sert aux tests pour le retrouver.</summary>
+        /// <summary>
+        /// Bouton du proto : papier, trait d'encre, ombre dure ; le principal prend l'accent du champion et un texte blanc.
+        /// Le nom du GameObject sert aux tests pour le retrouver.
+        /// </summary>
         public static Button Button(Transform parent, string name, string text, Action onClick, bool primary = false, int size = Heading, float height = Touch)
         {
             var rt = Node(parent, name);
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = primary ? Pal.Accent : Pal.PanelHi;
-            var outline = rt.gameObject.AddComponent<Outline>();
-            outline.effectColor = primary ? Pal.Accent : Pal.Line;
-            outline.effectDistance = new Vector2(LineWidth, -LineWidth);
+            var img = rt.gameObject.AddComponent<PaperGraphic>();
+            img.color = primary ? Pal.Accent : Pal.Paper;
+            Hard(rt.gameObject, 3f, ShadowOffset);
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
             b.colors = Tints();
             if (onClick != null) b.onClick.AddListener(() => onClick());
             Size(rt, h: height);
-            var label = Label(rt, text, size, primary ? Pal.OnAccent : Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var label = Label(rt, text, size, primary ? Pal.Text : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             Stretch(label.rectTransform);
             return b;
+        }
+
+        private const float ShadowOffset = 6f;
+
+        /// <summary>Trait d'encre autour de la forme et ombre dure décalée vers le bas à droite.</summary>
+        public static void Hard(GameObject go, float line, float shadow)
+        {
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = Pal.Ink;
+            outline.effectDistance = new Vector2(line, -line);
+            if (shadow <= 0f) return;
+            var drop = go.AddComponent<Shadow>();
+            drop.effectColor = Pal.Ink;
+            drop.effectDistance = new Vector2(shadow, -shadow);
+        }
+
+        /// <summary>Aplat de papier (ou de bande) hors mise en page, collé aux bords du parent, aux bords déchirés.</summary>
+        public static PaperGraphic Paper(Transform parent, string name, Color fill, bool tornTop, bool tornBottom, float amplitude = 8f, int seed = 1)
+        {
+            var rt = Node(parent, name);
+            var g = rt.gameObject.AddComponent<PaperGraphic>();
+            g.color = fill;
+            g.raycastTarget = false;
+            g.Configure(tornTop, tornBottom, amplitude, 22f, seed);
+            return g;
+        }
+
+        /// <summary>Colonne sur papier déchiré : le fond est le premier enfant, hors de la mise en page.</summary>
+        public static RectTransform Sheet(Transform parent, string name, Color fill, bool tornTop, bool tornBottom, float spacing = 12f, int pad = 24, float amplitude = 10f, int seed = 1)
+        {
+            var rt = Column(parent, name, spacing, pad);
+            var g = rt.gameObject.AddComponent<PaperGraphic>();
+            g.color = fill;
+            g.Configure(tornTop, tornBottom, amplitude, 24f, seed);
+            Hard(rt.gameObject, 3f, 0f);
+            return rt;
+        }
+
+        /// <summary>Bande de ruban adhésif, inclinée, posée par-dessus (hors mise en page), centrée sur l'ancre.</summary>
+        public static RectTransform Tape(Transform parent, Vector2 anchor, Vector2 offset, float length, float thickness, float angle)
+        {
+            var g = Paper(parent, "Tape", Zine.Tape, true, true, 5f, Mathf.RoundToInt(angle * 10f));
+            var rt = g.rectTransform;
+            rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = offset;
+            rt.sizeDelta = new Vector2(thickness, length);
+            rt.localRotation = Quaternion.Euler(0f, 0f, angle + 90f);
+            return rt;
+        }
+
+        /// <summary>Mot en lettres découpées : chaque lettre sur sa tuile de papier ou d'encre, un peu de travers.</summary>
+        public static RectTransform Ransom(Transform parent, string text, int size, float maxWidth = 0f, float spacing = 4f)
+        {
+            text = text.ToUpperInvariant();
+            if (maxWidth > 0f)
+            {
+                float width = text.Length * (size * 0.58f + 14f + spacing);
+                if (width > maxWidth) size = Mathf.Max(14, Mathf.FloorToInt(size * maxWidth / width));
+            }
+            int pad = Mathf.Max(2, size / 8);
+            var row = Node(parent, "Ransom");
+            var g = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            g.spacing = spacing;
+            g.childControlWidth = g.childControlHeight = true;
+            g.childForceExpandWidth = g.childForceExpandHeight = false;
+            g.childAlignment = TextAnchor.MiddleCenter;
+            int n = 0;
+            foreach (char ch in text)
+            {
+                if (ch == ' ')
+                {
+                    Size(Node(row, "Space"), w: size * 0.4f);
+                    continue;
+                }
+                var tile = Node(row, "Letter");
+                var fill = Zine.RansomFill(n);
+                var img = tile.gameObject.AddComponent<Image>();
+                img.color = fill;
+                img.raycastTarget = false;
+                var inner = tile.gameObject.AddComponent<HorizontalLayoutGroup>();
+                inner.padding = new RectOffset(pad + 2, pad + 2, pad, pad);
+                inner.childControlWidth = inner.childControlHeight = true;
+                inner.childForceExpandWidth = inner.childForceExpandHeight = false;
+                var letter = Label(tile, ch.ToString(), size, fill == Pal.Ink ? Pal.Paper : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                letter.horizontalOverflow = HorizontalWrapMode.Overflow;
+                tile.localRotation = Quaternion.Euler(0f, 0f, Zine.Tilt(n));
+                n++;
+            }
+            return row;
         }
 
         private static ColorBlock Tints() => new ColorBlock

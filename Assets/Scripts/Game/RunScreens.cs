@@ -57,7 +57,7 @@ namespace Lullbreakers.Game
             Ui.Label(panel, GameText.DoorTitle(door.Type), 56, elite ? Pal.Danger : Pal.Text, TextAnchor.UpperLeft, FontStyle.Bold);
             Ui.Label(panel, GameText.DoorHint(door, _s.Run.Config), Ui.Body, Pal.Text);
             var button = panel.gameObject.AddComponent<Button>();
-            button.targetGraphic = panel.GetComponent<Image>();
+            button.targetGraphic = panel.GetComponent<Graphic>();
             int i = index;
             button.onClick.AddListener(() => Act(() => _s.ChooseDoor(i)));
         }
