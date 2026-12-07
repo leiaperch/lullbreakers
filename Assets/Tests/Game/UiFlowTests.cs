@@ -135,5 +135,24 @@ namespace Lullbreakers.Game.Tests
             Assert.AreEqual(1, Buttons("start").Count);
             Assert.AreEqual("menu", _app.ScreenName);
         }
+
+        [Test]
+        public void PracticeFightFromHelpDoesNotCountAsARun()
+        {
+            var store = new MemoryStore();
+            _app = GameApp.Create(store, false);
+            Assert.IsTrue(Click("help"));
+            Assert.IsTrue(Click("practice"));
+            Assert.AreEqual("combat", _app.ScreenName);
+            Assert.IsTrue(_app.Session.Run.Practice);
+            for (int guard = 0; guard < 400 && _app.ScreenName != "end"; guard++)
+            {
+                var cards = Buttons("card:");
+                if (cards.Count > 0) { string card = cards[0].name; Click(card); Click(card); }
+                if (_app.ScreenName == "combat") Click("end");
+            }
+            Assert.AreEqual("end", _app.ScreenName);
+            Assert.AreEqual(0, store.Runs);
+        }
     }
 }

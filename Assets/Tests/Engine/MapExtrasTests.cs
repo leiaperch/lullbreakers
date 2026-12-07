@@ -214,5 +214,27 @@ namespace Lullbreakers.Engine.Tests
             var cfg = MapConfig.Playable();
             Assert.AreEqual((5, 3, 4, 2), (cfg.CrossroadsPerDistrict, cfg.EliteWindowFirst, cfg.EliteWindowLast, cfg.FullRestCostFactor));
         }
+
+        [Test]
+        public void PracticeFightEndsTheRunAfterOneCombat()
+        {
+            var run = new MapRun(7, "rasp", MapConfig.Playable(), startVoice: SafeVoice);
+            Assert.IsTrue(run.StartPractice());
+            Assert.AreEqual(MapStage.Combat, run.Stage);
+            Assert.AreEqual(StepType.Combat, run.StepType);
+            Fight(run);
+            Assert.IsTrue(run.FinishCombat());
+            Assert.AreEqual(MapStage.End, run.Stage);
+            Assert.AreEqual("practice", run.Result);
+            Assert.IsFalse(new MapRun(7, "rasp", MapConfig.Playable()).Practice);
+        }
+
+        [Test]
+        public void PracticeCannotStartAfterAStep()
+        {
+            var run = new MapRun(7, "rasp", MapConfig.Playable(), startVoice: SafeVoice);
+            Assert.IsTrue(run.ChooseDoor(0));
+            Assert.IsFalse(run.StartPractice());
+        }
     }
 }

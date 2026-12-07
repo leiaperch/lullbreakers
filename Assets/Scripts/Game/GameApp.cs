@@ -188,8 +188,11 @@ namespace Lullbreakers.Game
                 if (!_recorded)
                 {
                     _recorded = true;
-                    _store.Runs += 1;
-                    if (_s.Run.Result == "victory") _store.Wins += 1;
+                    if (!_s.Run.Practice)
+                    {
+                        _store.Runs += 1;
+                        if (_s.Run.Result == "victory") _store.Wins += 1;
+                    }
                 }
             }
             else _store.Save(_s.Serialize());
@@ -204,6 +207,12 @@ namespace Lullbreakers.Game
             _overlayKind = null;
             Persist();
             Render();
+        }
+
+        private void StartPractice(string champion)
+        {
+            StartRun(champion);
+            Act(() => _s.StartPractice());
         }
 
         private void ContinueRun()
@@ -349,6 +358,12 @@ namespace Lullbreakers.Game
             var scroll = Ui.Scroll(col, "HelpScroll", true);
             Ui.Size(scroll.parent.parent, flexH: 1f);
             Ui.Label(scroll, GameText.HowToPlay, Mathf.RoundToInt(16.8f * K), Pal.Ink);
+            var practice = Ui.Button(col, "practice", $"Practice fight with {Cards.Champions[_champion].Name}", () => StartPractice(_champion), size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
+            Ui.Size(practice, flexW: 0f);
+            var practiceText = practice.GetComponentInChildren<Text>();
+            practiceText.font = Ui.Font;
+            practiceText.fontStyle = FontStyle.Normal;
+            practiceText.color = Pal.Ink;
             var got = Ui.Button(col, "back", "Got it", () => { _view = View.Menu; Render(); }, primary: true, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
             Ui.Size(got, w: 84f * K, flexW: 0f);
             var text = got.GetComponentInChildren<Text>();

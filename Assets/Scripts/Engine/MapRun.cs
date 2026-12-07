@@ -117,6 +117,18 @@ namespace Lullbreakers.Engine
 
         // ---- carrefour ------------------------------------------------------
 
+        /// <summary>Combat d'entraînement : le premier combat ordinaire, puis la partie s'arrête sans récompense (résultat « practice » ou « defeat »).</summary>
+        public bool Practice { get; private set; }
+
+        public bool StartPractice()
+        {
+            if (_stage != MapStage.Crossroad || _combats > 0 || _path.Count > 0) return false;
+            int door = _doors.FindIndex(d => d.Type == StepType.Combat);
+            if (door < 0) return false;
+            Practice = true;
+            return ChooseDoor(door);
+        }
+
         public bool ChooseDoor(int index)
         {
             if (_stage != MapStage.Crossroad || index < 0 || index >= _doors.Count) return false;
@@ -134,6 +146,12 @@ namespace Lullbreakers.Engine
         {
             if (_stage != MapStage.Combat || _combat.Result == null) return false;
             _voice = _combat.Voice;
+            if (Practice)
+            {
+                _result = _combat.Result == "lost" ? "defeat" : "practice";
+                _stage = MapStage.End;
+                return true;
+            }
             if (_combat.Result == "lost")
             {
                 _result = "defeat";

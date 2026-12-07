@@ -70,6 +70,7 @@ namespace Lullbreakers.Game
             string arg = cut < 0 ? null : action.Substring(cut + 1);
             switch (name)
             {
+                case "practice": return StartPractice();
                 case "door": return ChooseDoor(int.Parse(arg));
                 case "play": return Play(arg);
                 case "end": return EndTurn();
@@ -120,6 +121,13 @@ namespace Lullbreakers.Game
                 _log.Add(e.Text);
                 if (_log.Count > LogLimit) _log.RemoveAt(0);
             }
+        }
+
+        public bool StartPractice()
+        {
+            bool ok = Done(_run.StartPractice(), "practice");
+            if (ok && _run.Stage == MapStage.Combat) Say(_run.Combat.OpeningEvents);
+            return ok;
         }
 
         public bool ChooseDoor(int index)
