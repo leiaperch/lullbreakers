@@ -29,7 +29,7 @@ namespace Lullbreakers.Game
             string where = run.Stage == MapStage.Campfire && run.ForcedCampfire
                 ? $"{GameText.District(run.District)}  last fire"
                 : $"{GameText.District(run.District)}  {Mathf.Min(run.Crossroad, run.Config.CrossroadsPerDistrict)}/{run.Config.CrossroadsPerDistrict}";
-            var left = Ui.Label(row, $"{where}\nGold {run.Gold}", Ui.Small, Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            var left = Ui.Label(row, $"{where}\nGold {run.Gold}", Ui.Small, onPaper ? Pal.Ink : Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             Ui.Size(left, flexW: 1f);
             if (!withButtons) return;
             Ui.Size(Ui.Button(row, "deck", "Deck", () => OpenOverlay("deck"), size: Ui.Small, height: 80f), w: 170f);

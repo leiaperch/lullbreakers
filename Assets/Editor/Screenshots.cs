@@ -37,10 +37,8 @@ namespace Lullbreakers.EditorTools
                 string champion = ArgValue("-champion") ?? "rasp";
                 Click(app, "champion:" + champion);
                 Write(app, "menu");
-                Click(app, "start");
-                Write(app, "map");
-                Click(app, "door:0");
-                Write(app, "combat");
+                if (Click(app, "help")) { Write(app, "help"); Click(app, "back"); }
+                PlayAndCapture(app);
                 Debug.Log("[Screenshots] fait");
             }
             finally
@@ -48,6 +46,46 @@ namespace Lullbreakers.EditorTools
                 Object.DestroyImmediate(app.gameObject);
                 EditorApplication.Exit(0);
             }
+        }
+
+        private static void PlayAndCapture(GameApp app)
+        {
+            var seen = new System.Collections.Generic.Dictionary<string, int>();
+            int plays = 0;
+            for (int i = 0; i < 400 && app.ScreenName != "end"; i++)
+            {
+                string screen = app.ScreenName;
+                seen.TryGetValue(screen, out int n);
+                if (screen == "menu") { Click(app, "start"); continue; }
+                if (screen == "map" && n < 3) { Write(app, "map-" + (n + 1)); if (n == 0 && Click(app, "deck")) { Write(app, "deck"); Click(app, "close"); } }
+                else if (screen == "combat" && n == 0) Write(app, "combat");
+                else if (screen != "combat" && screen != "map" && n == 0) Write(app, screen);
+                if (screen != "combat" || plays == 0) seen[screen] = n + 1;
+                switch (screen)
+                {
+                    case "map": Click(app, "door:"); break;
+                    case "combat": CombatStep(app, seen, ref plays); break;
+                    case "reward": _ = Click(app, "claim:") || Click(app, "take") || Click(app, "skip"); break;
+                    case "campfire": _ = Click(app, "continue") || Click(app, "rest"); break;
+                    case "fence": _ = Click(app, "pick:") || Click(app, "leave"); break;
+                    case "event": _ = Click(app, "pick:") || Click(app, "remove:") || Click(app, "event:") || Click(app, "skip"); break;
+                    default: return;
+                }
+            }
+            Write(app, "end");
+        }
+
+        private static void CombatStep(GameApp app, System.Collections.Generic.Dictionary<string, int> seen, ref int plays)
+        {
+            if (Click(app, "choice:")) return;
+            var snap = app.Session.Run.Combat.Snapshot();
+            var card = plays >= 4 ? null : snap.Hand.FirstOrDefault(c => c.Playable);
+            if (card == null) { plays = 0; Click(app, "end"); return; }
+            plays++;
+            Click(app, "card:" + card.Uid);
+            if (plays == 1 && !seen.ContainsKey("combat-lift")) { seen["combat-lift"] = 1; Write(app, "combat-lift"); }
+            Click(app, "card:" + card.Uid);
+            if (card.NeedsTarget && snap.Enemies.Count > 1) Click(app, "enemy:" + snap.Enemies[0].Uid);
         }
 
         private static string ArgValue(string name)

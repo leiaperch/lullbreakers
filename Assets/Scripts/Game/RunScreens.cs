@@ -211,8 +211,9 @@ namespace Lullbreakers.Game
                 ? $"{door.Amount} gold"
                 : $"+{run.Config.VoiceMaxBonus} max Voice and heal {door.Amount}";
             var panel = Ui.Panel(col, "Gain", Pal.Paper2, Pal.AccentInk, 8f, 30);
-            Ui.Size(panel, flexH: 1f);
+            Ui.Size(panel, h: 420f, flexH: 0f);
             Ui.Label(panel, text, Ui.Title, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Size(Ui.Node(col, "Gap"), flexH: 1f);
             Ui.Button(col, "take", "Take it", () => Act(() => _s.ClaimReward()), primary: true);
         }
 
@@ -329,10 +330,10 @@ namespace Lullbreakers.Game
             Ui.Label(col, won ? "VICTORY" : "DEFEAT", 96, won ? Pal.AccentInk : Pal.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, won ? "The Lull is broken." : $"You fell in {GameText.District(run.District)}.", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
             var panel = Ui.Panel(col, "Stats", Pal.Paper2, Pal.Ink, 8f, 24);
-            Ui.Label(panel, $"{Cards.Champions[_s.Champion].Name}   Combats {run.CombatsPlayed}   Gold {run.Gold}   Deck {run.Deck.Count}", Ui.Body);
-            Ui.Label(panel, "Setlist", Ui.Small, Concrete);
-            Ui.Label(panel, Setlist(), Ui.Small);
-            Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Concrete);
+            Ui.Label(panel, $"{Cards.Champions[_s.Champion].Name}   Combats {run.CombatsPlayed}   Gold {run.Gold}   Deck {run.Deck.Count}", Ui.Body, Pal.Ink);
+            Ui.Label(panel, "Setlist", Ui.Small, Pal.Ink, style: FontStyle.Bold);
+            Ui.Label(panel, Setlist(), Ui.Small, Pal.Ink);
+            Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Ink);
             var gap = Ui.Node(col, "Gap");
             Ui.Size(gap, flexH: 1f);
             Ui.Button(col, "again", "New run", () => StartRun(_s.Champion), primary: true);
@@ -396,7 +397,7 @@ namespace Lullbreakers.Game
             foreach (var group in _s.Run.Deck.GroupBy(c => c.Id).OrderBy(g => g.First().Name))
             {
                 var d = Cards.ById[group.Key];
-                Ui.Label(list, $"{d.Name}  x{group.Count()}   cost {d.Cost}\n{d.Text}", Ui.Small);
+                Ui.Label(list, $"{d.Name}  x{group.Count()}   cost {d.Cost}\n{d.Text}", Ui.Small, Pal.Ink);
             }
             CloseButton(window);
         }
