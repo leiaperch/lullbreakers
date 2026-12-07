@@ -11,19 +11,54 @@ namespace Lullbreakers.Game
         {
             public string[] Lines;
             public string Notice;
-            public string Bubble;
+            public string Genre;
             public string Mechanic;
         }
 
         private static readonly System.Collections.Generic.Dictionary<string, Face> Faces = new System.Collections.Generic.Dictionary<string, Face>
         {
-            ["rasp"] = new Face { Notice = "NOTICE 41-B", Lines = new[] { "QUIET IS SAFETY", "REPORT ALL FEEDBACK" }, Bubble = "Who keeps gluing these up? Get a hobby.", Mechanic = "Quiet cards build Feedback, Go Loud releases it on every enemy." },
-            ["keena"] = new Face { Notice = "NOTICE 48-B", Lines = new[] { "CURFEW 21:00", "NO SINGING IN THE STREET" }, Bubble = "Another poster telling us to keep quiet. Bless them.", Mechanic = "Discard or Burn a card to set off its Requiem and grow the Choir." },
-            ["lathe"] = new Face { Notice = "NOTICE 55-B", Lines = new[] { "PRODUCTIVITY IS FREEDOM", "SHIFT NEVER ENDS" }, Bubble = "Same poster as yesterday. Same lie.", Mechanic = "Cards loop and replay themselves like an engine, each replay adds a strike." },
-            ["bodge"] = new Face { Notice = "NOTICE 62-B", Lines = new[] { "REPAIR, DO NOT BUILD", "APPROVED PARTS ONLY" }, Bubble = "Repair, don't build? I do both. Usually at the same time.", Mechanic = "Cheap cards: a small deck you break and rebuild during the run." },
-            ["rally"] = new Face { Notice = "NOTICE 69-B", Lines = new[] { "CROWDS ARE A RISK", "DISPERSE NOW" }, Bubble = "Crowds are a risk? To who?", Mechanic = "Play off the crowd and the pit." },
-            ["mend"] = new Face { Notice = "NOTICE 76-B", Lines = new[] { "ONE CITY, ONE VOICE", "CLANS ARE ILLEGAL" }, Bubble = "Bet you I can get the whole wasteland singing the same song.", Mechanic = "Chain cards in order, then a breakdown hits for the length of the chain." },
+            ["rasp"] = new Face { Notice = "NOTICE 41-B", Lines = new[] { "QUIET IS SAFETY", "REPORT ALL FEEDBACK" }, Genre = "Grunge", Mechanic = "Quiet cards build Feedback, Go Loud releases it on every enemy." },
+            ["keena"] = new Face { Notice = "NOTICE 48-B", Lines = new[] { "CURFEW 21:00", "NO SINGING IN THE STREET" }, Genre = "Gothic", Mechanic = "Discard or Burn a card to set off its Requiem and grow the Choir." },
+            ["lathe"] = new Face { Notice = "NOTICE 55-B", Lines = new[] { "PRODUCTIVITY IS FREEDOM", "SHIFT NEVER ENDS" }, Genre = "Industrial", Mechanic = "Cards loop and replay themselves like an engine, each replay adds a strike." },
+            ["bodge"] = new Face { Notice = "NOTICE 62-B", Lines = new[] { "REPAIR, DO NOT BUILD", "APPROVED PARTS ONLY" }, Genre = "Punk", Mechanic = "Cheap cards: a small deck you break and rebuild during the run." },
+            ["rally"] = new Face { Notice = "NOTICE 69-B", Lines = new[] { "CROWDS ARE A RISK", "DISPERSE NOW" }, Genre = "Hardcore", Mechanic = "Play off the crowd and the pit." },
+            ["mend"] = new Face { Notice = "NOTICE 76-B", Lines = new[] { "ONE CITY, ONE VOICE", "CLANS ARE ILLEGAL" }, Genre = "Metalcore", Mechanic = "Chain cards in order, then a breakdown hits for the length of the chain." },
         };
+
+
+        private static readonly System.Collections.Generic.Dictionary<string, string[]> StopLines = new System.Collections.Generic.Dictionary<string, string[]>
+        {
+            ["rasp"] = new[] { "This is a public announcement. Nah, it's just me.", "Who keeps gluing these up? Get a hobby.", "Fresh glue. They really don't sleep, huh." },
+            ["keena"] = new[] { "Oh, love, they papered over me. Like that ever works.", "Another poster telling us to keep quiet. Bless them.", "There you are. I was starting to think I'd died." },
+            ["lathe"] = new[] { "Same poster as yesterday. Same lie.", "\"Productivity is freedom.\" Tell that to my wrist.", "Fine. Who's still inside?" },
+            ["bodge"] = new[] { "Repair, don't build? I do both. Usually at the same time.", "Approved parts? No, no, listen. Fridge door, shovel. Bass!", "Is that a speaker up there? Can I have it? After, I mean." },
+            ["rally"] = new[] { "Crowds are a risk? To who?", "Disperse. I used to shout that. Never again.", "Somebody's under that poster. Help me get it off?" },
+            ["mend"] = new[] { "The city says the clans hate each other. I've eaten at every one of their fires.", "Bet you I can get the whole wasteland singing the same song.", "Too young? Say that again. Slower. To my face." },
+        };
+
+        private readonly ColumnState _column = new ColumnState();
+        private PosterColumn _posters;
+        private bool _columnReady;
+
+        private string BubbleLine(string id)
+        {
+            var lines = StopLines[id];
+            return lines[_column.LastLine.TryGetValue(id, out int i) ? i % lines.Length : 1];
+        }
+
+        private void OnColumnMove(int index) { }
+
+        private void OnColumnArrive(int index)
+        {
+            string id = GameText.Champions[index].Id;
+            var lines = StopLines[id];
+            _column.LastLine.TryGetValue(id, out int last);
+            int next = (last + 1 + Random.Range(0, lines.Length - 1)) % lines.Length;
+            _column.LastLine[id] = next;
+            _champion = id;
+            _column.PendingReveal = true;
+            Render();
+        }
 
         private int ChampionIndex(string id)
         {
@@ -33,6 +68,7 @@ namespace Lullbreakers.Game
 
         private void StepChampion(int delta)
         {
+            if (_posters != null) { _posters.Go(delta); return; }
             int n = GameText.Champions.Count;
             _champion = GameText.Champions[(ChampionIndex(_champion) + delta + n) % n].Id;
             Render();
@@ -50,7 +86,6 @@ namespace Lullbreakers.Game
             title.anchorMin = title.anchorMax = new Vector2(0f, 1f);
             title.pivot = new Vector2(0.5f, 0.5f);
             title.anchoredPosition = new Vector2(195f * K, -(129f - TopPx) * K);
-            title.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             title.localRotation = Quaternion.Euler(0f, 0f, 1f);
             var lead = Txt(root, "Music is banned. Pick who plays anyway: three fights, one track.", 17.6f, Ui.Font, Pal.Ink, TextAnchor.UpperCenter, 30f, 170f - TopPx, 330f, 49f);
             lead.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -67,7 +102,7 @@ namespace Lullbreakers.Game
             var arrowR = MenuButton(root, "next", "›", 310f, 393f - TopPx, 44f, 44f, 30.4f, false, () => StepChampion(1));
             var bubble = Sheet(root, "Bubble", 36f, 552f - TopPx, 318f, 92f, Cream, 0f, false, false, 0f, 8);
             Ink(bubble.gameObject, 2.4f, 0f);
-            Words(bubble, face.Bubble, 15.2f, 16f, 8f, 286f);
+            Words(bubble, BubbleLine(info.Id), 15.2f, 16f, 8f, 286f);
             var action = MenuButton(root, "start", "", 36f, 652f - TopPx, 318f, 77f, 16f, true, () => StartRun(_champion));
             var label = action.GetComponentInChildren<Text>();
             label.text = $"Play as {Cards.Champions[info.Id].Name}";
@@ -144,31 +179,121 @@ namespace Lullbreakers.Game
         private void BuildPosters(Transform root, string id)
         {
             int n = GameText.Champions.Count;
-            int i = ChampionIndex(id);
-            Poster(root, GameText.Champions[(i + n - 1) % n].Id, 53f, 330f - TopPx, 63f, 180f, -2f, 11);
-            Poster(root, GameText.Champions[(i + 1) % n].Id, 275f, 330f - TopPx, 63f, 180f, 2f, 12);
-            var stage = Art.Champion(id);
-            var pic = Box(root, "Cutout", 139f, 336f - TopPx, 112f, 169f);
-            var img = pic.gameObject.AddComponent<Image>();
-            img.sprite = stage;
-            img.preserveAspect = true;
-            img.raycastTarget = false;
-            var live = Fill(root, "Live", 150f, 324f - TopPx, 90f, 14f, Cream);
-            Txt(live, "LIVE / NO PERMIT", 7.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 90f, 14f);
-            var tag = Fill(root, "NameTag", 134f, 475f - TopPx, 123f, 33f, Pal.Ink, -2f);
-            Txt(tag, Cards.Champions[id].Name.ToUpperInvariant(), 26f, Zine.Marker, Pal.Accent, TextAnchor.MiddleCenter, 0f, 0f, 123f, 33f);
+            if (!_columnReady)
+            {
+                _columnReady = true;
+                _column.Target = ChampionIndex(id);
+                _column.Goal = _column.Target * PosterColumn.FaceAngle;
+            }
+            var stage = Box(root, "Column", 30f, 327f - TopPx, 330f, PosterColumn.FaceH);
+            var hit = stage.gameObject.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            _posters = stage.gameObject.AddComponent<PosterColumn>();
+            var faces = new ColumnFace[n];
+            for (int i = 0; i < n; i++) faces[i] = BuildFace(stage, GameText.Champions[i].Id);
+            var flash = Ui.Node(stage, "Flash");
+            flash.anchorMin = flash.anchorMax = new Vector2(0.5f, 0.5f);
+            flash.sizeDelta = new Vector2(230f * K, 230f * K);
+            flash.anchoredPosition = Vector2.zero;
+            var ink = FlashImage(flash, "Ink", FlashSprite(true), Pal.Ink, 1.08f);
+            var white = FlashImage(flash, "White", FlashSprite(false), Color.white, 0.8f);
+            _posters.Init(_column, faces, flash, ink, white, K, OnColumnMove, OnColumnArrive, id2 => SelectSfx.Tear(), SelectSfx.Paper);
         }
 
-        private void Poster(Transform root, string id, float x, float y, float w, float h, float rot, int seed)
+        private static Image FlashImage(RectTransform parent, string name, Sprite sprite, Color color, float scale)
         {
-            var face = Faces[id];
-            var paper = Sheet(root, "Poster:" + id, x, y, w, h, new Color32(0xB8, 0xB4, 0xAA, 255), rot, true, true, 2f, seed);
-            Txt(paper, "OFFICE OF QUIET / " + face.Notice, 4.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, 6f, w - 6f, 10f);
-            Fill(paper, "Rule", 4f, 18f, w - 8f, 1.5f, Pal.Ink);
-            var slogan = Txt(paper, face.Lines[0] + ".\n" + face.Lines[1], 11f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 5f, 40f, w - 8f, 90f);
+            var rt = Ui.Node(parent, name);
+            Ui.Stretch(rt);
+            rt.localScale = new Vector3(scale, scale, 1f);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = new Color(color.r, color.g, color.b, 0f);
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private static Sprite _flashDots, _flashSoft;
+
+        /// <summary>Éclat en trame de demi-teinte : des points qui rétrécissent du centre vers le bord.</summary>
+        private static Sprite FlashSprite(bool dots)
+        {
+            if (dots && _flashDots != null) return _flashDots;
+            if (!dots && _flashSoft != null) return _flashSoft;
+            const int Size = 128, Cell = 5;
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[Size * Size];
+            for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    float r = Mathf.Sqrt((x - Size / 2f) * (x - Size / 2f) + (y - Size / 2f) * (y - Size / 2f)) / (Size / 2f);
+                    float fall = Mathf.Clamp01(1f - r);
+                    float cx = (x / Cell + 0.5f) * Cell, cy = (y / Cell + 0.5f) * Cell;
+                    float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                    byte a = dots ? (d < Cell * 0.72f * Mathf.Sqrt(fall) ? (byte)255 : (byte)0) : (byte)(255f * fall * fall);
+                    px[y * Size + x] = new Color32(255, 255, 255, a);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            var sprite = Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), 100f);
+            if (dots) _flashDots = sprite; else _flashSoft = sprite;
+            return sprite;
+        }
+
+        private ColumnFace BuildFace(Transform stage, string id)
+        {
+            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH;
+            var face = new ColumnFace { Id = id };
+            var slot = Ui.Node(stage, "Face:" + id);
+            slot.anchorMin = slot.anchorMax = new Vector2(0.5f, 0.5f);
+            slot.sizeDelta = new Vector2(W * K, H * K);
+            face.Slot = slot;
+            Fill(slot, "Border", -1.5f, -1.5f, W + 3f, H + 3f, Pal.Ink);
+            var flyer = Box(slot, "Flyer", 0f, 0f, W, H);
+            var flyerImg = flyer.gameObject.AddComponent<Image>();
+            flyerImg.sprite = Art.Flyer(id);
+            flyerImg.color = Color.white;
+            flyerImg.raycastTarget = false;
+            var nameBand = Fill(flyer, "FlyerName", 0f, H - 22f, W, 22f, Pal.Ink);
+            Txt(nameBand, Faces[id].Genre.ToUpperInvariant(), 13f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W, 22f);
+            face.FlyerName = nameBand.gameObject;
+            face.Left = Half(slot, id, false);
+            face.Right = Half(slot, id, true);
+            var cut = Box(slot, "Cutout", (W - 112f) / 2f, (H - 169f) / 2f, 112f, 169f);
+            face.Cutout = cut.gameObject.AddComponent<Image>();
+            face.Cutout.sprite = Art.Champion(id);
+            face.Cutout.preserveAspect = true;
+            face.Cutout.raycastTarget = false;
+            var tagRoot = Box(slot, "Tag", 0f, 0f, W, H);
+            face.Tag = tagRoot.gameObject.AddComponent<CanvasGroup>();
+            face.Tag.alpha = 0f;
+            face.Tag.blocksRaycasts = false;
+            var live = Fill(tagRoot, "Live", 18.5f, -3f, 90f, 14f, Cream);
+            Txt(live, "LIVE / NO PERMIT", 7.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 90f, 14f);
+            var tag = Fill(tagRoot, "NameTag", 2.5f, 148f, 123f, 33f, Pal.Ink, -2f);
+            Txt(tag, Cards.Champions[id].Name.ToUpperInvariant(), 26f, Zine.Marker, Pal.AccentOf(id), TextAnchor.MiddleCenter, 0f, 0f, 123f, 33f);
+            return face;
+        }
+
+        /// <summary>Moitié de l'affiche de la ville : le texte est masqué par le bord dentelé.</summary>
+        private RectTransform Half(Transform slot, string id, bool right)
+        {
+            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH;
+            var half = Ui.Node(slot, right ? "Right" : "Left");
+            half.anchorMin = half.anchorMax = new Vector2(0.5f, 0.5f);
+            half.sizeDelta = new Vector2(W * K, H * K);
+            half.anchoredPosition = Vector2.zero;
+            var shape = half.gameObject.AddComponent<TearGraphic>();
+            shape.Right = right;
+            shape.raycastTarget = false;
+            half.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var info = Faces[id];
+            Fill(half, "Paper", 0f, 0f, W, H, new Color32(0xB8, 0xB4, 0xAA, 255));
+            Txt(half, "OFFICE OF QUIET / " + info.Notice, 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, 7f, W - 6f, 10f);
+            Fill(half, "Rule", 5f, 19f, W - 10f, 1.5f, Pal.Ink);
+            var slogan = Txt(half, (info.Lines[0] + " " + info.Lines[1]).ToUpperInvariant(), 14f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 8f, 40f, W - 14f, 100f);
             slogan.horizontalOverflow = HorizontalWrapMode.Wrap;
-            slogan.text = (face.Lines[0] + " " + face.Lines[1]).ToUpperInvariant();
-            Txt(paper, "NOISE IS A CRIME. REPORT IT.", 4.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, h - 18f, w - 6f, 10f);
+            Txt(half, "NOISE IS A CRIME. REPORT IT.", 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, H - 20f, W - 6f, 10f);
+            return half;
         }
     }
 }

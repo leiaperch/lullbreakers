@@ -44,6 +44,9 @@ namespace Lullbreakers.Game
         /// <summary>CSS « ease-in » : cubic-bezier(0.42, 0, 1, 1).</summary>
         public static float EaseIn(float x) => Bezier(0.42f, 0f, 1f, 1f, x);
 
+        /// <summary>cubic-bezier(x1, y1, x2, y2) évalué en x, comme le CSS.</summary>
+        public static float Curve(float x1, float y1, float x2, float y2, float x) => Bezier(x1, y1, x2, y2, x);
+
         private static float Bezier(float x1, float y1, float x2, float y2, float x)
         {
             if (x <= 0f) return 0f;

@@ -37,6 +37,7 @@ namespace Lullbreakers.EditorTools
             {
                 string champion = ArgValue("-champion") ?? "rasp";
                 Click(app, "champion:" + champion);
+                WriteCarousel(app);
                 Write(app, "menu");
                 if (Click(app, "help")) { Write(app, "help"); Click(app, "back"); }
                 app.StartForTest(champion, 400);
@@ -104,6 +105,25 @@ namespace Lullbreakers.EditorTools
             if (plays == 1 && !seen.ContainsKey("combat-lift")) { seen["combat-lift"] = 1; WriteLift(app); Write(app, "combat-lift"); }
             Click(app, "card:" + card.Uid);
             if (card.NeedsTarget && snap.Enemies.Count > 1) Click(app, "enemy:" + snap.Enemies[0].Uid);
+        }
+
+        /// <summary>Colonne d'affiches : intacte, déchirure en cours, découpe sortie, puis glissement à mi-chemin vers la face suivante.</summary>
+        private static void WriteCarousel(GameApp app)
+        {
+            var column = app.Content.GetComponentsInChildren<PosterColumn>(true).FirstOrDefault();
+            if (column == null) return;
+            column.Scrub(-1f);
+            Write(app, "carousel-avant");
+            column.Scrub(0.12f);
+            Write(app, "carousel-dechire");
+            column.Scrub(0.3f);
+            Write(app, "carousel-sort");
+            column.Scrub(0.9f);
+            float goal = column.TargetIndex * PosterColumn.FaceAngle;
+            column.Preview(goal + PosterColumn.FaceAngle * 0.5f);
+            Write(app, "carousel-glisse");
+            column.Preview(goal);
+            column.Scrub(0.9f);
         }
 
         /// <summary>Carte soulevée : avant (éventail), au milieu de la transition de 0,15 s, puis posée (la capture « combat-lift » qui suit).</summary>

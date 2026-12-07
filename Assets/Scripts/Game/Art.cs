@@ -46,6 +46,9 @@ namespace Lullbreakers.Game
 
         public static Sprite Champion(string id) => Load("champions/" + id);
 
+        /// <summary>Affiche de concert d'un champion (face de la colonne du titre).</summary>
+        public static Sprite Flyer(string id) => Load("flyers/" + id);
+
         /// <summary>Caisse de matériel d'une pile : "closed" (pioche), "open" (défausse), "burnt" (brûlées).</summary>
         public static Sprite Case(string kind) => Load("ui/case_" + kind);
 
