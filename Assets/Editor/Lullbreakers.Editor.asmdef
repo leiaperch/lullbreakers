@@ -1,7 +1,11 @@
 {
     "name": "Lullbreakers.Editor",
     "rootNamespace": "Lullbreakers.EditorTools",
-    "references": [],
+    "references": [
+        "Lullbreakers.Engine",
+        "Lullbreakers.Game",
+        "UnityEngine.UI"
+    ],
     "includePlatforms": [
         "Editor"
     ],

@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Lullbreakers.Engine;
+
+namespace Lullbreakers.Game
+{
+    /// <summary>
+    /// Illustrations du prototype, chargées depuis Resources/Art et gardées en cache. Un nom inconnu rend null :
+    /// l'interface se passe alors d'image au lieu de planter.
+    /// </summary>
+    public static class Art
+    {
+        private const string Root = "Art/";
+        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+
+        /// <summary>Illustration d'une carte pour un champion : certaines cartes communes sont redessinées par champion.</summary>
+        private static readonly Dictionary<string, Dictionary<string, string>> ChampionCards = new Dictionary<string, Dictionary<string, string>>
+        {
+            ["keena"] = Variants("keena"),
+            ["lathe"] = Variants("lathe"),
+            ["bodge"] = Variants("bodge"),
+            ["rally"] = Variants("rally"),
+        };
+
+        private static Dictionary<string, string> Variants(string champion) => new Dictionary<string, string>
+        {
+            ["hit"] = champion + "_hit",
+            ["cover"] = champion + "_cover",
+        };
+
+        public static string CardFile(string id, string champion)
+        {
+            if (champion != null && ChampionCards.TryGetValue(champion, out var table) && table.TryGetValue(id, out string file)) return file;
+            return id;
+        }
+
+        public static Sprite Card(string id, string champion = null)
+        {
+            var sprite = Load("cards/" + CardFile(id, champion));
+            if (sprite == null && Cards.ById.TryGetValue(id, out var def)) sprite = Portrait(def.Image);
+            return sprite;
+        }
+
+        /// <summary>Portrait d'un ennemi ou d'un allié, par son nom de fichier (`EnemyView.Image`).</summary>
+        public static Sprite Portrait(string image) => string.IsNullOrEmpty(image) ? null : Load("enemies/" + image);
+
+        public static Sprite Champion(string id) => Load("champions/" + id);
+
+        private static readonly string[] DistrictFiles = { "faubourg", "usines", "coeur" };
+
+        private static string DoorKind(StepType type)
+        {
+            switch (type)
+            {
+                case StepType.Elite: return "elite";
+                case StepType.Campfire: return "feu";
+                case StepType.Fence: return "boutique";
+                case StepType.Event: return "evenement";
+                default: return "combat";
+            }
+        }
+
+        public static Sprite Door(int district, StepType type) => Place(district, DoorKind(type));
+
+        public static Sprite Background(int district) => Place(district, "fond");
+
+        private static Sprite Place(int district, string kind) =>
+            Load($"places/{DistrictFiles[Mathf.Clamp(district, 0, DistrictFiles.Length - 1)]}-{kind}");
+
+        private static Sprite Load(string path)
+        {
+            if (Cache.TryGetValue(path, out var cached) && cached != null) return cached;
+            var sprite = Resources.Load<Sprite>(Root + path);
+            Cache[path] = sprite;
+            return sprite;
+        }
+    }
+}

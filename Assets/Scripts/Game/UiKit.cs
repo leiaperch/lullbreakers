@@ -1,23 +1,54 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Lullbreakers.Game
 {
-    /// <summary>Palette de l'interface : fond noir, trait blanc, un accent ambre pour l'action et un rouge pour le danger.</summary>
+    /// <summary>
+    /// Palette du prototype : encre noire sur béton, papier de ransom pour les cartes, trait blanc, et l'accent du champion
+    /// (violet pour Rasp, rose Keena, citron Lathe, jaune Bodge, rouge Rally, cyan Mend).
+    /// </summary>
     public static class Pal
     {
-        public static readonly Color Bg = new Color32(0x0C, 0x0C, 0x0E, 255);
-        public static readonly Color Panel = new Color32(0x17, 0x17, 0x1B, 255);
-        public static readonly Color PanelHi = new Color32(0x26, 0x26, 0x2C, 255);
+        public static readonly Color Ink = new Color32(0x0D, 0x0D, 0x0D, 255);
+        public static readonly Color Bg = Ink;
+        public static readonly Color Panel = new Color32(0x14, 0x14, 0x14, 235);
+        public static readonly Color PanelHi = new Color32(0x22, 0x22, 0x24, 240);
+        public static readonly Color Paper = new Color32(0xEF, 0xEC, 0xE4, 255);
+        public static readonly Color Paper2 = new Color32(0xCF, 0xCA, 0xBE, 255);
         public static readonly Color Line = new Color32(0xF2, 0xF2, 0xF2, 255);
         public static readonly Color Text = new Color32(0xF2, 0xF2, 0xF2, 255);
         public static readonly Color Dim = new Color32(0xA4, 0xA4, 0xAC, 255);
-        public static readonly Color Accent = new Color32(0xFF, 0xB8, 0x00, 255);
-        public static readonly Color OnAccent = new Color32(0x0C, 0x0C, 0x0E, 255);
-        public static readonly Color Danger = new Color32(0xFF, 0x52, 0x40, 255);
+        public static readonly Color OnAccent = Ink;
+        public static readonly Color Danger = new Color32(0xFF, 0x2A, 0x2A, 255);
         public static readonly Color Good = new Color32(0x6F, 0xE0, 0x8A, 255);
         public static readonly Color Shade = new Color(0f, 0f, 0f, 0.82f);
+
+        private static readonly Dictionary<string, (Color Accent, Color Ink)> Accents = new Dictionary<string, (Color, Color)>
+        {
+            ["rasp"] = (new Color32(0xB4, 0x6B, 0xFF, 255), new Color32(0x5B, 0x12, 0xC9, 255)),
+            ["keena"] = (new Color32(0xFF, 0x2D, 0x8F, 255), new Color32(0xB3, 0x12, 0x5F, 255)),
+            ["lathe"] = (new Color32(0xA6, 0xFF, 0x00, 255), new Color32(0x3D, 0x62, 0x00, 255)),
+            ["bodge"] = (new Color32(0xFF, 0xE6, 0x00, 255), new Color32(0x6B, 0x5C, 0x00, 255)),
+            ["rally"] = (new Color32(0xFF, 0x2A, 0x2A, 255), new Color32(0xB0, 0x08, 0x08, 255)),
+            ["mend"] = (new Color32(0x19, 0xE6, 0xFF, 255), new Color32(0x00, 0x6D, 0x7A, 255)),
+        };
+
+        private static Color _accent = new Color32(0xB4, 0x6B, 0xFF, 255);
+        private static Color _accentInk = new Color32(0x5B, 0x12, 0xC9, 255);
+
+        /// <summary>Accent vif, pour les boutons et les valeurs sur fond sombre.</summary>
+        public static Color Accent => _accent;
+        /// <summary>Même teinte assombrie, lisible sur le papier des cartes.</summary>
+        public static Color AccentInk => _accentInk;
+
+        public static void SetChampion(string id)
+        {
+            if (id == null || !Accents.TryGetValue(id, out var pair)) return;
+            _accent = pair.Accent;
+            _accentInk = pair.Ink;
+        }
     }
 
     /// <summary>Petits constructeurs de uGUI en code : mises en page par groupes, boutons rectangulaires, défilement.</summary>
@@ -29,10 +60,21 @@ namespace Lullbreakers.Game
         public const int Heading = 44;
         public const float Touch = 120f;
         private const float LineWidth = 3f;
+        /// <summary>Anton est plus étroit et plus bas que le corps de texte : il se lit mieux un peu plus grand.</summary>
+        private const float DisplayScale = 1.12f;
         private const float ScrollSpeed = 40f;
 
-        private static Font _font;
-        public static Font Font => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+        private static Font _body;
+        private static Font _display;
+        private static Font _fallback;
+
+        private static Font Fallback => _fallback != null ? _fallback : (_fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+
+        /// <summary>Special Elite, la machine à écrire du proto, pour le texte courant.</summary>
+        public static Font Font => _body != null ? _body : (_body = Resources.Load<Font>("Fonts/SpecialElite") ?? Fallback);
+
+        /// <summary>Anton, les titres du proto : étroit et lourd, toujours en capitales.</summary>
+        public static Font Display => _display != null ? _display : (_display = Resources.Load<Font>("Fonts/Anton") ?? Fallback);
 
         public static RectTransform Node(Transform parent, string name)
         {
@@ -85,6 +127,7 @@ namespace Lullbreakers.Game
             var g = Group<HorizontalLayoutGroup>(rt, spacing, pad);
             g.childForceExpandHeight = true;
             g.childForceExpandWidth = false;
+            Size(rt, flexH: 0f);
             return rt;
         }
 
@@ -107,12 +150,13 @@ namespace Lullbreakers.Game
         {
             var rt = Node(parent, "Label");
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = Font;
-            t.text = text;
-            t.fontSize = size;
+            bool display = style == FontStyle.Bold;
+            t.font = display ? Display : Font;
+            t.text = display ? text.ToUpperInvariant() : text;
+            t.fontSize = display ? Mathf.RoundToInt(size * DisplayScale) : size;
             t.color = color ?? Pal.Text;
             t.alignment = anchor;
-            t.fontStyle = style;
+            t.fontStyle = FontStyle.Normal;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
@@ -124,6 +168,40 @@ namespace Lullbreakers.Game
             var rt = Node(parent, name);
             var img = rt.gameObject.AddComponent<Image>();
             img.color = color;
+            img.raycastTarget = false;
+            Size(rt, w, h);
+            return img;
+        }
+
+        /// <summary>
+        /// Image qui couvre le parent en gardant ses proportions (le surplus est rogné). Posée derrière le reste, hors de la mise en page.
+        /// Rend null quand il n'y a pas d'image.
+        /// </summary>
+        public static Image Cover(Transform parent, Sprite sprite, Color tint)
+        {
+            if (sprite == null) return null;
+            if (parent.GetComponent<RectMask2D>() == null) parent.gameObject.AddComponent<RectMask2D>();
+            var rt = Node(parent, "Art");
+            rt.SetAsFirstSibling();
+            rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = tint;
+            img.raycastTarget = false;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            var fit = rt.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fit.aspectRatio = sprite.rect.width / sprite.rect.height;
+            return img;
+        }
+
+        /// <summary>Image entière, à taille donnée, dans une mise en page.</summary>
+        public static Image Picture(Transform parent, Sprite sprite, float w, float h, string name = "Picture")
+        {
+            var rt = Node(parent, name);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
             img.raycastTarget = false;
             Size(rt, w, h);
             return img;

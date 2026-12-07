@@ -15,6 +15,7 @@ namespace Lullbreakers.Game
         private const float ReferenceWidth = 1080f;
         private const float ReferenceHeight = 1920f;
         private const string DefaultChampion = "rasp";
+        private static readonly Color ConcreteTint = new Color(0.62f, 0.62f, 0.62f, 1f);
 
         private enum View { Menu, Help, Run }
 
@@ -83,7 +84,15 @@ namespace Lullbreakers.Game
             scaler.matchWidthOrHeight = 0f;
             var back = Ui.Node(canvasGo.transform, "Background");
             Ui.Stretch(back);
-            back.gameObject.AddComponent<Image>().color = Pal.Bg;
+            var backImage = back.gameObject.AddComponent<Image>();
+            backImage.color = Pal.Bg;
+            var concrete = Resources.Load<Sprite>("Art/tex/concrete");
+            if (concrete != null)
+            {
+                backImage.sprite = concrete;
+                backImage.type = Image.Type.Tiled;
+                backImage.color = ConcreteTint;
+            }
             _safe = Ui.Node(canvasGo.transform, "Safe");
             Ui.Stretch(_safe);
             _content = Ui.Node(_safe, "Content");
@@ -195,6 +204,7 @@ namespace Lullbreakers.Game
 
         private void Render()
         {
+            Pal.SetChampion(_view == View.Run && _s != null ? _s.Champion : _champion);
             Clear(_content);
             Clear(_overlay);
             switch (ScreenName)

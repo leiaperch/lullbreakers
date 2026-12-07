@@ -17,12 +17,15 @@ namespace Lullbreakers.Game
         private const string OverlayCut = "cut";
         private const string OverlayRehearse = "rehearse";
 
-        private RectTransform NewScreen(string name)
+        private RectTransform NewScreen(string name, Sprite backdrop = null)
         {
             var col = Ui.Column(_content, name, 16, 30);
             Ui.Stretch(col);
+            Ui.Cover(col, backdrop, Faint);
             return col;
         }
+
+        private Sprite Place(StepType type) => Art.Door(_s.Run.District, type);
 
         private void VoicePanel(Transform parent)
         {
@@ -35,7 +38,7 @@ namespace Lullbreakers.Game
         private void BuildMap()
         {
             var run = _s.Run;
-            var col = NewScreen("Map");
+            var col = NewScreen("Map", Art.Background(run.District));
             Hud(col);
             VoicePanel(col);
             Ui.Label(col, $"{GameText.District(run.District).ToUpper()}  -  choose a door", Ui.Heading, Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -50,8 +53,9 @@ namespace Lullbreakers.Game
             bool elite = door.Type == StepType.Elite;
             var panel = Ui.Panel(parent, "door:" + index, Pal.PanelHi, elite ? Pal.Danger : Pal.Line, 10f, 24);
             Ui.Size(panel, h: DoorHeight, flexH: 1f);
+            Ui.Cover(panel, Art.Door(_s.Run.District, door.Type), Dimmed);
             Ui.Label(panel, GameText.DoorTitle(door.Type), 56, elite ? Pal.Danger : Pal.Text, TextAnchor.UpperLeft, FontStyle.Bold);
-            Ui.Label(panel, GameText.DoorHint(door, _s.Run.Config), Ui.Body, Pal.Dim);
+            Ui.Label(panel, GameText.DoorHint(door, _s.Run.Config), Ui.Body, Pal.Text);
             var button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel.GetComponent<Image>();
             int i = index;
@@ -71,7 +75,7 @@ namespace Lullbreakers.Game
         {
             var run = _s.Run;
             var door = run.PendingReward;
-            var col = NewScreen("Reward");
+            var col = NewScreen("Reward", Art.Background(run.District));
             Hud(col);
             Ui.Label(col, "VICTORY", Ui.Title, Pal.Good, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (door.Reward == RewardKind.Card || door.Reward == RewardKind.Ally)
@@ -101,7 +105,7 @@ namespace Lullbreakers.Game
         private void BuildCampfire()
         {
             var run = _s.Run;
-            var col = NewScreen("Campfire");
+            var col = NewScreen("Campfire", Place(StepType.Campfire));
             Hud(col);
             VoicePanel(col);
             Ui.Label(col, run.ForcedCampfire ? "LAST FIRE BEFORE THE BOSS" : "CAMPFIRE", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -126,7 +130,7 @@ namespace Lullbreakers.Game
         private void BuildFence()
         {
             var run = _s.Run;
-            var col = NewScreen("Fence");
+            var col = NewScreen("Fence", Place(StepType.Fence));
             Hud(col);
             Ui.Label(col, "THE FENCE", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.Accent, TextAnchor.MiddleCenter);
@@ -152,7 +156,7 @@ namespace Lullbreakers.Game
         {
             var run = _s.Run;
             var (title, text) = GameText.EventText(run.EventId);
-            var col = NewScreen("Event");
+            var col = NewScreen("Event", Place(StepType.Event));
             Hud(col);
             Ui.Label(col, title.ToUpper(), Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, text, Ui.Body, Pal.Dim, TextAnchor.MiddleCenter);

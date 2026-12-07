@@ -10,11 +10,20 @@ namespace Lullbreakers.Game
     public sealed partial class GameApp
     {
         private const float CardWidth = 300f;
-        private const float CardHeight = 450f;
+        private const float CardHeight = 540f;
+        private const float HandArt = 220f;
+        private const float WideArt = 220f;
+        private const float StageWidth = 140f;
+        private const float StageHeight = 250f;
+        private const float AllyArt = 134f;
+        private static readonly Color Concrete = new Color32(0x6D, 0x6D, 0x70, 255);
+        private static readonly float[] Tilt = { -1.4f, 1.1f, 0.5f, -0.8f };
+        private static readonly Color Dimmed = new Color(0.5f, 0.5f, 0.5f, 1f);
+        private static readonly Color Faint = new Color(0.32f, 0.32f, 0.32f, 1f);
         private const float EnemiesHeight = 400f;
-        private const float HandHeight = 470f;
-        private const float LogHeight = 170f;
-        private const int LogLines = 4;
+        private const float HandHeight = 560f;
+        private const float LogHeight = 130f;
+        private const int LogLines = 3;
         private const string ChoosingState = "choosing";
 
         // ---- commun : bandeau et cartes -------------------------------------
@@ -23,7 +32,7 @@ namespace Lullbreakers.Game
         {
             var run = _s.Run;
             var row = Ui.Row(parent, "Hud", 12);
-            Ui.Size(row, h: 84f);
+            Ui.Size(row, h: 84f, flexH: 0f);
             string where = run.Stage == MapStage.Campfire && run.ForcedCampfire
                 ? $"{GameText.District(run.District)}  last fire"
                 : $"{GameText.District(run.District)}  {Mathf.Min(run.Crossroad, run.Config.CrossroadsPerDistrict)}/{run.Config.CrossroadsPerDistrict}";
@@ -45,26 +54,48 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Une carte : nom, coût, type, texte. `onClick` null pour une carte qu'on ne fait que lire.</summary>
-        private void CardWidget(Transform parent, string name, string title, int? cost, string type, string text, bool dim, System.Action onClick, float width, float height, bool picked = false)
+        private void CardWidget(Transform parent, string name, string title, int? cost, string type, string text, bool dim, System.Action onClick, float width, float height, bool picked = false, Sprite art = null)
         {
-            var panel = Ui.Panel(parent, name, dim ? Pal.Panel : Pal.PanelHi, picked ? Pal.Accent : Pal.Line, 6f, 16);
+            var panel = Ui.Panel(parent, name, dim ? Pal.Paper2 : Pal.Paper, picked ? Pal.Accent : Pal.Ink, 6f, 16);
             Ui.Size(panel, width, height);
-            var top = Ui.Row(panel, "Top", 8);
-            Ui.Size(top, h: 64f);
-            var nameLabel = Ui.Label(top, title, 32, dim ? Pal.Dim : Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Color ink = dim ? Concrete : Pal.Ink;
+            bool wide = width > CardWidth * 2f;
+            Transform body = panel;
+            if (wide)
+            {
+                var row = Ui.Row(panel, "Wide", 16);
+                Ui.Size(row, flexH: 1f);
+                if (art != null) TintArt(Ui.Picture(row, art, WideArt, WideArt), dim);
+                body = Ui.Column(row, "Body", 6f);
+                Ui.Size(body, flexW: 1f);
+            }
+            var top = Ui.Row(body, "Top", 8);
+            Ui.Size(top, h: 64f, flexH: 0f);
+            var nameLabel = Ui.Label(top, title, 32, ink, TextAnchor.MiddleLeft, FontStyle.Bold);
             Ui.Size(nameLabel, flexW: 1f);
-            var costLabel = Ui.Label(top, cost.HasValue ? cost.Value.ToString() : "-", 52, dim ? Pal.Dim : Pal.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
+            nameLabel.resizeTextForBestFit = true;
+            nameLabel.resizeTextMinSize = 18;
+            nameLabel.resizeTextMaxSize = Mathf.RoundToInt(32 * 1.12f);
+            var costLabel = Ui.Label(top, cost.HasValue ? cost.Value.ToString() : "-", 52, dim ? Concrete : Pal.AccentInk, TextAnchor.MiddleRight, FontStyle.Bold);
             Ui.Size(costLabel, w: 60f);
-            Ui.Label(panel, type, 24, Pal.Dim);
-            Ui.Label(panel, text, 28, dim ? Pal.Dim : Pal.Text);
+            if (!wide && art != null)
+            {
+                var picture = Ui.Picture(body, art, -1f, HandArt);
+                Ui.Size(picture, flexH: 1f);
+                TintArt(picture, dim);
+            }
+            Ui.Label(body, type, 24, Concrete);
+            Ui.Label(body, text, wide ? 28 : 26, ink);
             if (onClick == null) return;
             var button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel.GetComponent<Image>();
             button.onClick.AddListener(() => onClick());
         }
 
+        private static void TintArt(Image image, bool dim) => image.color = dim ? Dimmed : Color.white;
+
         private void CardWidget(Transform parent, CardView v, System.Action onClick, float width, float height, bool picked = false) =>
-            CardWidget(parent, "card:" + v.Uid, v.Name + (v.Temp ? " (temp)" : ""), v.Cost, TypeLine(v), CardText(v), !v.Playable, onClick, width, height, picked);
+            CardWidget(parent, "card:" + v.Uid, v.Name + (v.Temp ? " (temp)" : ""), v.Cost, TypeLine(v), CardText(v), !v.Playable, onClick, width, height, picked, Art.Card(v.Id, _s.Champion));
 
         private static string TypeLine(CardView v) => v.AllyVoice.HasValue ? $"{v.Type}, Voice {v.AllyVoice}" : $"{v.Type}";
 
@@ -76,7 +107,7 @@ namespace Lullbreakers.Game
         {
             var d = Cards.ById[id];
             string type = d.AllyVoice.HasValue ? $"{d.Type}, Voice {d.AllyVoice}" : $"{d.Type}, {d.Rarity}";
-            CardWidget(parent, name, d.Name, d.Cost, type, footer == null ? d.Text : d.Text + "\n" + footer, false, onClick, width, height);
+            CardWidget(parent, name, d.Name, d.Cost, type, footer == null ? d.Text : d.Text + "\n" + footer, false, onClick, width, height, false, Art.Card(id, _s.Champion));
         }
 
         // ---- combat ---------------------------------------------------------
@@ -87,16 +118,25 @@ namespace Lullbreakers.Game
             var snap = combat.Snapshot();
             var col = Ui.Column(_content, "Combat", 10, 24);
             Ui.Stretch(col);
+            Ui.Cover(col, CombatBackdrop(), Faint);
             Hud(col);
             if (_toast != null) Ui.Label(col, _toast, Ui.Small, Pal.Accent);
             BuildEnemies(col, snap);
-            if (snap.Ally != null) Ui.Label(col, $"Ally: {snap.Ally.Name}  Voice {snap.Ally.Voice}/{snap.Ally.MaxVoice}{(snap.Ally.Taunt ? "  (draws attacks)" : "")}", Ui.Small, Pal.Good);
+            if (snap.Ally != null) BuildAlly(col, snap.Ally);
             BuildPlayer(col, snap);
             BuildLog(col);
             BuildHand(col, snap);
             var end = Ui.Button(col, "end", EndLabel(snap), () => Act(_s.EndTurn), primary: true, height: 130f);
             end.interactable = snap.State == "player";
             if (snap.State == ChoosingState) BuildChoice(snap.Choice);
+        }
+
+        /// <summary>Fond du combat : la rue du quartier, ou la porte de l'élite pour une élite et un boss.</summary>
+        private Sprite CombatBackdrop()
+        {
+            var run = _s.Run;
+            var step = run.Path.Count > 0 ? run.Path[run.Path.Count - 1].Type : StepType.Combat;
+            return step == StepType.Elite || step == StepType.Boss ? Art.Door(run.District, StepType.Elite) : Art.Background(run.District);
         }
 
         private static string EndLabel(Snapshot snap) =>
@@ -114,6 +154,7 @@ namespace Lullbreakers.Game
             bool target = _pendingCard != null;
             var panel = Ui.Panel(row, "enemy:" + e.Uid, Pal.Panel, target ? Pal.Accent : Pal.Danger, 6f, 14);
             Ui.Size(panel, flexW: 1f);
+            Ui.Cover(panel, Art.Portrait(e.Image), Dimmed);
             Ui.Label(panel, e.Name, 30, Pal.Text, TextAnchor.UpperLeft, FontStyle.Bold);
             VoiceLine(panel, e.Voice, e.MaxVoice);
             string status = string.Join("  ", new[]
@@ -136,10 +177,26 @@ namespace Lullbreakers.Game
             Act(() => _s.PlayCard(card, uid));
         }
 
+        private void BuildAlly(Transform parent, AllyView ally)
+        {
+            var row = Ui.Row(parent, "Ally", 12);
+            var portrait = Art.Portrait(ally.Image);
+            Ui.Size(row, h: portrait != null ? AllyArt : -1f, flexH: 0f);
+            if (portrait != null) Ui.Picture(row, portrait, AllyArt * 0.67f, AllyArt, "AllyArt");
+            var label = Ui.Label(row, $"Ally: {ally.Name}  Voice {ally.Voice}/{ally.MaxVoice}{(ally.Taunt ? "  (draws attacks)" : "")}", Ui.Small, Pal.Good, TextAnchor.MiddleLeft);
+            Ui.Size(label, flexW: 1f);
+        }
+
         private void BuildPlayer(Transform parent, Snapshot snap)
         {
             var p = snap.Player;
-            var panel = Ui.Panel(parent, "Player", Pal.PanelHi, Pal.Line, 6f, 14);
+            var outer = Ui.Panel(parent, "Player", Pal.PanelHi, Pal.Line, 6f, 14);
+            var row = Ui.Row(outer, "PlayerRow", 14);
+            var stage = Art.Champion(_s.Champion);
+            Ui.Size(row, h: stage != null ? StageHeight : -1f, flexH: 0f);
+            if (stage != null) Ui.Picture(row, stage, StageWidth, StageHeight, "Stage");
+            var panel = Ui.Column(row, "PlayerInfo", 6f);
+            Ui.Size(panel, flexW: 1f);
             VoiceLine(panel, p.Voice, p.MaxVoice);
             string beats = $"Beats {p.Beats}/{p.Slots}";
             string extra = string.Join("   ", new[] { p.Brace > 0 ? $"Brace {p.Brace}" : null, p.Mute > 0 ? $"Mute {p.Mute}" : null, p.Lull > 0 ? $"Lull {p.Lull}" : null, p.AccentNext > 0 ? $"Accent {p.AccentNext}" : null }.Where(s => s != null));
@@ -189,10 +246,11 @@ namespace Lullbreakers.Game
         {
             var content = Ui.Scroll(parent, "Hand", false, 14f, 8);
             Ui.Size(content.parent.parent, h: HandHeight, flexH: 1f);
-            foreach (var card in snap.Hand)
+            for (int i = 0; i < snap.Hand.Count; i++)
             {
-                var v = card;
+                var v = snap.Hand[i];
                 CardWidget(content, v, () => OnCard(v), CardWidth, CardHeight, picked: v.Uid == _pendingCard);
+                content.GetChild(content.childCount - 1).localRotation = Quaternion.Euler(0f, 0f, Tilt[i % Tilt.Length]);
             }
         }
 
