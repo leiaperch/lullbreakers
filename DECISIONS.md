@@ -58,3 +58,10 @@ Léïa a demandé de trancher selon la spec et de tout noter. Chaque ligne dit c
 - 831 tests EditMode verts sous Unity, dont le parcours complet de l'interface pour les six champions.
 - L'APK se construit en ligne de commande. Il n'a pas été lancé sur un appareil : la musique n'a jamais été écoutée, la continuité des boucles Vorbis n'est pas vérifiée, `BandPlayer` n'a pas tourné en mode jeu.
 - Les captures Unity (menu, carte, combat) viennent de `Lullbreakers.EditorTools.Screenshots.Capture`.
+
+## Combat, carte et captures (2026-12-07)
+
+- Pédale, cadran et cellules du VU : sprites générés en code (SDF), pas de fichier image, pour rester net à toute taille.
+- Carte : suit « La route » de `docs/carte-de-run.md`. Le tracé est un maillage d'encre (Catmull-Rom, tirets, fondu, ondulation) et non des segments d'image.
+- Receleur et événement : illustrés par les images de lieu existantes ; la capture force une run à 400 de voix pour les atteindre.
+- Comparaison avec le proto : par relevé de rectangles à 390 px (même graine), pas par superposition d'images.

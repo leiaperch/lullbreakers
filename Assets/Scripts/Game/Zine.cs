@@ -70,6 +70,76 @@ namespace Lullbreakers.Game
         }
     }
 
+    /// <summary>
+    /// Trait d'encre sinueux : une polyligne lissée (Catmull-Rom) en pixels locaux depuis le coin bas gauche, pleine ou en pointillé,
+    /// d'épaisseur légèrement irrégulière et d'opacité qui passe de `alphaStart` à `alphaEnd` le long du tracé.
+    /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class RoutePath : MaskableGraphic
+    {
+        private System.Collections.Generic.List<Vector2> _points = new System.Collections.Generic.List<Vector2>();
+        private float _width = 14f, _dash, _gap, _alphaStart = 1f, _alphaEnd = 1f;
+        private int _seed;
+
+        public void Configure(System.Collections.Generic.List<Vector2> points, float width, float dash, float gap, float alphaStart, float alphaEnd, int seed)
+        {
+            _points = points;
+            _width = width;
+            _dash = dash;
+            _gap = gap;
+            _alphaStart = alphaStart;
+            _alphaEnd = alphaEnd;
+            _seed = seed;
+            raycastTarget = false;
+            SetVerticesDirty();
+        }
+
+        private static Vector2 Spline(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t) =>
+            0.5f * (2f * b + (-a + c) * t + (2f * a - 5f * b + 4f * c - d) * t * t + (-a + 3f * b - 3f * c + d) * t * t * t);
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            if (_points.Count < 2) return;
+            var dense = new System.Collections.Generic.List<Vector2>();
+            for (int i = 0; i < _points.Count - 1; i++)
+            {
+                var a = _points[Mathf.Max(i - 1, 0)];
+                var b = _points[i];
+                var c = _points[i + 1];
+                var d = _points[Mathf.Min(i + 2, _points.Count - 1)];
+                for (int k = 0; k < 14; k++) dense.Add(Spline(a, b, c, d, k / 14f));
+            }
+            dense.Add(_points[_points.Count - 1]);
+            float total = 0f;
+            for (int i = 1; i < dense.Count; i++) total += Vector2.Distance(dense[i - 1], dense[i]);
+            if (total < 1f) return;
+            float run = 0f;
+            var origin = rectTransform.rect.min;
+            for (int i = 1; i < dense.Count; i++)
+            {
+                var p0 = dense[i - 1];
+                var p1 = dense[i];
+                float len = Vector2.Distance(p0, p1);
+                float mid = run + len / 2f;
+                run += len;
+                if (_dash > 0f && mid % (_dash + _gap) > _dash) continue;
+                var dir = (p1 - p0) / Mathf.Max(len, 0.001f);
+                var normal = new Vector2(-dir.y, dir.x);
+                float wobble = 1f + 0.22f * (Mathf.PerlinNoise(_seed * 7.3f, mid * 0.035f) - 0.5f) * 2f;
+                float half = _width * wobble / 2f;
+                var col = (Color32)new Color(color.r, color.g, color.b, color.a * Mathf.Lerp(_alphaStart, _alphaEnd, mid / total));
+                int v = vh.currentVertCount;
+                vh.AddVert(origin + p0 + normal * half, col, Vector2.zero);
+                vh.AddVert(origin + p0 - normal * half, col, Vector2.zero);
+                vh.AddVert(origin + p1 + normal * half, col, Vector2.zero);
+                vh.AddVert(origin + p1 - normal * half, col, Vector2.zero);
+                vh.AddTriangle(v, v + 2, v + 1);
+                vh.AddTriangle(v + 1, v + 2, v + 3);
+            }
+        }
+    }
+
     /// <summary>Texture de grain et petits générateurs communs aux écrans.</summary>
     public static class Zine
     {

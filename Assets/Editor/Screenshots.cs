@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using Lullbreakers.Engine;
 using Lullbreakers.Game;
 
 namespace Lullbreakers.EditorTools
@@ -38,6 +39,7 @@ namespace Lullbreakers.EditorTools
                 Click(app, "champion:" + champion);
                 Write(app, "menu");
                 if (Click(app, "help")) { Write(app, "help"); Click(app, "back"); }
+                app.StartForTest(champion, 400);
                 PlayAndCapture(app);
                 Debug.Log("[Screenshots] fait");
             }
@@ -63,7 +65,7 @@ namespace Lullbreakers.EditorTools
                 if (screen != "combat" || plays == 0) seen[screen] = n + 1;
                 switch (screen)
                 {
-                    case "map": Click(app, "door:"); break;
+                    case "map": Click(app, "door:" + PreferredDoor(app, seen)); break;
                     case "combat": CombatStep(app, seen, ref plays); break;
                     case "reward": _ = Click(app, "claim:") || Click(app, "take") || Click(app, "skip"); break;
                     case "campfire": _ = Click(app, "continue") || Click(app, "rest"); break;
@@ -73,6 +75,17 @@ namespace Lullbreakers.EditorTools
                 }
             }
             Write(app, "end");
+        }
+
+        private static int PreferredDoor(GameApp app, System.Collections.Generic.Dictionary<string, int> seen)
+        {
+            var doors = app.Session.Run.Doors;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                string screen = doors[i].Type == StepType.Fence ? "fence" : doors[i].Type == StepType.Event ? "event" : doors[i].Type == StepType.Campfire ? "campfire" : null;
+                if (screen != null && !seen.ContainsKey(screen)) return i;
+            }
+            return 0;
         }
 
         private static void CombatStep(GameApp app, System.Collections.Generic.Dictionary<string, int> seen, ref int plays)

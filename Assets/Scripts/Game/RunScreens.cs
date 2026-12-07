@@ -42,10 +42,10 @@ namespace Lullbreakers.Game
         private const float RouteHeight = 1180f;
         private const float DotSize = 22f;
         private const float DotGap = 52f;
-        private const float NodeSize = 78f;
+        private const float NodeSize = 96f;
         private const float DoorWidth = 300f;
         private const float DoorTall = 360f;
-        private const float StepRise = 0.075f;
+        private const float StepRise = 0.082f;
         private const float BaseRise = 0.07f;
 
         /// <summary>
@@ -65,28 +65,31 @@ namespace Lullbreakers.Game
             var route = Ui.Node(col, "Route");
             Ui.Size(route, flexH: 1f);
             int cleared = run.Path.Count;
-            var points = new List<Vector2>();
-            for (int i = 0; i <= cleared; i++) points.Add(RoutePoint(i));
-            for (int i = 0; i < cleared; i++)
-            {
-                if (i + 1 < points.Count) RouteDots(route, points[i], points[i + 1], Pal.Paper);
-                RouteNode(route, points[i], GameText.StepName(run.Path[i].Type), true);
-            }
-            var here = points[cleared];
+            var spots = new List<Vector2>();
+            for (int i = 0; i <= cleared; i++) spots.Add(RoutePx(RoutePoint(i)));
+            var trail = new List<Vector2> { spots[0] + new Vector2(-70f, -150f) };
+            trail.AddRange(spots);
+            var here = spots[cleared];
             int count = run.Doors.Count;
             for (int i = 0; i < count; i++)
             {
-                var doorAt = DoorPoint(i, count);
-                RouteDots(route, here, doorAt + new Vector2(0f, -0.14f), Pal.Paper2);
-                DoorButton(route, i, run.Doors[i], doorAt);
+                var doorAt = RoutePx(DoorPoint(i, count));
+                var foot = doorAt + new Vector2(0f, -DoorTall / 2f + 30f);
+                var bend = Vector2.Lerp(here, foot, 0.5f) + new Vector2((i - (count - 1) / 2f) * 40f, 0f);
+                Stroke(route, new List<Vector2> { here, bend, foot }, 11f, 28f, 20f, 1f, 1f, 30 + i, Pal.Ink);
             }
-            RouteNode(route, here, "here", false);
+            var beyond = new List<Vector2> { here + new Vector2(0f, 60f), RoutePx(new Vector2(0.47f, 0.78f)), RoutePx(new Vector2(0.55f, 0.88f)), RoutePx(new Vector2(0.5f, 1f)) };
+            Stroke(route, beyond, 10f, 20f, 26f, 0.7f, 0f, 41, Pal.Ink);
+            Stroke(route, trail, 17f, 0f, 0f, 1f, 1f, 7, Pal.Ink);
+            for (int i = 0; i < cleared; i++) RouteNode(route, spots[i], run.Path[i].Type, true);
+            for (int i = 0; i < count; i++) DoorButton(route, i, run.Doors[i], DoorPoint(i, count));
+            RouteNode(route, here, StepType.Combat, false);
             Fog(route, run);
             Ui.Label(col, "Setlist: " + Setlist(), Ui.Small, Pal.Text);
         }
 
         /// <summary>Position (0 à 1, depuis le bas) du carrefour d'indice i : une sinusoïde qui serpente.</summary>
-        private static Vector2 RoutePoint(int i) => new Vector2(0.5f + 0.2f * Mathf.Sin(i * 1.5f), BaseRise + i * StepRise);
+        private static Vector2 RoutePoint(int i) => new Vector2(0.5f + 0.26f * Mathf.Sin(i * 1.25f), BaseRise + i * StepRise);
 
         private static Vector2 DoorPoint(int index, int count)
         {
@@ -103,36 +106,37 @@ namespace Lullbreakers.Game
             rt.anchoredPosition = new Vector2(normalized.x * RouteWidth + 20f, normalized.y * RouteHeight);
         }
 
-        private static void RouteDots(Transform route, Vector2 from, Vector2 to, Color color)
+        private static Vector2 RoutePx(Vector2 n) => new Vector2(n.x * RouteWidth + 20f, n.y * RouteHeight);
+
+        private static void Stroke(Transform route, List<Vector2> points, float width, float dash, float gap, float alphaStart, float alphaEnd, int seed, Color color)
         {
-            var a = new Vector2(from.x * RouteWidth, from.y * RouteHeight);
-            var b = new Vector2(to.x * RouteWidth, to.y * RouteHeight);
-            int n = Mathf.Max(1, Mathf.FloorToInt(Vector2.Distance(a, b) / DotGap));
-            for (int i = 1; i < n; i++)
-            {
-                var dot = Ui.Picture(route, Ui.DiscSprite, DotSize, DotSize, "Dot");
-                dot.color = color;
-                var rt = dot.rectTransform;
-                var at = Vector2.Lerp(a, b, (float)i / n);
-                PlaceAt(rt, new Vector2(at.x / RouteWidth, at.y / RouteHeight), DotSize, DotSize);
-                var ring = dot.gameObject.AddComponent<Outline>();
-                ring.effectColor = Pal.Ink;
-                ring.effectDistance = new Vector2(2f, -2f);
-            }
+            var rt = Ui.Node(route, "Path");
+            rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = Vector2.zero;
+            rt.sizeDelta = new Vector2(RouteWidth + 40f, RouteHeight);
+            rt.anchoredPosition = Vector2.zero;
+            var path = rt.gameObject.AddComponent<RoutePath>();
+            path.color = color;
+            path.Configure(points, width, dash, gap, alphaStart, alphaEnd, seed);
         }
 
-        private static void RouteNode(Transform route, Vector2 at, string kind, bool done)
+        /// <summary>Point du chemin : une pastille ronde cerclée d'encre portant l'image du lieu de son type ; le carrefour courant est plein d'accent.</summary>
+        private void RouteNode(Transform route, Vector2 at, StepType type, bool done)
         {
-            var node = Ui.Picture(route, Ui.DiscSprite, NodeSize, NodeSize, "Node");
-            node.color = done ? Pal.Paper : Pal.Accent;
-            PlaceAt(node.rectTransform, at, NodeSize, NodeSize);
-            var ring = node.gameObject.AddComponent<Outline>();
-            ring.effectColor = Pal.Ink;
-            ring.effectDistance = new Vector2(3f, -3f);
-            string mark = kind == "here" ? "" : kind.Substring(0, 1).ToUpperInvariant();
-            if (mark.Length == 0) return;
-            var label = Ui.Label(node.transform, mark, 40, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Stretch(label.rectTransform);
+            float size = done ? NodeSize : NodeSize + 30f;
+            var ring = Ui.Picture(route, Ui.DiscSprite, size + 14f, size + 14f, "Node");
+            ring.color = done ? Pal.Ink : Pal.Paper;
+            PlaceAt(ring.rectTransform, new Vector2((at.x - 20f) / RouteWidth, at.y / RouteHeight), size + 14f, size + 14f);
+            var face = Ui.Picture(ring.transform, Ui.DiscSprite, size, size, "Face");
+            face.color = done ? Pal.Paper2 : Pal.Accent;
+            face.rectTransform.anchorMin = face.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            face.rectTransform.anchoredPosition = Vector2.zero;
+            face.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            if (!done) return;
+            var mask = face.gameObject.AddComponent<Mask>();
+            mask.showMaskGraphic = true;
+            Ui.Cover(face.transform, Art.Door(_s.Run.District, type), Color.white);
         }
 
         /// <summary>Brouillard au-dessus des portes : un voile d'encre, le repère du boss et le compteur de carrefours.</summary>
@@ -154,6 +158,19 @@ namespace Lullbreakers.Game
             hrt.anchorMin = hrt.anchorMax = new Vector2(0.5f, 0.5f);
             hrt.sizeDelta = new Vector2(620f, 64f);
             hrt.anchoredPosition = Vector2.zero;
+            var mark = Ui.Picture(rt, Ui.DiscSprite, 112f, 112f, "Boss");
+            mark.color = Pal.Paper;
+            var markRt = mark.rectTransform;
+            markRt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            markRt.anchorMin = markRt.anchorMax = new Vector2(0.88f, 0.5f);
+            markRt.anchoredPosition = Vector2.zero;
+            var core = Ui.Picture(mark.transform, Ui.DiscSprite, 92f, 92f, "Core");
+            core.color = Pal.Ink;
+            core.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            core.rectTransform.anchorMin = core.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            core.rectTransform.anchoredPosition = Vector2.zero;
+            var word = Ui.Label(core.transform, "BOSS", 28, Pal.Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Stretch(word.rectTransform);
         }
 
         /// <summary>Porte en polaroïd scotché : image du lieu, type, récompense.</summary>
@@ -162,7 +179,7 @@ namespace Lullbreakers.Game
             bool elite = door.Type == StepType.Elite;
             var panel = Ui.Panel(route, "door:" + index, Pal.Paper, Pal.Ink, 4f, 12);
             PlaceAt(panel, at, DoorWidth, DoorTall);
-            panel.localRotation = Quaternion.Euler(0f, 0f, index % 2 == 0 ? -2f : 2f);
+            panel.localRotation = Quaternion.Euler(0f, 0f, index == 0 ? -3.5f : index == 1 ? 2.5f : -1.5f);
             var drop = panel.gameObject.AddComponent<Shadow>();
             drop.effectColor = Pal.Ink;
             drop.effectDistance = new Vector2(6f, -6f);
@@ -170,6 +187,8 @@ namespace Lullbreakers.Game
             Ui.Size(Ui.Label(panel, GameText.DoorTitle(door.Type), 38, elite ? Pal.Danger : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold), h: 56f);
             var box = Ui.ArtBox(panel, Art.Door(_s.Run.District, door.Type), Color.white, Pal.Paper2);
             Ui.Size(box, flexH: 1f);
+            var art = box.Find("Art");
+            if (art != null) art.localScale = index % 2 == 1 ? new Vector3(-1.15f, 1.15f, 1f) : index == 2 ? new Vector3(1.35f, 1.35f, 1f) : Vector3.one;
             var hint = Ui.Label(panel, GameText.DoorHint(door, _s.Run.Config), 22, Pal.Ink, TextAnchor.MiddleCenter);
             Ui.Size(hint, h: 70f, flexH: 0f);
             var button = panel.gameObject.AddComponent<Button>();
@@ -263,7 +282,7 @@ namespace Lullbreakers.Game
             bool afford = _s.Run.Gold >= item.Price && !item.Sold;
             string footer = item.Sold ? "SOLD" : $"{item.Price} gold" + (afford ? "" : "  (not enough)");
             int i = index;
-            DefCardWidget(parent, "buy:" + index, item.CardId, afford ? (System.Action)(() => Act(() => _s.Buy(i))) : null, WideCard, WideCardHeight, footer);
+            DefCardWidget(parent, "buy:" + index, item.CardId, afford ? (System.Action)(() => Act(() => _s.Buy(i))) : null, WideCard, 280f, footer);
         }
 
         // ---- événement ------------------------------------------------------
