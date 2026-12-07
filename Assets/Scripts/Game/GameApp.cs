@@ -318,13 +318,19 @@ namespace Lullbreakers.Game
 
         private void BuildMenu()
         {
-            var col = Ui.Column(_content, "Menu", 18, 40);
+            var col = Ui.Sheet(_content, "Menu", Pal.Paper, true, true, 14, 36, 12f, 5);
             Ui.Stretch(col);
-            Ui.Label(col, "LULLBREAKERS", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(col, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Dim, TextAnchor.MiddleCenter);
+            col.offsetMin = new Vector2(16f, 10f);
+            col.offsetMax = new Vector2(-16f, -6f);
+            Ui.Tape(col, new Vector2(0.5f, 1f), new Vector2(0f, -8f), 240f, 44f, 2f);
+            var brand = Ui.Ransom(col, "Lullbreaker", 76, 940f, 6f);
+            Ui.Size(brand, h: 110f, flexH: 0f);
+            Ui.Label(col, "Music is banned. Pick who plays anyway: three fights, one track.", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
+            Ui.Label(col, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Concrete, TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(_store.Load())) Ui.Button(col, "continue", "Continue run", ContinueRun, primary: true);
-            Ui.Label(col, "Choose your champion", Ui.Body, Pal.Dim);
-            foreach (var info in GameText.Champions) ChampionRow(col, info);
+            var stage = Ui.Panel(col, "Select", Pal.Accent, Pal.Ink, 10f, 18);
+            Ui.Size(stage, flexH: 1f);
+            foreach (var info in GameText.Champions) ChampionRow(stage, info);
             var row = Ui.Row(col, "Actions", 16);
             Ui.Size(row, h: Ui.Touch);
             var start = Ui.Button(row, "start", "Start run", () => StartRun(_champion), primary: true);
@@ -338,22 +344,38 @@ namespace Lullbreakers.Game
             bool picked = info.Id == _champion;
             var name = Cards.Champions[info.Id].Name;
             var b = Ui.Button(parent, "champion:" + info.Id, "", () => { _champion = info.Id; Render(); }, primary: false, height: 150f);
-            b.GetComponent<Graphic>().color = picked ? Pal.Accent : Pal.PanelHi;
+            b.GetComponent<Graphic>().color = picked ? Pal.Paper : Pal.Paper2;
             var label = b.GetComponentInChildren<Text>();
+            label.font = Zine.Marker;
             label.text = $"{name}\n<size=26>{info.Slogan}  |  {info.Keywords}</size>";
             label.supportRichText = true;
-            label.color = picked ? Pal.OnAccent : Pal.Text;
-            label.fontSize = 40;
+            label.color = Pal.Ink;
+            label.fontSize = 44;
+            if (picked) Ui.Tape(b.transform, new Vector2(0f, 1f), new Vector2(60f, -4f), 100f, 34f, -28f);
+            var portrait = Art.Champion(info.Id);
+            if (portrait != null)
+            {
+                var pic = Ui.Picture(b.transform, portrait, 110f, 190f, "Portrait");
+                pic.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                var prt = pic.rectTransform;
+                prt.anchorMin = prt.anchorMax = new Vector2(0f, 0.5f);
+                prt.pivot = new Vector2(0f, 0.5f);
+                prt.anchoredPosition = new Vector2(24f, 10f);
+            }
         }
 
         private void BuildHelp()
         {
-            var col = Ui.Column(_content, "Help", 18, 40);
+            var col = Ui.Sheet(_content, "Help", Pal.Paper, true, true, 18, 40, 12f, 9);
             Ui.Stretch(col);
-            Ui.Label(col, "HOW TO PLAY", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            col.offsetMin = new Vector2(16f, 10f);
+            col.offsetMax = new Vector2(-16f, -6f);
+            Ui.Tape(col, new Vector2(0.5f, 1f), new Vector2(0f, -8f), 240f, 44f, -2f);
+            var head = Ui.Ransom(col, "How to play", 60, 940f, 5f);
+            Ui.Size(head, h: 90f, flexH: 0f);
             var scroll = Ui.Scroll(col, "HelpScroll", true);
             Ui.Size(scroll.parent.parent, flexH: 1f);
-            Ui.Label(scroll, GameText.HowToPlay, Ui.Body);
+            Ui.Label(scroll, GameText.HowToPlay, Ui.Body, Pal.Ink);
             Ui.Button(col, "back", "Back", () => { _view = View.Menu; Render(); }, primary: true);
         }
     }

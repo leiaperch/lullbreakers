@@ -19,43 +19,159 @@ namespace Lullbreakers.Game
 
         private RectTransform NewScreen(string name, Sprite backdrop = null)
         {
-            var col = Ui.Column(_content, name, 16, 30);
+            var col = Ui.Column(_content, name, 0, 24);
             Ui.Stretch(col);
             Ui.Cover(col, backdrop, Faint);
-            return col;
+            var sheet = Ui.Sheet(col, "Sheet", Pal.Paper, true, true, 16, 30, 12f, 21);
+            Ui.Size(sheet, flexH: 1f);
+            Ui.Tape(sheet, new Vector2(0.5f, 1f), new Vector2(0f, -8f), 240f, 44f, -2f);
+            return sheet;
         }
 
         private Sprite Place(StepType type) => Art.Door(_s.Run.District, type);
 
         private void VoicePanel(Transform parent)
         {
-            var panel = Ui.Panel(parent, "VoicePanel", Pal.PanelHi, Pal.Line, 6f, 14);
+            var panel = Ui.Panel(parent, "VoicePanel", Pal.Paper2, Pal.Ink, 6f, 14);
             VoiceLine(panel, _s.Run.Voice, _s.Run.MaxVoice);
         }
 
         // ---- carte ----------------------------------------------------------
 
+        private const float RouteWidth = 1000f;
+        private const float RouteHeight = 1180f;
+        private const float DotSize = 22f;
+        private const float DotGap = 52f;
+        private const float NodeSize = 78f;
+        private const float DoorWidth = 300f;
+        private const float DoorTall = 360f;
+        private const float StepRise = 0.075f;
+        private const float BaseRise = 0.07f;
+
+        /// <summary>
+        /// La route : un chemin à points qui monte sur la rue du quartier. Les carrefours franchis sont des points à icône, le carrefour
+        /// courant porte 2 ou 3 embranchements qui finissent sur des portes en polaroïd, et le brouillard recouvre la suite avec le boss en repère.
+        /// </summary>
         private void BuildMap()
         {
             var run = _s.Run;
-            var col = NewScreen("Map", Art.Background(run.District));
-            Hud(col);
-            VoicePanel(col);
-            Ui.Label(col, $"{GameText.District(run.District).ToUpper()}  -  choose a door", Ui.Heading, Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var doors = Ui.Column(col, "Doors", 16);
-            Ui.Size(doors, flexH: 1f);
-            for (int i = 0; i < run.Doors.Count; i++) DoorButton(doors, i, run.Doors[i]);
-            Ui.Label(col, "Setlist: " + Setlist(), Ui.Small, Pal.Dim);
+            var col = Ui.Column(_content, "Map", 10, 24);
+            Ui.Stretch(col);
+            Ui.Cover(col, Art.Background(run.District), new Color(0.78f, 0.78f, 0.78f, 1f));
+            Hud(col, true, false);
+            var voice = Ui.Panel(col, "VoicePanel", Pal.Paper2, Pal.Ink, 6f, 12);
+            Torn(voice, true, true, 6f, 8);
+            VoiceLine(voice, run.Voice, run.MaxVoice);
+            var route = Ui.Node(col, "Route");
+            Ui.Size(route, flexH: 1f);
+            int cleared = run.Path.Count;
+            var points = new List<Vector2>();
+            for (int i = 0; i <= cleared; i++) points.Add(RoutePoint(i));
+            for (int i = 0; i < cleared; i++)
+            {
+                if (i + 1 < points.Count) RouteDots(route, points[i], points[i + 1], Pal.Paper);
+                RouteNode(route, points[i], GameText.StepName(run.Path[i].Type), true);
+            }
+            var here = points[cleared];
+            int count = run.Doors.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var doorAt = DoorPoint(i, count);
+                RouteDots(route, here, doorAt + new Vector2(0f, -0.14f), Pal.Paper2);
+                DoorButton(route, i, run.Doors[i], doorAt);
+            }
+            RouteNode(route, here, "here", false);
+            Fog(route, run);
+            Ui.Label(col, "Setlist: " + Setlist(), Ui.Small, Pal.Text);
         }
 
-        private void DoorButton(Transform parent, int index, Door door)
+        /// <summary>Position (0 à 1, depuis le bas) du carrefour d'indice i : une sinusoïde qui serpente.</summary>
+        private static Vector2 RoutePoint(int i) => new Vector2(0.5f + 0.2f * Mathf.Sin(i * 1.5f), BaseRise + i * StepRise);
+
+        private static Vector2 DoorPoint(int index, int count)
+        {
+            float x = count == 2 ? (index == 0 ? 0.27f : 0.73f) : 0.19f + 0.31f * index;
+            return new Vector2(x, 0.62f + (index % 2 == 0 ? 0f : 0.04f));
+        }
+
+        private static void PlaceAt(RectTransform rt, Vector2 normalized, float w, float h)
+        {
+            rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, h);
+            rt.anchoredPosition = new Vector2(normalized.x * RouteWidth + 20f, normalized.y * RouteHeight);
+        }
+
+        private static void RouteDots(Transform route, Vector2 from, Vector2 to, Color color)
+        {
+            var a = new Vector2(from.x * RouteWidth, from.y * RouteHeight);
+            var b = new Vector2(to.x * RouteWidth, to.y * RouteHeight);
+            int n = Mathf.Max(1, Mathf.FloorToInt(Vector2.Distance(a, b) / DotGap));
+            for (int i = 1; i < n; i++)
+            {
+                var dot = Ui.Picture(route, Ui.DiscSprite, DotSize, DotSize, "Dot");
+                dot.color = color;
+                var rt = dot.rectTransform;
+                var at = Vector2.Lerp(a, b, (float)i / n);
+                PlaceAt(rt, new Vector2(at.x / RouteWidth, at.y / RouteHeight), DotSize, DotSize);
+                var ring = dot.gameObject.AddComponent<Outline>();
+                ring.effectColor = Pal.Ink;
+                ring.effectDistance = new Vector2(2f, -2f);
+            }
+        }
+
+        private static void RouteNode(Transform route, Vector2 at, string kind, bool done)
+        {
+            var node = Ui.Picture(route, Ui.DiscSprite, NodeSize, NodeSize, "Node");
+            node.color = done ? Pal.Paper : Pal.Accent;
+            PlaceAt(node.rectTransform, at, NodeSize, NodeSize);
+            var ring = node.gameObject.AddComponent<Outline>();
+            ring.effectColor = Pal.Ink;
+            ring.effectDistance = new Vector2(3f, -3f);
+            string mark = kind == "here" ? "" : kind.Substring(0, 1).ToUpperInvariant();
+            if (mark.Length == 0) return;
+            var label = Ui.Label(node.transform, mark, 40, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Stretch(label.rectTransform);
+        }
+
+        /// <summary>Brouillard au-dessus des portes : un voile d'encre, le repère du boss et le compteur de carrefours.</summary>
+        private void Fog(Transform route, MapRun run)
+        {
+            var veil = Ui.Paper(route, "Fog", new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.8f), false, true, 70f, 17);
+            var rt = veil.rectTransform;
+            rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = new Vector2(0f, 150f);
+            int total = run.Config.CrossroadsPerDistrict;
+            var tag = Ui.Tag(rt, $"Crossroad {Mathf.Min(run.Crossroad, total)}/{total}   Boss ahead", 30, -1.5f);
+            tag.font = Zine.Marker;
+            var holder = tag.transform.parent;
+            var hrt = (RectTransform)holder;
+            hrt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            hrt.anchorMin = hrt.anchorMax = new Vector2(0.5f, 0.5f);
+            hrt.sizeDelta = new Vector2(620f, 64f);
+            hrt.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>Porte en polaroïd scotché : image du lieu, type, récompense.</summary>
+        private void DoorButton(Transform route, int index, Door door, Vector2 at)
         {
             bool elite = door.Type == StepType.Elite;
-            var panel = Ui.Panel(parent, "door:" + index, Pal.PanelHi, elite ? Pal.Danger : Pal.Line, 10f, 24);
-            Ui.Size(panel, h: DoorHeight, flexH: 1f);
-            Ui.Cover(panel, Art.Door(_s.Run.District, door.Type), Dimmed);
-            Ui.Label(panel, GameText.DoorTitle(door.Type), 56, elite ? Pal.Danger : Pal.Text, TextAnchor.UpperLeft, FontStyle.Bold);
-            Ui.Label(panel, GameText.DoorHint(door, _s.Run.Config), Ui.Body, Pal.Text);
+            var panel = Ui.Panel(route, "door:" + index, Pal.Paper, Pal.Ink, 4f, 12);
+            PlaceAt(panel, at, DoorWidth, DoorTall);
+            panel.localRotation = Quaternion.Euler(0f, 0f, index % 2 == 0 ? -2f : 2f);
+            var drop = panel.gameObject.AddComponent<Shadow>();
+            drop.effectColor = Pal.Ink;
+            drop.effectDistance = new Vector2(6f, -6f);
+            Ui.Tape(panel, new Vector2(0.5f, 1f), new Vector2(0f, -4f), 120f, 38f, index % 2 == 0 ? 8f : -8f);
+            Ui.Size(Ui.Label(panel, GameText.DoorTitle(door.Type), 38, elite ? Pal.Danger : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold), h: 56f);
+            var box = Ui.ArtBox(panel, Art.Door(_s.Run.District, door.Type), Color.white, Pal.Paper2);
+            Ui.Size(box, flexH: 1f);
+            var hint = Ui.Label(panel, GameText.DoorHint(door, _s.Run.Config), 22, Pal.Ink, TextAnchor.MiddleCenter);
+            Ui.Size(hint, h: 70f, flexH: 0f);
             var button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel.GetComponent<Graphic>();
             int i = index;
@@ -77,10 +193,10 @@ namespace Lullbreakers.Game
             var door = run.PendingReward;
             var col = NewScreen("Reward", Art.Background(run.District));
             Hud(col);
-            Ui.Label(col, "VICTORY", Ui.Title, Pal.Good, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, "VICTORY", Ui.Title, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (door.Reward == RewardKind.Card || door.Reward == RewardKind.Ally)
             {
-                Ui.Label(col, door.Reward == RewardKind.Card ? "Pick a card" : "Pick an ally", Ui.Heading, Pal.Text, TextAnchor.MiddleCenter);
+                Ui.Label(col, door.Reward == RewardKind.Card ? "Pick a card" : "Pick an ally", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
                 var list = Ui.Scroll(col, "Choices", true, 14f);
                 Ui.Size(list.parent.parent, flexH: 1f);
                 foreach (string id in run.RewardChoices)
@@ -94,9 +210,9 @@ namespace Lullbreakers.Game
             string text = door.Reward == RewardKind.Gold
                 ? $"{door.Amount} gold"
                 : $"+{run.Config.VoiceMaxBonus} max Voice and heal {door.Amount}";
-            var panel = Ui.Panel(col, "Gain", Pal.PanelHi, Pal.Accent, 8f, 30);
+            var panel = Ui.Panel(col, "Gain", Pal.Paper2, Pal.AccentInk, 8f, 30);
             Ui.Size(panel, flexH: 1f);
-            Ui.Label(panel, text, Ui.Title, Pal.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(panel, text, Ui.Title, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Button(col, "take", "Take it", () => Act(() => _s.ClaimReward()), primary: true);
         }
 
@@ -108,7 +224,7 @@ namespace Lullbreakers.Game
             var col = NewScreen("Campfire", Place(StepType.Campfire));
             Hud(col);
             VoicePanel(col);
-            Ui.Label(col, run.ForcedCampfire ? "LAST FIRE BEFORE THE BOSS" : "CAMPFIRE", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, run.ForcedCampfire ? "LAST FIRE BEFORE THE BOSS" : "CAMPFIRE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (run.CampfireDone)
             {
                 var gap = Ui.Node(col, "Gap");
@@ -116,7 +232,7 @@ namespace Lullbreakers.Game
                 Ui.Button(col, "continue", run.ForcedCampfire ? "Face the boss" : "Back to the road", () => Act(_s.LeaveCampfire), primary: true);
                 return;
             }
-            Ui.Label(col, "Choose one.", Ui.Body, Pal.Dim, TextAnchor.MiddleCenter);
+            Ui.Label(col, "Choose one.", Ui.Body, Concrete, TextAnchor.MiddleCenter);
             int heal = run.MaxVoice * run.Config.RestPercent / 100;
             Ui.Size(Ui.Button(col, "rest", $"Rest\nHeal {heal} Voice", () => Act(_s.Rest), primary: true, height: 190f), flexH: 1f);
             Ui.Size(Ui.Button(col, "cut", "Cut\nRemove every copy of one card", () => OpenOverlay(OverlayCut), height: 190f), flexH: 1f);
@@ -132,8 +248,8 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             var col = NewScreen("Fence", Place(StepType.Fence));
             Hud(col);
-            Ui.Label(col, "THE FENCE", Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.Accent, TextAnchor.MiddleCenter);
+            Ui.Label(col, "THE FENCE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.AccentInk, TextAnchor.MiddleCenter);
             var list = Ui.Scroll(col, "Stock", true, 14f);
             Ui.Size(list.parent.parent, flexH: 1f);
             for (int i = 0; i < run.Shop.Count; i++) ShopRow(list, i, run.Shop[i]);
@@ -158,8 +274,8 @@ namespace Lullbreakers.Game
             var (title, text) = GameText.EventText(run.EventId);
             var col = NewScreen("Event", Place(StepType.Event));
             Hud(col);
-            Ui.Label(col, title.ToUpper(), Ui.Title, Pal.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(col, text, Ui.Body, Pal.Dim, TextAnchor.MiddleCenter);
+            Ui.Label(col, title.ToUpper(), Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, text, Ui.Body, Concrete, TextAnchor.MiddleCenter);
             if (run.EventPhase == EventPhases.PickCard) EventPick(col);
             else if (run.EventPhase == EventPhases.RemoveCard) EventRemove(col);
             else EventOptions(col);
@@ -180,7 +296,7 @@ namespace Lullbreakers.Game
 
         private void EventPick(Transform col)
         {
-            Ui.Label(col, "Pick a card", Ui.Heading, Pal.Text, TextAnchor.MiddleCenter);
+            Ui.Label(col, "Pick a card", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
             var list = Ui.Scroll(col, "Choices", true, 14f);
             Ui.Size(list.parent.parent, flexH: 1f);
             foreach (string id in _s.Run.RewardChoices)
@@ -193,7 +309,7 @@ namespace Lullbreakers.Game
 
         private void EventRemove(Transform col)
         {
-            Ui.Label(col, "Remove a card", Ui.Heading, Pal.Text, TextAnchor.MiddleCenter);
+            Ui.Label(col, "Remove a card", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
             var list = Ui.Scroll(col, "Deck", true, 10f);
             Ui.Size(list.parent.parent, flexH: 1f);
             foreach (var entry in _s.Run.Deck)
@@ -210,13 +326,13 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             bool won = run.Result == "victory";
             var col = NewScreen("End");
-            Ui.Label(col, won ? "VICTORY" : "DEFEAT", 96, won ? Pal.Good : Pal.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(col, won ? "The Lull is broken." : $"You fell in {GameText.District(run.District)}.", Ui.Heading, Pal.Text, TextAnchor.MiddleCenter);
-            var panel = Ui.Panel(col, "Stats", Pal.PanelHi, Pal.Line, 8f, 24);
+            Ui.Label(col, won ? "VICTORY" : "DEFEAT", 96, won ? Pal.AccentInk : Pal.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, won ? "The Lull is broken." : $"You fell in {GameText.District(run.District)}.", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
+            var panel = Ui.Panel(col, "Stats", Pal.Paper2, Pal.Ink, 8f, 24);
             Ui.Label(panel, $"{Cards.Champions[_s.Champion].Name}   Combats {run.CombatsPlayed}   Gold {run.Gold}   Deck {run.Deck.Count}", Ui.Body);
-            Ui.Label(panel, "Setlist", Ui.Small, Pal.Dim);
+            Ui.Label(panel, "Setlist", Ui.Small, Concrete);
             Ui.Label(panel, Setlist(), Ui.Small);
-            Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Dim);
+            Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Concrete);
             var gap = Ui.Node(col, "Gap");
             Ui.Size(gap, flexH: 1f);
             Ui.Button(col, "again", "New run", () => StartRun(_s.Champion), primary: true);
@@ -243,11 +359,14 @@ namespace Lullbreakers.Game
             Ui.Stretch(shade);
             var img = shade.gameObject.AddComponent<Image>();
             img.color = Pal.Shade;
-            var panel = Ui.Panel(shade, "Window", Pal.Panel, Pal.Line, 12f, 24);
+            var panel = Ui.Panel(shade, "Window", Pal.Paper, Pal.Ink, 12f, 24);
             Ui.Stretch(panel);
             panel.offsetMin = new Vector2(30, 120);
             panel.offsetMax = new Vector2(-30, -120);
-            Ui.Label(panel, title, Ui.Heading, Pal.Text, TextAnchor.UpperLeft, FontStyle.Bold);
+            Ui.Label(panel, title, Ui.Heading, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            var drop = panel.gameObject.AddComponent<Shadow>();
+            drop.effectColor = Pal.Accent;
+            drop.effectDistance = new Vector2(10f, -10f);
             return panel;
         }
 
@@ -291,9 +410,9 @@ namespace Lullbreakers.Game
             foreach (var (key, title) in new[] { ("draw", "Draw pile (order hidden)"), ("discard", "Discard pile"), ("burn", "Burned") })
             {
                 var cards = combat.Pile(key);
-                Ui.Label(list, $"{title}: {cards.Count}", Ui.Body, Pal.Accent, TextAnchor.UpperLeft, FontStyle.Bold);
+                Ui.Label(list, $"{title}: {cards.Count}", Ui.Body, Pal.AccentInk, TextAnchor.UpperLeft, FontStyle.Bold);
                 var names = string.Join(", ", cards.GroupBy(c => c.Name).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key));
-                Ui.Label(list, names.Length == 0 ? "empty" : names, Ui.Small, Pal.Dim);
+                Ui.Label(list, names.Length == 0 ? "empty" : names, Ui.Small, Concrete);
             }
             CloseButton(window);
         }
@@ -301,7 +420,7 @@ namespace Lullbreakers.Game
         private void AbandonOverlay()
         {
             var window = Window("Leave the run?");
-            Ui.Label(window, "Your run is saved. You can continue it from the menu.", Ui.Body, Pal.Dim);
+            Ui.Label(window, "Your run is saved. You can continue it from the menu.", Ui.Body, Concrete);
             var gap = Ui.Node(window, "Gap");
             Ui.Size(gap, flexH: 1f);
             Ui.Button(window, "to-menu", "Back to menu", ToMenu, primary: true);

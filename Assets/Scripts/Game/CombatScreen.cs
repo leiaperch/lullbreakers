@@ -34,7 +34,7 @@ namespace Lullbreakers.Game
 
         // ---- commun : bandeau et cartes -------------------------------------
 
-        private void Hud(Transform parent, bool withButtons = true)
+        private void Hud(Transform parent, bool withButtons = true, bool onPaper = true)
         {
             var run = _s.Run;
             var row = Ui.Row(parent, "Hud", 12);
@@ -51,7 +51,7 @@ namespace Lullbreakers.Game
 
         private void VoiceLine(Transform parent, int voice, int max, Color? text = null)
         {
-            Ui.Label(parent, $"Voice {voice}/{max}", Ui.Body, text ?? Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Ui.Label(parent, $"Voice {voice}/{max}", Ui.Body, text ?? Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
             Ui.Bar(parent, max <= 0 ? 0f : (float)voice / max, voice * 4 <= max ? Pal.Danger : Pal.Good);
         }
 
@@ -138,7 +138,7 @@ namespace Lullbreakers.Game
             var snap = combat.Snapshot();
             var col = Ui.Column(_content, "Combat", 10, 24);
             Ui.Stretch(col);
-            Hud(col);
+            Hud(col, true, false);
             var floor = Ui.Paper(col, "Floor", Zine.Floor, true, false, 22f, 7);
             floor.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             var floorRt = floor.rectTransform;
@@ -447,11 +447,11 @@ namespace Lullbreakers.Game
             var shade = Ui.Node(_overlay, "ChoiceShade");
             Ui.Stretch(shade);
             shade.gameObject.AddComponent<Image>().color = Pal.Shade;
-            var panel = Ui.Panel(shade, "Choice", Pal.Panel, Pal.Accent, 12f, 24);
+            var panel = Ui.Panel(shade, "Choice", Pal.Paper, Pal.Ink, 12f, 24);
             Ui.Stretch(panel);
             panel.offsetMin = new Vector2(30, 200);
             panel.offsetMax = new Vector2(-30, -200);
-            Ui.Label(panel, c.Prompt, Ui.Heading, Pal.Text, TextAnchor.UpperLeft, FontStyle.Bold);
+            Ui.Label(panel, c.Prompt, Ui.Heading, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
             var content = Ui.Scroll(panel, "Options", true, 12f);
             Ui.Size(content.parent.parent, flexH: 1f);
             foreach (string uid in c.Options)
