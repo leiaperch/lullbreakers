@@ -131,6 +131,8 @@ namespace Lullbreakers.Game
             bool target = _pendingCard != null;
             var poster = Sheet(root, "enemy:" + e.Uid, x, y, w, 142f, Cream, i % 2 == 0 ? -1.2f : 1f, false, true, 2f, 20 + i);
             Drop(poster.gameObject, 3f);
+            if (_lastVoice.TryGetValue(e.Uid, out int before) && e.Voice < before) poster.gameObject.AddComponent<Shake>();
+            _lastVoice[e.Uid] = e.Voice;
             if (target)
             {
                 var o = poster.gameObject.AddComponent<Outline>();
@@ -246,6 +248,7 @@ namespace Lullbreakers.Game
             needle.pivot = new Vector2(0.5f, 0f);
             needle.anchoredPosition = new Vector2(47.5f * K, -40f * K);
             needle.localRotation = Quaternion.Euler(0f, 0f, 52f - frac * 104f);
+            needle.gameObject.AddComponent<Sway>();
             var label = Sheet(amp, "FeedbackLabel", 9f, 69f, 95f, 18f, Zine.Tape, -1f, false, false, 0f, 4);
             string title = cells.Count > 0 ? cells[0].Title : "Feedback";
             Txt(label, cells.Count > 0 ? $"{title} {cells[0].Value}/{cells[0].Max}" : title, 11.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 95f, 18f);
@@ -293,6 +296,9 @@ namespace Lullbreakers.Game
         private const float FanCardW = 68f;
         private const float FanCardH = 97f;
 
+        private readonly Dictionary<string, int> _lastVoice = new Dictionary<string, int>();
+        private readonly HashSet<string> _seenCards = new HashSet<string>();
+
         private void BuildHand(Transform root, Snapshot snap)
         {
             int n = snap.Hand.Count;
@@ -300,6 +306,7 @@ namespace Lullbreakers.Game
             float step = n <= 1 ? 0f : Mathf.Min(58f, (362f - FanCardW) / (n - 1));
             float mid = (n - 1) / 2f;
             float baseY = 433f - TopPx;
+            var shown = new HashSet<string>();
             CardView liftedCard = null;
             for (int i = 0; i < n; i++)
             {
@@ -307,9 +314,14 @@ namespace Lullbreakers.Game
                 float d = i - mid;
                 float angle = d * 4f;
                 float cx = 195f + d * step;
+                shown.Add(v.Uid);
                 if (v.Uid == _lifted) { liftedCard = v; continue; }
-                FanCard(Box(root, "card:" + v.Uid, cx - FanCardW / 2f, baseY + 2.5f * d * d, FanCardW, FanCardH, angle), v);
+                var slot = Box(root, "card:" + v.Uid, cx - FanCardW / 2f, baseY + 2.5f * d * d, FanCardW, FanCardH, angle);
+                FanCard(slot, v);
+                if (!_seenCards.Contains(v.Uid)) slot.gameObject.AddComponent<Pop>();
             }
+            _seenCards.Clear();
+            _seenCards.UnionWith(shown);
             if (liftedCard != null) LiftedCard(root, liftedCard, snap);
             if (_lifted != null && snap.Hand.All(h => h.Uid != _lifted)) _lifted = null;
         }
@@ -337,6 +349,21 @@ namespace Lullbreakers.Game
             var button = slot.gameObject.AddComponent<Button>();
             button.targetGraphic = bg;
             button.onClick.AddListener(() => OnCard(v));
+            var drag = slot.gameObject.AddComponent<CardDrag>();
+            drag.PlayLine = -(433f - TopPx) * K;
+            drag.Released = (inZone, enemy) => OnCardDropped(v, inZone, enemy);
+        }
+
+        private void OnCardDropped(CardView v, bool inZone, string enemy)
+        {
+            if (!inZone || !v.Playable) { Render(); return; }
+            var enemies = _s.Run.Combat.Snapshot().Enemies;
+            if (!v.NeedsTarget) { Act(() => _s.PlayCard(v.Uid)); return; }
+            if (enemy != null) { Act(() => _s.PlayCard(v.Uid, enemy)); return; }
+            if (enemies.Count == 1) { Act(() => _s.PlayCard(v.Uid, enemies[0].Uid)); return; }
+            _pendingCard = v.Uid;
+            _toast = "Tap an enemy to target it";
+            Render();
         }
 
         private void LiftedCard(Transform root, CardView v, Snapshot snap)
