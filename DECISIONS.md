@@ -27,21 +27,34 @@ Léïa a demandé de trancher selon la spec et de tout noter. Chaque ligne dit c
 | Contrôle | Payer 40 or ou combattre deux Recrues de patrouille sans récompense. |
 | Repas | Soigner 20 ou retirer une carte. |
 
-## Interface
+## Interface (reprise du prototype web)
 
-- Portrait forcé, uGUI construit par code (une seule `GameApp`, aucune scène à remplir), police intégrée, fond noir, contour blanc, accent ambre, boutons rectangulaires.
-- Cibles tactiles de 80 px et plus sur un canevas de 1080 x 1920. L'état n'est jamais porté par la seule couleur (texte « SOLD », « not enough », « (temp) »).
-- Le jeu est en anglais, comme la spec.
+- Portrait forcé, uGUI construit par code (`GameApp`, aucune scène), canevas 1080 x 1920. Cibles tactiles de 70 px et plus.
+- Style zine du proto : papier #EFECE4 et #CFCABE, encre #0D0D0D, scotch #D9D1B4, béton en fond, accent par champion. `PaperGraphic` (Assets/Scripts/Game/Zine.cs) dessine le papier aux bords du haut et du bas déchirés, avec une texture de grain générée en code. Les lettres découpées (marque, noms de cartes) sont des tuiles papier ou encre inclinées. Les boutons sont en papier, trait d'encre et ombre dure ; le bouton principal prend l'accent du champion.
+- Polices : Anton (titres), Special Elite (texte), Permanent Marker (feutre), sous licence OFL, tirées de @fontsource et rangées dans `Assets/Resources/Fonts`.
+- Écarts voulus avec le proto : la carte de run, le receleur et les événements n'existent pas dans le proto (route à points avec portes en polaroïd selon `docs/carte-de-run.md`, sans l'animation d'encrage) ; un appui sur une carte la soulève, un second la joue (comme le proto) mais sans glisser-déposer ; l'interrupteur de son est actif par défaut, le proto le coupe par défaut à cause de l'autoplay des navigateurs ; le texte « Play the bar » remplace « End turn ».
+- Écrans qui restent plus simples que le proto : sélection de champion (liste de lignes au lieu du carrousel d'affiches), en-tête de combat (Deck et Menu en boutons papier), VU-mètre en cases au lieu du cadran à aiguille, planches de scène noires sous le champion absentes, pas d'étiquettes de scotch sur les piles.
+
+## Art et import
+
+- Textures ASTC : 8x8 pour les illustrations (cartes, ennemis, lieux), 6x6 pour les champions et l'interface ; recadrages et fonds transparents préparés par `tools/art/prepare_art.py`. Mipmaps coupées.
+- Icône Android : Mend (art/icone/mend_icone_a.png) en premier plan de l'icône adaptative sur noir uni, même image pour les icônes classique et ronde ; copie 512 pour le Play Store dans `Store/`. Appliquée par `Lullbreakers.EditorTools.AppIcon.Apply`.
+
+## Son
+
+- Boucles du proto en Vorbis qualité 0,4, CompressedInMemory (surcharge Android), 161 fichiers, environ 17 Mo.
+- `BandPlayer` rejoue la grille du proto : 96 BPM, cycle de 16 mesures, variantes A/B/A/C par tranche de 4, coupure aux mesures 8 et 16, batterie retirée aux mesures 9 à 12, montée et chute, remplissage de victoire, gains par couche. La logique de grille est testée sans audio (`BandTests`).
+- Pas repris : notes synthétisées par carte, sons de ville, lecture du morceau enregistré en fin de tour, mode chanson de Mend, surge, ronronnement de Lull.
 
 ## Absent de cette version
 
-- Art, animations, son et musique.
+- Animations (encrage de la carte, secousses, tour des ennemis), glisser-déposer des cartes.
 - Méta-progression, partage, réglages, localisation.
-- Pools de rencontres propres à chaque quartier, effets de Volume.
-- Équilibrage : les champions de soutien (Mend, Rally) et le bot de test ne se battent pas à armes égales, les chiffres sont des valeurs de départ.
-- Amélioration de carte (voir Jam et Répétition ci-dessus).
+- Pools de rencontres propres à chaque quartier, amélioration de carte.
+- Équilibrage : valeurs de départ.
 
 ## Vérifié et non vérifié
 
-- 808 tests verts sous Unity (EditMode), dont un parcours complet de l'interface par clics pour chacun des six champions.
-- L'APK est construit en ligne de commande ; il n'a pas été lancé sur un appareil ni un émulateur.
+- 831 tests EditMode verts sous Unity, dont le parcours complet de l'interface pour les six champions.
+- L'APK se construit en ligne de commande. Il n'a pas été lancé sur un appareil : la musique n'a jamais été écoutée, la continuité des boucles Vorbis n'est pas vérifiée, `BandPlayer` n'a pas tourné en mode jeu.
+- Les captures Unity (menu, carte, combat) viennent de `Lullbreakers.EditorTools.Screenshots.Capture`.
