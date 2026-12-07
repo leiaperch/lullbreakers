@@ -106,13 +106,49 @@ namespace Lullbreakers.Game
             var menuButton = menu.gameObject.AddComponent<Button>();
             menuButton.targetGraphic = menu.GetComponent<Image>();
             menuButton.onClick.AddListener(() => OpenOverlay("abandon"));
-            BuildEnemies(root, snap);
+            _enemiesLayer = Layer(root, "Enemies");
+            BuildEnemies(_enemiesLayer, snap);
             BuildStage(root, snap);
             BuildLog(root);
-            BuildHand(root, snap);
+            _handLayer = Layer(root, "Hand");
+            BuildHand(_handLayer, snap);
             BuildDock(root, snap);
-            if (_toast != null) Txt(root, _toast, 12f, Ui.Font, Cream, TextAnchor.MiddleCenter, 12f, 428f - TopPx, 366f, 16f);
+            _toastLayer = Layer(root, "Toast");
+            BuildToast(_toastLayer);
             if (snap.State == ChoosingState) BuildChoice(snap.Choice);
+        }
+
+        private RectTransform _enemiesLayer, _handLayer, _toastLayer;
+
+        private static RectTransform Layer(Transform parent, string name)
+        {
+            var layer = Ui.Node(parent, name);
+            Ui.Stretch(layer);
+            return layer;
+        }
+
+        private void BuildToast(Transform layer)
+        {
+            if (_toast != null) Txt(layer, _toast, 12f, Ui.Font, Cream, TextAnchor.MiddleCenter, 12f, 428f - TopPx, 366f, 16f);
+        }
+
+        /// <summary>
+        /// Soulever, viser ou refuser une carte ne change que la main, les affiches visées et le message : le reste de l'écran
+        /// (bandeau, scène, journal, étui) n'est pas reconstruit.
+        /// </summary>
+        private void RefreshSelection()
+        {
+            if (ScreenName != "combat" || _overlayKind != null || _handLayer == null || _s.Run.Combat.Snapshot().State == ChoosingState)
+            {
+                Render();
+                return;
+            }
+            var snap = _s.Run.Combat.Snapshot();
+            Clear(_enemiesLayer);
+            Clear(_toastLayer);
+            BuildEnemies(_enemiesLayer, snap);
+            BuildHand(_handLayer, snap, reuse: true);
+            BuildToast(_toastLayer);
         }
 
         // ---- ennemis ---------------------------------------------------------
@@ -303,10 +339,15 @@ namespace Lullbreakers.Game
         // Carte soulevée : 225 x 260 en (83, 221) ; son centre sert de repère aux deux sens de la transition.
         private const float LiftW = 225f, LiftH = 260f, LiftX = 83f, LiftY = 221f;
 
-        private void BuildHand(Transform root, Snapshot snap)
+        private readonly Dictionary<string, (RectTransform slot, string sig)> _fanSlots = new Dictionary<string, (RectTransform, string)>();
+        private RectTransform _liftedObject;
+
+        private void BuildHand(Transform root, Snapshot snap, bool reuse = false)
         {
             int n = snap.Hand.Count;
-            if (n == 0) return;
+            if (!reuse) _fanSlots.Clear();
+            var kept = new HashSet<string>();
+            if (n == 0) { DropStale(kept); return; }
             float step = n <= 1 ? 0f : Mathf.Min(58f, (362f - FanCardW) / (n - 1));
             float mid = (n - 1) / 2f;
             float baseY = 433f - TopPx;
@@ -335,8 +376,17 @@ namespace Lullbreakers.Game
                     }
                     continue;
                 }
+                string sig = $"{n}|{i}|{v.Playable}|{v.Cost}|{v.Name}|{v.Temp}";
+                kept.Add(v.Uid);
+                if (reuse && _fanSlots.TryGetValue(v.Uid, out var old) && old.sig == sig && old.slot != null && v.Uid != _prevLifted)
+                {
+                    old.slot.SetAsLastSibling();
+                    continue;
+                }
+                if (_fanSlots.TryGetValue(v.Uid, out var stale) && stale.slot != null) Discard(stale.slot.gameObject);
                 var slot = Box(root, "card:" + v.Uid, cx - FanCardW / 2f, fanTop, FanCardW, FanCardH, angle);
                 FanCard(slot, v);
+                _fanSlots[v.Uid] = (slot, sig);
                 if (!_seenCards.Contains(v.Uid)) slot.gameObject.AddComponent<Pop>();
                 else if (v.Uid == _prevLifted && _prevLifted != _lifted)
                 {
@@ -348,9 +398,13 @@ namespace Lullbreakers.Game
             }
             _seenCards.Clear();
             _seenCards.UnionWith(shown);
+            DropStale(kept);
+            if (_liftedObject != null) Discard(_liftedObject.gameObject);
+            _liftedObject = null;
             if (liftedCard != null)
             {
                 var card = LiftedCard(root, liftedCard, snap);
+                _liftedObject = card;
                 if (lift)
                 {
                     var move = card.gameObject.AddComponent<CardMove>();
@@ -363,6 +417,17 @@ namespace Lullbreakers.Game
             _prevLifted = _lifted;
         }
 
+        /// <summary>Retire les cartes de l'éventail qui ne sont plus en main ou qui sont soulevées.</summary>
+        private void DropStale(HashSet<string> kept)
+        {
+            var gone = _fanSlots.Keys.Where(uid => !kept.Contains(uid)).ToList();
+            foreach (string uid in gone)
+            {
+                if (_fanSlots[uid].slot != null) Discard(_fanSlots[uid].slot.gameObject);
+                _fanSlots.Remove(uid);
+            }
+        }
+
         private void FanCard(RectTransform slot, CardView v)
         {
             var bg = slot.gameObject.AddComponent<Image>();
@@ -372,9 +437,6 @@ namespace Lullbreakers.Game
             name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
             name.pivot = new Vector2(0f, 1f);
             name.anchoredPosition = new Vector2(5f * K, -5f * K);
-            name.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.UpperLeft;
-            var fit = name.gameObject.AddComponent<ContentSizeFitter>();
-            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var art = Photo(slot, Art.Card(v.Id, _s.Champion), 5f, 21f, 58f, 38f, v.Playable ? Color.white : Dimmed);
             Ink(art.gameObject, 1.6f, 0f);
             var cost = Box(slot, "Cost", 5f, 61f, 28f, 32f);
@@ -393,14 +455,14 @@ namespace Lullbreakers.Game
 
         private void OnCardDropped(CardView v, bool inZone, string enemy)
         {
-            if (!inZone || !v.Playable) { Render(); return; }
+            if (!inZone || !v.Playable) { RefreshSelection(); return; }
             var enemies = _s.Run.Combat.Snapshot().Enemies;
             if (!v.NeedsTarget) { Act(() => _s.PlayCard(v.Uid)); return; }
             if (enemy != null) { Act(() => _s.PlayCard(v.Uid, enemy)); return; }
             if (enemies.Count == 1) { Act(() => _s.PlayCard(v.Uid, enemies[0].Uid)); return; }
             _pendingCard = v.Uid;
             _toast = "Tap an enemy to target it";
-            Render();
+            RefreshSelection();
         }
 
         private RectTransform LiftedCard(Transform root, CardView v, Snapshot snap)
@@ -414,9 +476,6 @@ namespace Lullbreakers.Game
             name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
             name.pivot = new Vector2(0f, 1f);
             name.anchoredPosition = new Vector2(5f * K, -5f * K);
-            name.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.UpperLeft;
-            var fit = name.gameObject.AddComponent<ContentSizeFitter>();
-            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var art = Photo(card, Art.Card(v.Id, _s.Champion), 5f, 33f, 215f, 143f, Color.white);
             Ink(art.gameObject, 1.6f, 0f);
             Txt(card, TypeLine(v).ToUpperInvariant(), 11.52f, Ui.Font, new Color32(0x26, 0x26, 0x2A, 255), TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
@@ -444,7 +503,7 @@ namespace Lullbreakers.Game
             if (!v.Playable)
             {
                 _toast = v.Reason;
-                Render();
+                RefreshSelection();
                 return;
             }
             if (_lifted != v.Uid)
@@ -452,14 +511,14 @@ namespace Lullbreakers.Game
                 _lifted = v.Uid;
                 _pendingCard = null;
                 _toast = null;
-                Render();
+                RefreshSelection();
                 return;
             }
             if (!v.NeedsTarget) { Act(() => _s.PlayCard(v.Uid)); return; }
             if (enemies.Count == 1) { Act(() => _s.PlayCard(v.Uid, enemies[0].Uid)); return; }
             _pendingCard = _pendingCard == v.Uid ? null : v.Uid;
             _toast = _pendingCard == null ? null : "Tap an enemy to target it";
-            Render();
+            RefreshSelection();
         }
 
         // ---- bas : temps, étuis, pédale --------------------------------------

@@ -43,6 +43,10 @@ namespace Lullbreakers.Game
         /// <summary>Même teinte assombrie, lisible sur le papier des cartes.</summary>
         public static Color AccentInk => _accentInk;
 
+        public static Color AccentOf(string id) => Accents.TryGetValue(id, out var pair) ? pair.Accent : _accent;
+
+        public static Color AccentInkOf(string id) => Accents.TryGetValue(id, out var pair) ? pair.Ink : _accentInk;
+
         public static void SetChampion(string id)
         {
             if (id == null || !Accents.TryGetValue(id, out var pair)) return;
@@ -346,6 +350,12 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Mot en lettres découpées : chaque lettre sur sa tuile de papier ou d'encre, un peu de travers.</summary>
+        private static readonly Dictionary<(int size, char ch), Vector2> LetterSizes = new Dictionary<(int, char), Vector2>();
+
+        /// <summary>
+        /// Nom en lettres découpées, posé à la main (aucun LayoutGroup : leur reconstruction à chaque rendu coûtait plusieurs ms).
+        /// La rangée fait la taille de son contenu ; les lettres sont calées à gauche, centrées en hauteur.
+        /// </summary>
         public static RectTransform Ransom(Transform parent, string text, int size, float maxWidth = 0f, float spacing = 4f)
         {
             text = text.ToUpperInvariant();
@@ -356,17 +366,17 @@ namespace Lullbreakers.Game
             }
             int pad = Mathf.Max(2, size / 8);
             var row = Node(parent, "Ransom");
-            var g = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            g.spacing = spacing;
-            g.childControlWidth = g.childControlHeight = true;
-            g.childForceExpandWidth = g.childForceExpandHeight = false;
-            g.childAlignment = TextAnchor.MiddleCenter;
+            row.anchorMin = row.anchorMax = new Vector2(0.5f, 0.5f);
             int n = 0;
+            float x = 0f, height = 0f;
+            bool first = true;
             foreach (char ch in text)
             {
+                if (!first) x += spacing;
+                first = false;
                 if (ch == ' ')
                 {
-                    Size(Node(row, "Space"), w: size * 0.4f);
+                    x += size * 0.4f;
                     continue;
                 }
                 var tile = Node(row, "Letter");
@@ -374,15 +384,25 @@ namespace Lullbreakers.Game
                 var img = tile.gameObject.AddComponent<Image>();
                 img.color = fill;
                 img.raycastTarget = false;
-                var inner = tile.gameObject.AddComponent<HorizontalLayoutGroup>();
-                inner.padding = new RectOffset(pad + 2, pad + 2, pad, pad);
-                inner.childControlWidth = inner.childControlHeight = true;
-                inner.childForceExpandWidth = inner.childForceExpandHeight = false;
                 var letter = Label(tile, ch.ToString(), size, fill == Pal.Ink ? Pal.Paper : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                 letter.horizontalOverflow = HorizontalWrapMode.Overflow;
+                if (!LetterSizes.TryGetValue((size, ch), out var inner)) LetterSizes[(size, ch)] = inner = new Vector2(letter.preferredWidth, letter.preferredHeight);
+                float w = inner.x + 2f * (pad + 2), h = inner.y + 2f * pad;
+                tile.anchorMin = tile.anchorMax = new Vector2(0f, 0.5f);
+                tile.sizeDelta = new Vector2(w, h);
+                tile.anchoredPosition = new Vector2(x + w / 2f, 0f);
                 tile.localRotation = Quaternion.Euler(0f, 0f, Zine.Tilt(n));
+                Stretch(letter.rectTransform);
+                letter.rectTransform.offsetMin = new Vector2(pad + 2, pad);
+                letter.rectTransform.offsetMax = new Vector2(-(pad + 2), -pad);
+                x += w;
+                height = Mathf.Max(height, h);
                 n++;
             }
+            row.sizeDelta = new Vector2(x, height);
+            var element = row.gameObject.AddComponent<LayoutElement>();
+            element.preferredWidth = x;
+            element.preferredHeight = height;
             return row;
         }
 

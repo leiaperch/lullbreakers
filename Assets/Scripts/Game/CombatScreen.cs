@@ -65,7 +65,6 @@ namespace Lullbreakers.Game
             float room = wide ? width - WideArt - 80f : width - 40f;
             var nameRow = Ui.Ransom(body, title, compact ? 30 : 34, room);
             Ui.Size(nameRow, h: 60f, flexH: 0f);
-            nameRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
             if (!wide)
             {
                 var box = Ui.ArtBox(body, art, dim ? Dimmed : Color.white, Pal.Paper2);

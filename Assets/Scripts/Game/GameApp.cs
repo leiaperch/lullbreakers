@@ -245,18 +245,20 @@ namespace Lullbreakers.Game
 
         private static void Clear(Transform parent)
         {
-            for (int i = parent.childCount - 1; i >= 0; i--)
+            for (int i = parent.childCount - 1; i >= 0; i--) Discard(parent.GetChild(i).gameObject);
+        }
+
+        /// <summary>Retire un objet de l'interface tout de suite (désactivé puis détruit en jeu, détruit net hors lecture).</summary>
+        private static void Discard(GameObject go)
+        {
+            if (!Application.isPlaying)
             {
-                var child = parent.GetChild(i).gameObject;
-                if (!Application.isPlaying)
-                {
-                    DestroyImmediate(child);
-                    continue;
-                }
-                child.name = "Destroyed";
-                child.SetActive(false);
-                Destroy(child);
+                DestroyImmediate(go);
+                return;
             }
+            go.name = "Destroyed";
+            go.SetActive(false);
+            Destroy(go);
         }
 
         private void Render()
@@ -317,7 +319,6 @@ namespace Lullbreakers.Game
             var brand = Ui.Ransom(bar, "Lullbreaker", Mathf.RoundToInt(20.8f * K), 175f * K, 2f);
             brand.anchorMin = brand.anchorMax = new Vector2(0f, 1f);
             brand.pivot = new Vector2(0f, 1f);
-            brand.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             brand.anchoredPosition = new Vector2(12f * K, -9f * K);
             var stageText = Txt(bar, StageText(), 13.6f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 193f, 14f, 98f, 17f, -1f);
             stageText.horizontalOverflow = HorizontalWrapMode.Overflow;
