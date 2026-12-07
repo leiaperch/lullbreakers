@@ -66,7 +66,7 @@ namespace Lullbreakers.Game
         {
             if (withCamera)
             {
-                var cam = new GameObject("Camera", typeof(Camera)).GetComponent<Camera>();
+                var cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
                 cam.transform.SetParent(transform, false);
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = Pal.Bg;
@@ -99,6 +99,40 @@ namespace Lullbreakers.Game
             Ui.Stretch(_content);
             _overlay = Ui.Node(_safe, "Overlay");
             Ui.Stretch(_overlay);
+        }
+
+        private BandPlayer _band;
+        private bool _bandDone;
+
+        /// <summary>Le groupe joue pendant un combat de la run ; ailleurs il se tait. Sans lecture (tests en éditeur) rien ne démarre.</summary>
+        private void SyncBand()
+        {
+            if (!Application.isPlaying) return;
+            bool inCombat = _view == View.Run && _s != null && _s.Run.Stage == MapStage.Combat && _s.Run.Combat.Result == null;
+            if (!inCombat)
+            {
+                _bandDone = false;
+                if (_band != null && _band.Live) _band.Stop();
+                return;
+            }
+            if (_bandDone || (_band != null && _band.Live)) return;
+            _band ??= gameObject.AddComponent<BandPlayer>();
+            _band.Begin(_s.Champion, _s.Run.Combat.Snapshot().Ally?.Id);
+        }
+
+        private void OnHeard(GameEvent e)
+        {
+            if (_band == null || !_band.Live) return;
+            switch (e.Type)
+            {
+                case "play":
+                    string id = e.Get<string>("cardId");
+                    if (Cards.ById.TryGetValue(id, out var def)) _band.Card(def.Type, e.Get<string>("posture") == "loud", id);
+                    break;
+                case "turn": _band.Turn(_s.Run.Combat.Snapshot().Ally?.Id); break;
+                case "victory": _bandDone = true; _band.Victory(); break;
+                case "defeat": _bandDone = true; _band.Stop(); break;
+            }
         }
 
         private void Update()
@@ -152,6 +186,7 @@ namespace Lullbreakers.Game
         private void StartRun(string champion, int? startVoice = null)
         {
             _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice);
+            _s.Heard += OnHeard;
             _recorded = false;
             _view = View.Run;
             _overlayKind = null;
@@ -169,6 +204,7 @@ namespace Lullbreakers.Game
                 return;
             }
             _s = restored;
+            _s.Heard += OnHeard;
             _recorded = false;
             _view = View.Run;
             Render();
@@ -220,6 +256,7 @@ namespace Lullbreakers.Game
                 default: BuildEnd(); break;
             }
             BuildOverlay();
+            SyncBand();
         }
 
         private void CloseOverlay()

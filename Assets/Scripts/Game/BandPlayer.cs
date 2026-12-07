@@ -1,0 +1,284 @@
+using System.Collections.Generic;
+using Lullbreakers.Engine;
+using UnityEngine;
+
+namespace Lullbreakers.Game
+{
+    /// <summary>
+    /// Joue le groupe en direct d'un combat : une couche par type de carte, toutes en phase sur la grille à 96 BPM, avec la variante A/B/C
+    /// de la tranche de 4 mesures, la coupure des mesures 8 et 16, la montée, la chute et le fill de victoire.
+    /// Les décisions viennent de Lullbreakers.Engine.Band ; ici on ne fait que planifier les AudioSource sur AudioSettings.dspTime.
+    /// </summary>
+    public sealed class BandPlayer : MonoBehaviour
+    {
+        private const double StartLead = 0.25;
+        private const double ScheduleAhead = 3.0;
+        private const float LayerFade = 0.03f;
+        private const float CutFade = 0.02f;
+        private const float StopFade = 0.4f;
+        private const float BusVolume = 0.8f;
+        private const string LoopsPath = "Loops/";
+
+        private sealed class Layer
+        {
+            public readonly AudioSource[] Sources = new AudioSource[2];
+            public int Next;
+            public float Volume;
+        }
+
+        private sealed class OneShot
+        {
+            public AudioSource Source;
+            public bool Keep;
+            public double EndsAt;
+        }
+
+        private readonly Dictionary<string, Layer> _layers = new Dictionary<string, Layer>();
+        private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private readonly List<OneShot> _oneShots = new List<OneShot>();
+        private readonly List<(double from, double to)> _ducks = new List<(double, double)>();
+        private readonly List<(double at, System.Action apply)> _pending = new List<(double, System.Action)>();
+        private LivePlan _plan;
+        private string _champion;
+        private double _gridStart;
+        private int _nextSpanBar;
+        private int _nextOneShotBar;
+        private float _master = 1f;
+        private float _fade = LayerFade;
+        private bool _live;
+        private bool _ringing;
+
+        public bool Live => _live;
+        public string Champion => _champion;
+
+        /// <summary>Démarre le groupe sur un nouveau combat ; l'allié éventuel est sur scène dès le début.</summary>
+        public void Begin(string champion, string allyCardId)
+        {
+            Halt();
+            _champion = champion;
+            _plan = new LivePlan(champion);
+            _plan.ResetTurn(allyCardId);
+            foreach (var name in BandNames.Base(champion)) _layers[name] = NewLayer(name);
+            _gridStart = AudioSettings.dspTime + StartLead;
+            _nextSpanBar = 1;
+            _nextOneShotBar = 1;
+            _fade = LayerFade;
+            _master = 1f;
+            _live = true;
+            _ringing = true;
+            ScheduleSpans();
+            ScheduleOneShots();
+        }
+
+        public void Turn(string allyCardId)
+        {
+            if (!_live) return;
+            _plan.ResetTurn(allyCardId);
+        }
+
+        /// <summary>Une carte jouée : sa couche entre au prochain temps de la grille, ou après la coupure si ce temps y tombe.</summary>
+        public void Card(CardType type, bool loud, string cardId)
+        {
+            if (!_live) return;
+            double at = BandGrid.NextBeat(AudioSettings.dspTime, _gridStart);
+            var (bar, beat) = BandGrid.Position(at, _gridStart);
+            if (BandGrid.IsCut(bar, beat)) at = BandGrid.BarStart(bar + 1, _gridStart);
+            _pending.Add((at, () => _plan.PlayCard(type, loud, cardId)));
+        }
+
+        /// <summary>Le dernier ennemi est tombé : le fill de la mesure suivante, son crash après, et le groupe s'efface.</summary>
+        public void Victory()
+        {
+            if (!_live) return;
+            var (bar, _) = BandGrid.Position(AudioSettings.dspTime, _gridStart);
+            PlayOneShot(BandNames.Fill(_champion), BandGrid.BarStart(bar + 1, _gridStart), keep: true);
+            PlayOneShot(BandNames.Crash(_champion), BandGrid.BarStart(bar + 2, _gridStart), keep: true);
+            Stop();
+        }
+
+        /// <summary>Fond le groupe et ses one-shots (sauf le fill de victoire).</summary>
+        public void Stop()
+        {
+            if (!_live) return;
+            _live = false;
+            _fade = StopFade;
+            _pending.Clear();
+            foreach (var shot in _oneShots) if (!shot.Keep && shot.Source != null) shot.Source.Stop();
+        }
+
+        private void Halt()
+        {
+            foreach (var layer in _layers.Values)
+                foreach (var source in layer.Sources) if (source != null) Destroy(source.gameObject);
+            _layers.Clear();
+            foreach (var shot in _oneShots) if (shot.Source != null) Destroy(shot.Source.gameObject);
+            _oneShots.Clear();
+            _ducks.Clear();
+            _pending.Clear();
+            _live = false;
+            _ringing = false;
+        }
+
+        private Layer NewLayer(string name)
+        {
+            var layer = new Layer();
+            for (int i = 0; i < layer.Sources.Length; i++) layer.Sources[i] = NewSource($"{name}:{i}", loop: true);
+            return layer;
+        }
+
+        private AudioSource NewSource(string label, bool loop)
+        {
+            var go = new GameObject(label);
+            go.transform.SetParent(transform, false);
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = loop;
+            source.spatialBlend = 0f;
+            source.volume = 0f;
+            return source;
+        }
+
+        private AudioClip Clip(string name)
+        {
+            if (!_clips.TryGetValue(name, out var clip))
+            {
+                clip = Resources.Load<AudioClip>(LoopsPath + name);
+                _clips[name] = clip;
+            }
+            return clip;
+        }
+
+        private AudioClip Pick(string name, string variant) => Clip(BandNames.Variant(name, variant)) ?? Clip(name);
+
+        private void Update()
+        {
+            if (!_ringing) return;
+            double now = AudioSettings.dspTime;
+            if (_live)
+            {
+                ScheduleSpans();
+                ScheduleOneShots();
+                RunPending(now);
+            }
+            ApplyVolumes(now);
+            if (!_live && AllSilent()) Release();
+        }
+
+        private void RunPending(double now)
+        {
+            for (int i = _pending.Count - 1; i >= 0; i--)
+            {
+                if (_pending[i].at > now) continue;
+                var apply = _pending[i].apply;
+                _pending.RemoveAt(i);
+                apply();
+            }
+        }
+
+        /// <summary>Planifie la tranche de 4 mesures qui suit, une seule d'avance, avec la variante de son arrangement.</summary>
+        private void ScheduleSpans()
+        {
+            double now = AudioSettings.dspTime;
+            while (BandGrid.BarStart(_nextSpanBar, _gridStart) - now < ScheduleAhead)
+            {
+                double start = BandGrid.BarStart(_nextSpanBar, _gridStart);
+                double end = BandGrid.BarStart(_nextSpanBar + BandGrid.SpanBars, _gridStart);
+                string variant = BandGrid.VariantAt(_nextSpanBar);
+                foreach (var pair in _layers)
+                {
+                    var layer = pair.Value;
+                    var clip = Pick(pair.Key, variant);
+                    if (clip == null) continue;
+                    layer.Next ^= 1;
+                    var source = layer.Sources[layer.Next];
+                    source.Stop();
+                    source.clip = clip;
+                    source.PlayScheduled(start);
+                    source.SetScheduledEndTime(end);
+                }
+                _nextSpanBar += BandGrid.SpanBars;
+            }
+        }
+
+        /// <summary>Planifie la montée et la chute des mesures qui approchent ; la batterie de base s'efface pendant pour les champions qui en ont une dans le one-shot.</summary>
+        private void ScheduleOneShots()
+        {
+            double now = AudioSettings.dspTime;
+            while (BandGrid.BarStart(_nextOneShotBar, _gridStart) - now < ScheduleAhead)
+            {
+                int bar = _nextOneShotBar++;
+                string kind = BandGrid.TransitionAt(bar);
+                if (kind == null) continue;
+                string file = kind == "rise" ? BandNames.Rise(_champion) : BandNames.Drop(_champion);
+                double at = BandGrid.BarStart(bar, _gridStart);
+                if (!PlayOneShot(file, at, keep: false)) continue;
+                if (BandNames.OneShotDrums(_champion)) _ducks.Add((at, at + BandGrid.BarSeconds));
+            }
+        }
+
+        private bool PlayOneShot(string file, double at, bool keep)
+        {
+            var clip = Clip(file);
+            if (clip == null) return false;
+            var source = NewSource("shot:" + file, loop: false);
+            source.clip = clip;
+            source.volume = BusVolume;
+            source.PlayScheduled(System.Math.Max(at, AudioSettings.dspTime));
+            _oneShots.Add(new OneShot { Source = source, Keep = keep, EndsAt = System.Math.Max(at, AudioSettings.dspTime) + clip.length + 0.5 });
+            return true;
+        }
+
+        private void ApplyVolumes(double now)
+        {
+            var (bar, beat) = BandGrid.Position(now, _gridStart);
+            float dt = Time.unscaledDeltaTime;
+            bool hasDrop = Clip(BandNames.Drop(_champion)) != null;
+            float masterTarget = _live && !BandGrid.CutActive(bar, beat, hasDrop) ? 1f : 0f;
+            _master = Mathf.MoveTowards(_master, masterTarget, dt / (_live ? CutFade : _fade));
+            var wanted = new Dictionary<string, float>();
+            if (_live)
+            {
+                bool ducked = IsDucked(now);
+                foreach (var target in _plan.Targets(BandGrid.DrumsOut(bar)))
+                {
+                    if (ducked && BandNames.TypeOf(target.Name) == "attack") continue;
+                    wanted[target.Name] = (float)target.Gain;
+                }
+            }
+            foreach (var pair in _layers)
+            {
+                var layer = pair.Value;
+                float goal = wanted.TryGetValue(pair.Key, out float gain) ? gain : 0f;
+                layer.Volume = Mathf.MoveTowards(layer.Volume, goal, dt / _fade * 1.5f);
+                float volume = layer.Volume * _master * BusVolume;
+                foreach (var source in layer.Sources) source.volume = volume;
+            }
+            for (int i = _oneShots.Count - 1; i >= 0; i--)
+            {
+                var shot = _oneShots[i];
+                if (shot.Source == null) { _oneShots.RemoveAt(i); continue; }
+                if (AudioSettings.dspTime > shot.EndsAt) { Destroy(shot.Source.gameObject); _oneShots.RemoveAt(i); }
+            }
+        }
+
+        private bool IsDucked(double now)
+        {
+            _ducks.RemoveAll(d => d.to < now);
+            foreach (var d in _ducks) if (now >= d.from && now < d.to) return true;
+            return false;
+        }
+
+        private bool AllSilent()
+        {
+            foreach (var layer in _layers.Values) if (layer.Volume > 0.001f) return false;
+            return _master <= 0.001f;
+        }
+
+        private void Release()
+        {
+            foreach (var layer in _layers.Values)
+                foreach (var source in layer.Sources) source.Stop();
+            _ringing = _oneShots.Count > 0;
+        }
+    }
+}

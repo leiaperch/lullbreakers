@@ -34,6 +34,9 @@ namespace Lullbreakers.Game
             _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice);
         }
 
+        /// <summary>Levé pour chaque événement de combat, hors reprise d'une sauvegarde ; le son s'y branche.</summary>
+        public event Action<GameEvent> Heard;
+
         public MapRun Run => _run;
         public uint Seed => _seed;
         public string Champion => _champion;
@@ -110,7 +113,9 @@ namespace Lullbreakers.Game
         private void Say(IEnumerable<GameEvent> events)
         {
             if (_replaying) return;
-            foreach (var e in events.Where(e => !string.IsNullOrEmpty(e.Text)))
+            var list = events as IList<GameEvent> ?? events.ToList();
+            foreach (var e in list) Heard?.Invoke(e);
+            foreach (var e in list.Where(e => !string.IsNullOrEmpty(e.Text)))
             {
                 _log.Add(e.Text);
                 if (_log.Count > LogLimit) _log.RemoveAt(0);
