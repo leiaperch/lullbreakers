@@ -1,7 +1,7 @@
 """Prepare the prototype art for Unity: webp cut-outs to png, place images cropped and shrunk, cards and portraits copied.
 
 Usage: python tools/art/prepare_art.py <roguelike-cartes dir>
-Writes Assets/Resources/Art/{cards,champions,enemies,places}. Unity cannot read webp; the ASTC settings are applied by Assets/Editor/ArtImport.cs.
+Writes Assets/Resources/Art/{cards,champions,enemies,places,ui}. Unity cannot read webp; the ASTC settings are applied by Assets/Editor/ArtImport.cs.
 """
 import shutil
 import sys
@@ -49,6 +49,15 @@ def champions():
         im.resize((width, STAGE_HEIGHT), Image.LANCZOS).save(out / f"{name}.png", optimize=True)
 
 
+def interface():
+    out = OUT / "ui"
+    fresh(out)
+    for name in ("case_closed", "case_open", "case_burnt"):
+        im = Image.open(SRC / f"proto/public/art/{name}.webp").convert("RGBA")
+        im.thumbnail((320, 320), Image.LANCZOS)
+        im.save(out / f"{name}.png", optimize=True)
+
+
 def places():
     out = OUT / "places"
     fresh(out)
@@ -62,7 +71,7 @@ def places():
             im.resize(size, Image.LANCZOS).save(out / f"{district}-{kind}.jpg", quality=88, optimize=True)
 
 
-for step in (cards, portraits, champions, places):
+for step in (cards, portraits, champions, interface, places):
     step()
 total = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
 print(f"{total / 1e6:.1f} MB in {OUT}")

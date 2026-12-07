@@ -10,7 +10,9 @@ namespace Lullbreakers.EditorTools
         private const int MaxSize = 1024;
         private const int Quality = 50;
 
-        public override uint GetVersion() => 2;
+        private static bool Transparent(string path) => path.Contains("/champions/") || path.Contains("/ui/");
+
+        public override uint GetVersion() => 3;
 
         private void OnPreprocessTexture()
         {
@@ -28,7 +30,7 @@ namespace Lullbreakers.EditorTools
                 importer.SetTextureSettings(settings);
                 importer.wrapMode = TextureWrapMode.Repeat;
             }
-            importer.alphaIsTransparency = assetPath.Contains("/champions/");
+            importer.alphaIsTransparency = Transparent(assetPath);
             importer.maxTextureSize = MaxSize;
             importer.textureCompression = TextureImporterCompression.Compressed;
             importer.compressionQuality = Quality;
@@ -37,7 +39,7 @@ namespace Lullbreakers.EditorTools
                 name = "Android",
                 overridden = true,
                 maxTextureSize = MaxSize,
-                format = assetPath.Contains("/champions/") ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8,
+                format = Transparent(assetPath) ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8,
                 compressionQuality = Quality,
             });
         }

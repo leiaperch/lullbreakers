@@ -46,6 +46,9 @@ namespace Lullbreakers.Game
 
         public static Sprite Champion(string id) => Load("champions/" + id);
 
+        /// <summary>Caisse de matériel d'une pile : "closed" (pioche), "open" (défausse), "burnt" (brûlées).</summary>
+        public static Sprite Case(string kind) => Load("ui/case_" + kind);
+
         private static readonly string[] DistrictFiles = { "faubourg", "usines", "coeur" };
 
         private static string DoorKind(StepType type)

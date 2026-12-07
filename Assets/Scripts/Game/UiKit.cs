@@ -195,6 +195,71 @@ namespace Lullbreakers.Game
             return img;
         }
 
+        private static Sprite _disc;
+
+        /// <summary>Disque plein à bord franc, généré une fois : sert de pastille (coût d'une carte).</summary>
+        private static Sprite Disc
+        {
+            get
+            {
+                if (_disc != null) return _disc;
+                const int size = 128;
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                float r = size / 2f;
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(r - d)));
+                    }
+                tex.Apply();
+                return _disc = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            }
+        }
+
+        /// <summary>Pastille ronde ancrée en bas à gauche du parent, hors de la mise en page, avec un nombre dessus.</summary>
+        public static void Badge(Transform parent, string text, Color fill, Color ink, float diameter = 76f)
+        {
+            var rt = Node(parent, "Badge");
+            rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = Disc;
+            img.color = fill;
+            img.raycastTarget = false;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0f);
+            rt.anchoredPosition = new Vector2(8f, 8f);
+            rt.sizeDelta = new Vector2(diameter, diameter);
+            var label = Label(rt, text, Mathf.RoundToInt(diameter * 0.6f), ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(label.rectTransform);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
+
+        /// <summary>Zone d'illustration qui prend la hauteur libre : l'image couvre la zone et le surplus est rogné.</summary>
+        public static RectTransform ArtBox(Transform parent, Sprite sprite, Color tint, Color empty)
+        {
+            var rt = Node(parent, "ArtBox");
+            var bg = rt.gameObject.AddComponent<Image>();
+            bg.color = empty;
+            bg.raycastTarget = false;
+            Size(rt, flexW: 1f, flexH: 1f);
+            Cover(rt, sprite, tint);
+            return rt;
+        }
+
+        /// <summary>Étiquette de papier (ou d'encre) légèrement penchée, comme un bout collé sur la scène.</summary>
+        public static Text Tag(Transform parent, string text, int size, float tilt, bool dark = false, TextAnchor anchor = TextAnchor.MiddleCenter)
+        {
+            var rt = Node(parent, "Tag");
+            var img = rt.gameObject.AddComponent<Image>();
+            img.color = dark ? Pal.Ink : Pal.Paper;
+            img.raycastTarget = false;
+            var group = Group<HorizontalLayoutGroup>(rt, 0f, 10);
+            group.childForceExpandHeight = true;
+            Size(rt, flexW: 0f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, tilt);
+            return Label(rt, text, size, dark ? Pal.Paper : Pal.Ink, anchor, FontStyle.Bold);
+        }
+
         /// <summary>Image entière, à taille donnée, dans une mise en page.</summary>
         public static Image Picture(Transform parent, Sprite sprite, float w, float h, string name = "Picture")
         {
