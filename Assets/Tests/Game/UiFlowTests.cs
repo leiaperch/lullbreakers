@@ -127,10 +127,13 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
-        public void MenuListsEveryChampion()
+        public void MenuCyclesThroughEveryChampion()
         {
             _app = GameApp.Create(new MemoryStore(), false);
-            Assert.AreEqual(Cards.Champions.Count, Buttons("champion:").Count);
+            Assert.AreEqual(1, Buttons("start").Count);
+            for (int i = 0; i < Cards.Champions.Count; i++) Assert.IsTrue(Click("next"));
+            Assert.AreEqual(1, Buttons("start").Count);
+            Assert.AreEqual("menu", _app.ScreenName);
         }
     }
 }

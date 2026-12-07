@@ -15,7 +15,7 @@ namespace Lullbreakers.Game
         private const float ReferenceWidth = 1080f;
         private const float ReferenceHeight = 1920f;
         private const string DefaultChampion = "rasp";
-        private const float TopbarHeight = 120f;
+        private const float TopbarHeight = 138f;
         private static readonly Color ConcreteTint = new Color(0.62f, 0.62f, 0.62f, 1f);
 
         private enum View { Menu, Help, Run }
@@ -101,7 +101,7 @@ namespace Lullbreakers.Game
             Ui.Stretch(_safe);
             _content = Ui.Node(_safe, "Content");
             Ui.Stretch(_content);
-            _content.offsetMax = new Vector2(0f, -TopbarHeight + 14f);
+            _content.offsetMax = new Vector2(0f, -TopbarHeight);
             _top = Ui.Node(_safe, "Topbar");
             _top.anchorMin = new Vector2(0f, 1f);
             _top.anchorMax = new Vector2(1f, 1f);
@@ -293,90 +293,69 @@ namespace Lullbreakers.Game
             return run.Stage == MapStage.End ? "" : GameText.District(run.District);
         }
 
-        /// <summary>Ruban collant en haut : le nom en lettres découpées, le lieu au feutre, le bouton du son.</summary>
+        /// <summary>Ruban collant en haut, aux cotes du proto à 390 px : le nom en lettres découpées, le lieu au feutre, le bouton du son.</summary>
         private void BuildTopbar()
         {
-            var bar = Ui.Row(_top, "Bar", 16, 0);
+            var bar = Sheet(_top, "Bar", 0f, 0f, 390f, 50f, Zine.Tape, 0f, false, true, 3f, 11);
+            bar.anchorMax = new Vector2(1f, 1f);
+            bar.sizeDelta = new Vector2(0f, 50f * K);
+            bar.anchoredPosition = new Vector2(0f, -25f * K);
             Ui.Stretch(bar);
-            var paper = bar.gameObject.AddComponent<PaperGraphic>();
-            paper.color = Zine.Tape;
-            paper.Configure(false, true, 12f, 24f, 11);
-            var hard = bar.gameObject.AddComponent<Outline>();
-            hard.effectColor = Pal.Ink;
-            hard.effectDistance = new Vector2(3f, -3f);
-            var group = bar.GetComponent<HorizontalLayoutGroup>();
-            group.padding = new RectOffset(24, 24, 10, 26);
-            group.childAlignment = TextAnchor.MiddleLeft;
-            Ui.Size(Ui.Ransom(bar, "Lullbreaker", 40, 460f, 2f), w: 460f, flexW: 0f);
-            var stage = Ui.Label(bar, StageText(), 30, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Italic);
-            Ui.Size(stage, flexW: 1f);
-            var toggle = Ui.Button(bar, "sound", _sound ? "Sound: on" : "Sound: off", () => { _sound = !_sound; AudioListener.volume = _sound ? 1f : 0f; Render(); }, size: 26, height: 72f);
-            Ui.Size(toggle, w: 210f, flexW: 0f);
+            bar.anchorMin = new Vector2(0f, 1f);
+            bar.offsetMin = new Vector2(0f, -50f * K);
+            bar.offsetMax = Vector2.zero;
+            var brand = Ui.Ransom(bar, "Lullbreaker", Mathf.RoundToInt(20.8f * K), 175f * K, 2f);
+            brand.anchorMin = brand.anchorMax = new Vector2(0f, 1f);
+            brand.pivot = new Vector2(0f, 1f);
+            brand.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            brand.anchoredPosition = new Vector2(12f * K, -9f * K);
+            var stageText = Txt(bar, StageText(), 13.6f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 193f, 14f, 98f, 17f, -1f);
+            stageText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var toggle = Ui.Button(bar, "sound", _sound ? "Sound: on" : "Sound: off", () => { _sound = !_sound; AudioListener.volume = _sound ? 1f : 0f; Render(); }, size: 26, height: 40f * K);
+            var tr = (RectTransform)toggle.transform;
+            tr.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            tr.anchorMin = tr.anchorMax = new Vector2(0f, 1f);
+            tr.pivot = new Vector2(0.5f, 0.5f);
+            tr.sizeDelta = new Vector2(82f * K, 40f * K);
+            tr.anchoredPosition = new Vector2((297f + 41f) * K, -22f * K);
+            var tl = toggle.GetComponentInChildren<Text>();
+            tl.font = Ui.Font;
+            tl.fontStyle = FontStyle.Normal;
+            tl.fontSize = Mathf.RoundToInt(12.48f * K);
+            tl.text = _sound ? "Sound: on" : "Sound: off";
         }
 
         // ---- menu et aide ---------------------------------------------------
 
-        private void BuildMenu()
-        {
-            var col = Ui.Sheet(_content, "Menu", Pal.Paper, true, true, 14, 36, 12f, 5);
-            Ui.Stretch(col);
-            col.offsetMin = new Vector2(16f, 10f);
-            col.offsetMax = new Vector2(-16f, -6f);
-            Ui.Tape(col, new Vector2(0.5f, 1f), new Vector2(0f, -8f), 240f, 44f, 2f);
-            var brand = Ui.Ransom(col, "Lullbreaker", 76, 940f, 6f);
-            Ui.Size(brand, h: 110f, flexH: 0f);
-            Ui.Label(col, "Music is banned. Pick who plays anyway: three fights, one track.", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
-            Ui.Label(col, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Concrete, TextAnchor.MiddleCenter);
-            if (!string.IsNullOrEmpty(_store.Load())) Ui.Button(col, "continue", "Continue run", ContinueRun, primary: true);
-            var stage = Ui.Panel(col, "Select", Pal.Accent, Pal.Ink, 10f, 18);
-            Ui.Size(stage, flexH: 1f);
-            foreach (var info in GameText.Champions) ChampionRow(stage, info);
-            var row = Ui.Row(col, "Actions", 16);
-            Ui.Size(row, h: Ui.Touch);
-            var start = Ui.Button(row, "start", "Start run", () => StartRun(_champion), primary: true);
-            Ui.Size(start, flexW: 2f);
-            var help = Ui.Button(row, "help", "How to play", () => { _view = View.Help; Render(); });
-            Ui.Size(help, flexW: 1f);
-        }
-
-        private void ChampionRow(Transform parent, GameText.ChampionInfo info)
-        {
-            bool picked = info.Id == _champion;
-            var name = Cards.Champions[info.Id].Name;
-            var b = Ui.Button(parent, "champion:" + info.Id, "", () => { _champion = info.Id; Render(); }, primary: false, height: 150f);
-            b.GetComponent<Graphic>().color = picked ? Pal.Paper : Pal.Paper2;
-            var label = b.GetComponentInChildren<Text>();
-            label.font = Zine.Marker;
-            label.text = $"{name}\n<size=26>{info.Slogan}  |  {info.Keywords}</size>";
-            label.supportRichText = true;
-            label.color = Pal.Ink;
-            label.fontSize = 44;
-            if (picked) Ui.Tape(b.transform, new Vector2(0f, 1f), new Vector2(60f, -4f), 100f, 34f, -28f);
-            var portrait = Art.Champion(info.Id);
-            if (portrait != null)
-            {
-                var pic = Ui.Picture(b.transform, portrait, 110f, 190f, "Portrait");
-                pic.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-                var prt = pic.rectTransform;
-                prt.anchorMin = prt.anchorMax = new Vector2(0f, 0.5f);
-                prt.pivot = new Vector2(0f, 0.5f);
-                prt.anchoredPosition = new Vector2(24f, 10f);
-            }
-        }
-
+        /// <summary>La fenêtre « How to play » du proto (359 px de large, ombre à l'accent) sur le menu assombri.</summary>
         private void BuildHelp()
         {
-            var col = Ui.Sheet(_content, "Help", Pal.Paper, true, true, 18, 40, 12f, 9);
+            BuildMenu();
+            var dim = Ui.Block(_content, "Dim", new Color(0f, 0f, 0f, 0.6f));
+            Ui.Stretch(dim.rectTransform);
+            dim.raycastTarget = true;
+            var dlg = Box(_content, "Dialog", 16f, 120f - TopPx, 359f, 420f);
+            var bg = dlg.gameObject.AddComponent<Image>();
+            bg.color = Cream;
+            Ink(dlg.gameObject, 2.4f, 0f);
+            var drop = dlg.gameObject.AddComponent<Shadow>();
+            drop.effectColor = Pal.Accent;
+            drop.effectDistance = new Vector2(6f * K, -6f * K);
+            var col = Ui.Column(dlg, "Col", 14f, Mathf.RoundToInt(20f * K));
             Ui.Stretch(col);
-            col.offsetMin = new Vector2(16f, 10f);
-            col.offsetMax = new Vector2(-16f, -6f);
-            Ui.Tape(col, new Vector2(0.5f, 1f), new Vector2(0f, -8f), 240f, 44f, -2f);
-            var head = Ui.Ransom(col, "How to play", 60, 940f, 5f);
-            Ui.Size(head, h: 90f, flexH: 0f);
+            var head = Ui.Label(col, "How to play", Mathf.RoundToInt(32f * K / 1.12f), Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Ui.Size(head, h: 32f * K, flexH: 0f);
             var scroll = Ui.Scroll(col, "HelpScroll", true);
             Ui.Size(scroll.parent.parent, flexH: 1f);
-            Ui.Label(scroll, GameText.HowToPlay, Ui.Body, Pal.Ink);
-            Ui.Button(col, "back", "Back", () => { _view = View.Menu; Render(); }, primary: true);
+            Ui.Label(scroll, GameText.HowToPlay, Mathf.RoundToInt(16.8f * K), Pal.Ink);
+            var got = Ui.Button(col, "back", "Got it", () => { _view = View.Menu; Render(); }, primary: true, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
+            Ui.Size(got, w: 84f * K, flexW: 0f);
+            var text = got.GetComponentInChildren<Text>();
+            text.font = Ui.Font;
+            text.fontStyle = FontStyle.Normal;
+            text.fontSize = Mathf.RoundToInt(16.8f * K);
+            text.text = "Got it";
+            text.color = Color.white;
         }
     }
 }

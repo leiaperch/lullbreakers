@@ -1,0 +1,448 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using Lullbreakers.Engine;
+
+namespace Lullbreakers.Game
+{
+    /// <summary>
+    /// Combat posé aux coordonnées du proto à 390 x 693 px (rapport 9:16 du canevas) : chaque zone est placée au pixel CSS près,
+    /// multiplié par K. Les positions viennent de getBoundingClientRect() sur le proto.
+    /// </summary>
+    public sealed partial class GameApp
+    {
+        private const float K = 1080f / 390f;
+        private const float TopPx = 50f;
+        private static readonly Color Cream = new Color32(0xEF, 0xEC, 0xE4, 255);
+        private static readonly Color Cream2 = new Color32(0xCF, 0xCA, 0xBE, 255);
+        private static readonly Color RedInk = new Color32(0xB0, 0x08, 0x08, 255);
+        private static readonly Color AmpFill = new Color32(0x1B, 0x1B, 0x1E, 255);
+
+        // ---- aides de placement (pixels CSS du proto) ------------------------
+
+        private static RectTransform Box(Transform parent, string name, float x, float y, float w, float h, float rot = 0f)
+        {
+            var rt = Ui.Node(parent, name);
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w * K, h * K);
+            rt.anchoredPosition = new Vector2((x + w / 2f) * K, -(y + h / 2f) * K);
+            rt.localRotation = Quaternion.Euler(0f, 0f, -rot);
+            return rt;
+        }
+
+        private static RectTransform Fill(Transform parent, string name, float x, float y, float w, float h, Color color, float rot = 0f)
+        {
+            var rt = Box(parent, name, x, y, w, h, rot);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return rt;
+        }
+
+        private static RectTransform Sheet(Transform parent, string name, float x, float y, float w, float h, Color color, float rot, bool tornTop, bool tornBottom, float amp, int seed)
+        {
+            var rt = Box(parent, name, x, y, w, h, rot);
+            var g = rt.gameObject.AddComponent<PaperGraphic>();
+            g.color = color;
+            g.raycastTarget = false;
+            g.Configure(tornTop, tornBottom, amp * K, 22f, seed);
+            return rt;
+        }
+
+        private static Text Txt(Transform parent, string text, float px, Font font, Color color, TextAnchor anchor, float x, float y, float w, float h, float rot = 0f)
+        {
+            var rt = Box(parent, "Text", x, y, w, h, rot);
+            var t = rt.gameObject.AddComponent<Text>();
+            t.font = font;
+            t.text = text;
+            t.fontSize = Mathf.RoundToInt(px * K);
+            t.color = color;
+            t.alignment = anchor;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        private static void Ink(GameObject go, float linePx, float shadowPx)
+        {
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = Pal.Ink;
+            outline.effectDistance = new Vector2(linePx * K, -linePx * K);
+            if (shadowPx <= 0f) return;
+            var drop = go.AddComponent<Shadow>();
+            drop.effectColor = new Color(0f, 0f, 0f, 0.75f);
+            drop.effectDistance = new Vector2(0f, -shadowPx * K);
+        }
+
+        private static void Drop(GameObject go, float px)
+        {
+            var drop = go.AddComponent<Shadow>();
+            drop.effectColor = new Color(0f, 0f, 0f, 0.75f);
+            drop.effectDistance = new Vector2(0f, -px * K);
+        }
+
+        private static Image Photo(Transform parent, Sprite sprite, float x, float y, float w, float h, Color tint)
+        {
+            var rt = Fill(parent, "Photo", x, y, w, h, new Color32(0x26, 0x26, 0x2A, 255));
+            rt.gameObject.AddComponent<RectMask2D>();
+            var img = Ui.Cover(rt, sprite, tint);
+            return img;
+        }
+
+        // ---- combat ----------------------------------------------------------
+
+        private void BuildCombat()
+        {
+            var snap = _s.Run.Combat.Snapshot();
+            var root = Ui.Node(_content, "Combat");
+            Ui.Stretch(root);
+            var floor = Sheet(root, "Floor", -12f, 429f - TopPx, 414f, 693f - 429f + 20f, Zine.Floor, 0f, true, false, 3f, 7);
+            floor.anchoredPosition = new Vector2(floor.anchoredPosition.x, floor.anchoredPosition.y);
+            var menu = Fill(root, "menu", 193f, 8f - TopPx, 98f, 28f, new Color(0f, 0f, 0f, 0f));
+            menu.GetComponent<Image>().raycastTarget = true;
+            var menuButton = menu.gameObject.AddComponent<Button>();
+            menuButton.targetGraphic = menu.GetComponent<Image>();
+            menuButton.onClick.AddListener(() => OpenOverlay("abandon"));
+            BuildEnemies(root, snap);
+            BuildStage(root, snap);
+            BuildLog(root);
+            BuildHand(root, snap);
+            BuildDock(root, snap);
+            if (_toast != null) Txt(root, _toast, 12f, Ui.Font, Cream, TextAnchor.MiddleCenter, 12f, 428f - TopPx, 366f, 16f);
+            if (snap.State == ChoosingState) BuildChoice(snap.Choice);
+        }
+
+        // ---- ennemis ---------------------------------------------------------
+
+        private void BuildEnemies(Transform root, Snapshot snap)
+        {
+            int n = snap.Enemies.Count;
+            float col = n == 1 ? 168f : n == 2 ? 168f : 111f;
+            float step = n == 1 ? 0f : n == 2 ? 182f : 121f;
+            float first = 195f - (n - 1) * step / 2f - col / 2f;
+            for (int i = 0; i < n; i++) EnemyPoster(root, snap.Enemies[i], i, first + i * step, 66f - TopPx, col, n);
+        }
+
+        private void EnemyPoster(Transform root, EnemyView e, int i, float x, float y, float w, int count)
+        {
+            bool target = _pendingCard != null;
+            var poster = Sheet(root, "enemy:" + e.Uid, x, y, w, 142f, Cream, i % 2 == 0 ? -1.2f : 1f, false, true, 2f, 20 + i);
+            Drop(poster.gameObject, 3f);
+            if (target)
+            {
+                var o = poster.gameObject.AddComponent<Outline>();
+                o.effectColor = Pal.Accent;
+                o.effectDistance = new Vector2(3f * K, -3f * K);
+            }
+            Ui.Tape(poster, new Vector2(0f, 1f), new Vector2(10f * K, -2f * K), 36f * K, 14f * K, -32f);
+            Ui.Tape(poster, new Vector2(1f, 1f), new Vector2(-10f * K, -2f * K), 36f * K, 14f * K, 30f);
+            var name = Txt(poster, e.Name.ToUpperInvariant(), count == 3 ? 13.6f : 16f, Ui.Display, Pal.Ink, TextAnchor.MiddleCenter, 6f, 8f, w - 12f, 17f);
+            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 20;
+            name.resizeTextMaxSize = name.fontSize;
+            float artH = 66f;
+            var art = Photo(poster, Art.Portrait(e.Image), 6f, 29f, w - 12f, artH, Color.white);
+            Ink(art.gameObject, 1.6f, 0f);
+            if (e.Intent != null)
+            {
+                float stampH = e.Intent.Text.Length * (count == 3 ? 0.7f : 1f) > 18f ? 47f : 25f;
+                var stamp = Fill(poster, "Intent", 12f, 32f, w - 22f, stampH, new Color(Cream.r, Cream.g, Cream.b, 0.9f), -2.5f);
+                Ink(stamp.gameObject, 2f, 0f);
+                stamp.GetComponent<Outline>().effectColor = RedInk;
+                var t = Txt(stamp, e.Intent.Text.ToUpperInvariant(), count == 3 ? 11.4f : 15.2f, Ui.Display, RedInk, TextAnchor.MiddleCenter, 4f, 0f, w - 30f, stampH);
+                t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            }
+            var strip = Sheet(poster, "Hp", 6f, 96f, w - 8f, 41f, Cream2, 0f, true, false, 3f, 31 + i);
+            Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 7f, 40f, 14f);
+            Txt(strip, $"{e.Voice}/{e.MaxVoice}", 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, count == 3 ? 6f : 43f, count == 3 ? 20f : 4f, 60f, 25f);
+            Txt(strip, $"Brace {e.Brace}", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleRight, w - 8f - 52f, 11f, 46f, 16f);
+            var track = Fill(strip, "Meter", 6f, 26f, w - 20f, 11f, Pal.Ink);
+            float f = e.MaxVoice <= 0 ? 0f : Mathf.Clamp01((float)e.Voice / e.MaxVoice);
+            var fill = Fill(track, "Fill", 2f, 1.5f, (w - 24f) * f, 8f, e.Voice * 4 <= e.MaxVoice ? RedInk : Pal.Accent);
+            string status = string.Join("  ", new[]
+            {
+                e.Crack > 0 ? $"Crack {e.Crack}" : null, e.Mute > 0 ? $"Mute {e.Mute}" : null, e.Muffles ? "Muffles" : null,
+            }.Where(s => s != null));
+            if (status.Length > 0) Txt(poster, status, 10f, Zine.Marker, Cream, TextAnchor.LowerLeft, 10f, 80f, w - 20f, 14f);
+            var button = poster.gameObject.AddComponent<Button>();
+            button.targetGraphic = poster.GetComponent<Graphic>();
+            button.onClick.AddListener(() => OnEnemy(e.Uid));
+        }
+
+        // ---- scène : Rasp, ampli ---------------------------------------------
+
+        private void BuildStage(Transform root, Snapshot snap)
+        {
+            float top = 214f - TopPx;
+            var p = snap.Player;
+            var boards = Box(root, "Boards", 4f, 343f - TopPx, 382f, 38f);
+            boards.gameObject.AddComponent<Image>().color = new Color32(0x2F, 0x2F, 0x33, 255);
+            boards.GetComponent<Image>().raycastTarget = false;
+            Fill(boards, "Edge", 0f, -2f, 382f, 2f, new Color32(0x77, 0x77, 0x7C, 255));
+            Fill(boards, "Rim", 0f, 0f, 382f, 3f, Pal.Ink);
+            for (int i = 0; i < 8; i++) Fill(boards, "Seam", 46f + i * 48f, 3f, 2f, 35f, new Color(0f, 0f, 0f, 0.55f));
+            var stage = Art.Champion(_s.Champion);
+            if (stage != null)
+            {
+                var pic = Box(root, "Stage", 16f, 218f - TopPx, 85f, 153f, -0.6f);
+                var img = pic.gameObject.AddComponent<Image>();
+                img.sprite = stage;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+            }
+            string champ = Cards.Champions[_s.Champion].Name;
+            var tag = Sheet(root, "NameTag", 107f, 217f - TopPx, 72f, 25f, Cream, -2f, false, false, 0f, 3);
+            Txt(tag, champ, 20f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 72f, 25f);
+            var voice = Fill(root, "VoicePlate", 107f, 246f - TopPx, 98f, 24f, Cream);
+            Txt(voice, "Voice", 12.8f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 40f, 24f);
+            Txt(voice, $"{p.Voice}/{p.MaxVoice}", 16f, Zine.Marker, p.Voice * 4 <= p.MaxVoice ? RedInk : Pal.Ink, TextAnchor.MiddleLeft, 46f, 0f, 52f, 24f);
+            var brace = Fill(root, "BracePlate", 107f, 274f - TopPx, 60f, 18f, Cream);
+            Txt(brace, $"Brace {p.Brace}", 12.8f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 54f, 18f);
+            var extras = string.Join("  ", new[] { p.Mute > 0 ? $"Mute {p.Mute}" : null, p.Lull > 0 ? $"Lull {p.Lull}" : null, p.AccentNext > 0 ? $"Accent {p.AccentNext}" : null }.Where(s => s != null));
+            if (extras.Length > 0)
+            {
+                var chip = Fill(root, "Chips", 107f, 296f - TopPx, 140f, 18f, Cream2);
+                Txt(chip, extras, 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 134f, 18f);
+            }
+            if (snap.Ally != null)
+            {
+                var ally = Sheet(root, "Ally", 107f, 347f - TopPx, 267f, 18f, Cream, 0.8f, false, false, 0f, 8);
+                Txt(ally, $"{snap.Ally.Name}  Voice {snap.Ally.Voice}/{snap.Ally.MaxVoice}{(snap.Ally.Taunt ? "  draws attacks" : "")}", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 255f, 18f);
+            }
+            else
+            {
+                var none = Fill(root, "NoAlly", 107f, 347f - TopPx, 267f, 16f, Cream);
+                Txt(none, "No ally on stage", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 255f, 16f);
+            }
+            BuildAmp(root, p, snap);
+        }
+
+        private void BuildAmp(Transform root, PlayerView p, Snapshot snap)
+        {
+            var cells = new List<(string Title, int Value, int Max)>();
+            string posture = null;
+            foreach (var dict in new[] { p.Extras, snap.Champion })
+            {
+                if (dict == null) continue;
+                foreach (var kv in dict)
+                {
+                    if (kv.Key == "posture") posture = kv.Value?.ToString();
+                    else if (kv.Value is int n && dict.TryGetValue(kv.Key + "Max", out object max) && (int)max > 0) cells.Add((char.ToUpper(kv.Key[0]) + kv.Key.Substring(1), n, (int)max));
+                }
+            }
+            var amp = Fill(root, "Amp", 262f, 218f - TopPx, 112f, 125f, AmpFill);
+            Ink(amp.gameObject, 2.4f, 3f);
+            var dial = Sheet(amp, "Dial", 9f, 11f, 95f, 40f, Zine.Tape, 0f, false, false, 0f, 2);
+            Txt(dial, "VU", 11.2f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 40f, 20f, 14f, 16f);
+            float frac = cells.Count == 0 ? 0f : Mathf.Clamp01((float)cells[0].Value / cells[0].Max);
+            var needle = Fill(dial, "Needle", 47.5f - 0.8f, 6f, 1.6f, 34f, RedInk);
+            needle.pivot = new Vector2(0.5f, 0f);
+            needle.anchoredPosition = new Vector2(47.5f * K, -40f * K);
+            needle.localRotation = Quaternion.Euler(0f, 0f, 60f - frac * 120f);
+            var label = Sheet(amp, "FeedbackLabel", 9f, 69f, 95f, 18f, Zine.Tape, -1f, false, false, 0f, 4);
+            string title = cells.Count > 0 ? cells[0].Title : "Feedback";
+            Txt(label, cells.Count > 0 ? $"{title} {cells[0].Value}/{cells[0].Max}" : title, 11.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 95f, 18f);
+            if (cells.Count > 0)
+            {
+                int shown = Mathf.Min(cells[0].Max, 10);
+                float cw = (95f - 1.5f * (shown - 1)) / shown;
+                int on = cells[0].Value * shown / cells[0].Max;
+                for (int i = 0; i < shown; i++)
+                {
+                    var c = Fill(amp, "Cell", 9f + i * (cw + 1.5f), 55f, cw, 11f, i < on ? Pal.Accent : AmpFill);
+                    Ink(c.gameObject, 1.6f, 0f);
+                    c.GetComponent<Outline>().effectColor = Cream;
+                }
+            }
+            var stamp = Fill(amp, "Posture", 8f, 88f, 96f, 29f, Cream, 1.5f);
+            Ink(stamp.gameObject, 2.4f, 0f);
+            Txt(stamp, (posture ?? "quiet").ToUpperInvariant(), 17.6f, Ui.Display, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 96f, 29f);
+        }
+
+        // ---- journal -----------------------------------------------------------
+
+        private void BuildLog(Transform root)
+        {
+            var strip = Sheet(root, "Log", 12f, 386f - TopPx, 366f, 36f, Zine.Tape, -0.4f, true, true, 2f, 3);
+            var lines = _s.Log.Skip(Mathf.Max(0, _s.Log.Count - 2)).ToList();
+            for (int i = 0; i < lines.Count; i++)
+                Txt(strip, lines[i], 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 14f, 3f + i * 15f, 340f, 15f).horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
+
+        // ---- main en éventail ------------------------------------------------
+
+        private const float FanCardW = 68f;
+        private const float FanCardH = 97f;
+
+        private void BuildHand(Transform root, Snapshot snap)
+        {
+            int n = snap.Hand.Count;
+            if (n == 0) return;
+            float step = n <= 1 ? 0f : Mathf.Min(58f, (362f - FanCardW) / (n - 1));
+            float mid = (n - 1) / 2f;
+            float baseY = 433f - TopPx;
+            CardView liftedCard = null;
+            for (int i = 0; i < n; i++)
+            {
+                var v = snap.Hand[i];
+                float d = i - mid;
+                float angle = d * 4f;
+                float cx = 195f + d * step;
+                if (v.Uid == _lifted) { liftedCard = v; continue; }
+                FanCard(Box(root, "card:" + v.Uid, cx - FanCardW / 2f, baseY + 2.5f * d * d, FanCardW, FanCardH, angle), v);
+            }
+            if (liftedCard != null) LiftedCard(root, liftedCard, snap);
+            if (_lifted != null && snap.Hand.All(h => h.Uid != _lifted)) _lifted = null;
+        }
+
+        private void FanCard(RectTransform slot, CardView v)
+        {
+            var bg = slot.gameObject.AddComponent<Image>();
+            bg.color = v.Playable ? Cream : Cream2;
+            Drop(slot.gameObject, 3f);
+            var name = Ui.Ransom(slot, v.Name + (v.Temp ? " (temp)" : ""), Mathf.RoundToInt(8.1f * K), (FanCardW - 10f) * K, 1f);
+            name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
+            name.pivot = new Vector2(0f, 1f);
+            name.anchoredPosition = new Vector2(5f * K, -5f * K);
+            name.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.UpperLeft;
+            var fit = name.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var art = Photo(slot, Art.Card(v.Id, _s.Champion), 5f, 21f, 58f, 38f, v.Playable ? Color.white : Dimmed);
+            Ink(art.gameObject, 1.6f, 0f);
+            var cost = Box(slot, "Cost", 5f, 61f, 28f, 32f);
+            var disc = cost.gameObject.AddComponent<Image>();
+            disc.sprite = Ui.DiscSprite;
+            disc.color = Pal.Ink;
+            disc.raycastTarget = false;
+            Txt(cost, v.Cost.ToString(), 16.8f, Ui.Display, Cream, TextAnchor.MiddleCenter, 0f, 0f, 28f, 30f);
+            var button = slot.gameObject.AddComponent<Button>();
+            button.targetGraphic = bg;
+            button.onClick.AddListener(() => OnCard(v));
+        }
+
+        private void LiftedCard(Transform root, CardView v, Snapshot snap)
+        {
+            const float w = 132f, h = 214f;
+            var card = Box(root, "card:" + v.Uid, 195f - w / 2f, 418f - TopPx - h + 60f, w, h);
+            var bg = card.gameObject.AddComponent<Image>();
+            bg.color = Cream;
+            Ink(card.gameObject, 2f, 3f);
+            var name = Ui.Ransom(card, v.Name, Mathf.RoundToInt(13f * K), (w - 14f) * K, 2f);
+            name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
+            name.pivot = new Vector2(0f, 1f);
+            name.anchoredPosition = new Vector2(7f * K, -7f * K);
+            name.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.UpperLeft;
+            name.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var art = Photo(card, Art.Card(v.Id, _s.Champion), 7f, 34f, w - 14f, 62f, Color.white);
+            Ink(art.gameObject, 1.6f, 0f);
+            Txt(card, TypeLine(v), 9.5f, Zine.Marker, Concrete, TextAnchor.UpperLeft, 8f, 100f, w - 16f, 14f);
+            var body = Txt(card, CardText(v), 11.5f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 8f, 114f, w - 16f, 60f);
+            body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var cost = Box(card, "Cost", 7f, h - 38f, 28f, 32f);
+            var disc = cost.gameObject.AddComponent<Image>();
+            disc.sprite = Ui.DiscSprite;
+            disc.color = Pal.Ink;
+            disc.raycastTarget = false;
+            Txt(cost, v.Cost.ToString(), 16.8f, Ui.Display, Cream, TextAnchor.MiddleCenter, 0f, 0f, 28f, 30f);
+            var canvas = card.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 5;
+            card.gameObject.AddComponent<GraphicRaycaster>();
+            var button = card.gameObject.AddComponent<Button>();
+            button.targetGraphic = bg;
+            button.onClick.AddListener(() => OnCard(v));
+        }
+
+        private void OnCard(CardView v)
+        {
+            var enemies = _s.Run.Combat.Snapshot().Enemies;
+            if (!v.Playable)
+            {
+                _toast = v.Reason;
+                Render();
+                return;
+            }
+            if (_lifted != v.Uid)
+            {
+                _lifted = v.Uid;
+                _pendingCard = null;
+                _toast = null;
+                Render();
+                return;
+            }
+            if (!v.NeedsTarget) { Act(() => _s.PlayCard(v.Uid)); return; }
+            if (enemies.Count == 1) { Act(() => _s.PlayCard(v.Uid, enemies[0].Uid)); return; }
+            _pendingCard = _pendingCard == v.Uid ? null : v.Uid;
+            _toast = _pendingCard == null ? null : "Tap an enemy to target it";
+            Render();
+        }
+
+        // ---- bas : temps, étuis, pédale --------------------------------------
+
+        private void BuildDock(Transform root, Snapshot snap)
+        {
+            var p = snap.Player;
+            var strip = Sheet(root, "Beats", 12f, 553f - TopPx, 367f, 42f, Zine.Tape, -0.5f, true, true, 2f, 5);
+            var label = Sheet(strip, "BeatsLabel", 4f, 8f, 94f, 26f, Zine.Tape, -1.5f, false, false, 0f, 6);
+            Txt(label, $"BEATS {p.Beats}/{p.Slots}", 15.2f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 94f, 26f);
+            for (int i = 0; i < p.Slots; i++)
+            {
+                bool spent = i >= p.Beats;
+                var beat = Fill(strip, "Beat", 105f + i * 40f, 4f, 32f, 32f, spent ? Pal.Accent : Color.white);
+                Ink(beat.gameObject, 2.4f, 0f);
+            }
+            PileCase(root, "closed", "Draw", snap.Piles.Draw, 15f, 601f - TopPx, -3f);
+            PileCase(root, "open", "Discard", snap.Piles.Discard, 73f, 602f - TopPx, 2f);
+            PileCase(root, "burnt", "Burn", snap.Piles.Burn, 131f, 603f - TopPx, -1f);
+            BuildPedal(root, snap);
+            var note = Fill(root, "Note", 12f, 653f - TopPx, 230f, 29f, Cream);
+            Txt(note, "Spend every Beat, at least 4, for a Full Bar.", 11.2f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 218f, 29f).horizontalOverflow = HorizontalWrapMode.Wrap;
+        }
+
+        private void PileCase(Transform root, string kind, string label, int count, float x, float y, float rot)
+        {
+            var rt = Box(root, "pile:" + kind, x, y, 62f, 49f, rot);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = Art.Case(kind);
+            img.preserveAspect = true;
+            img.color = img.sprite == null ? Pal.PanelHi : Color.white;
+            float tw = Mathf.Max(47f, 6f * label.Length + 16f);
+            var tag = Sheet(rt, "Tag", 31f - tw / 2f, 30f, tw, 17f, Zine.Tape, -5f, false, false, 0f, 9);
+            Txt(tag, $"{label.ToUpperInvariant()} {count}", 9.6f, Ui.Font, new Color32(0x11, 0x11, 0x11, 255), TextAnchor.MiddleCenter, 0f, 0f, tw, 17f);
+            var button = rt.gameObject.AddComponent<Button>();
+            button.targetGraphic = img;
+            button.onClick.AddListener(() => OpenOverlay("piles"));
+        }
+
+        private void BuildPedal(Transform root, Snapshot snap)
+        {
+            var rt = Box(root, "end", 249f, 597f - TopPx, 131f, 90f, -2f);
+            var bg = rt.gameObject.AddComponent<PaperGraphic>();
+            bg.color = new Color32(0x55, 0x55, 0x5A, 255);
+            bg.Configure(false, false, 0f, 22f, 4);
+            Ink(rt.gameObject, 2.4f, 5f);
+            for (int i = 0; i < 3; i++)
+            {
+                var knob = Box(rt, "Knob", i == 2 ? 96f : 37f + i * 29f, i == 2 ? 13f : 10f, i == 2 ? 9f : 16f, i == 2 ? 9f : 16f);
+                var disc = knob.gameObject.AddComponent<Image>();
+                disc.sprite = Ui.DiscSprite;
+                disc.color = i == 2 ? Pal.Accent : Pal.Ink;
+                disc.raycastTarget = false;
+            }
+            Fill(rt, "Switch", 28f, 60f, 90f, 19f, Pal.Ink);
+            var plate = Sheet(rt, "Plate", 12f, 34f, 121f, 21f, Zine.Tape, 1.5f, false, false, 0f, 10);
+            Txt(plate, EndLabel(snap), 15.2f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 121f, 21f);
+            var button = rt.gameObject.AddComponent<Button>();
+            button.targetGraphic = bg;
+            button.onClick.AddListener(() => Act(_s.EndTurn));
+            button.interactable = snap.State == "player";
+        }
+
+        private static string EndLabel(Snapshot snap) =>
+            snap.Player.Beats == 0 && snap.Player.Spent >= Constants.FullBarMinSpend ? "Play the bar (Full Bar)" : "Play the bar";
+    }
+}
