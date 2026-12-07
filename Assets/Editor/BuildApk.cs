@@ -18,6 +18,7 @@ namespace Lullbreakers.EditorTools
         public static void Build()
         {
             ConfigurePlayer();
+            EnsureAlwaysIncludedShaders();
             EnsureScene();
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
             var options = new BuildPlayerOptions
@@ -46,6 +47,30 @@ namespace Lullbreakers.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget(), ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             EditorUserBuildSettings.buildAppBundle = false;
+        }
+
+        /// <summary>
+        /// L'interface est créée à l'exécution : aucune scène ni ressource ne référence <c>UI/Default</c>,
+        /// que le build retire alors (écran rose). On l'inscrit dans les shaders toujours inclus.
+        /// </summary>
+        private static void EnsureAlwaysIncludedShaders()
+        {
+            var graphics = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0];
+            var settings = new SerializedObject(graphics);
+            SerializedProperty list = settings.FindProperty("m_AlwaysIncludedShaders");
+            foreach (string name in new[] { "UI/Default", "Sprites/Default" })
+            {
+                Shader shader = Shader.Find(name);
+                if (shader == null) throw new InvalidOperationException($"Shader introuvable : {name}");
+                bool present = false;
+                for (int i = 0; i < list.arraySize; i++)
+                    if (list.GetArrayElementAtIndex(i).objectReferenceValue == shader) present = true;
+                if (present) continue;
+                list.InsertArrayElementAtIndex(list.arraySize);
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = shader;
+            }
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
         }
 
         private static UnityEditor.Build.NamedBuildTarget NamedBuildTarget() => UnityEditor.Build.NamedBuildTarget.Android;
