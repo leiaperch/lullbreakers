@@ -298,6 +298,10 @@ namespace Lullbreakers.Game
 
         private readonly Dictionary<string, int> _lastVoice = new Dictionary<string, int>();
         private readonly HashSet<string> _seenCards = new HashSet<string>();
+        private string _prevLifted;
+
+        // Carte soulevée : 225 x 260 en (83, 221) ; son centre sert de repère aux deux sens de la transition.
+        private const float LiftW = 225f, LiftH = 260f, LiftX = 83f, LiftY = 221f;
 
         private void BuildHand(Transform root, Snapshot snap)
         {
@@ -308,6 +312,9 @@ namespace Lullbreakers.Game
             float baseY = 433f - TopPx;
             var shown = new HashSet<string>();
             CardView liftedCard = null;
+            var liftOffset = Vector2.zero;
+            float liftAngle = 0f;
+            bool lift = false;
             for (int i = 0; i < n; i++)
             {
                 var v = snap.Hand[i];
@@ -315,15 +322,45 @@ namespace Lullbreakers.Game
                 float angle = d * 4f;
                 float cx = 195f + d * step;
                 shown.Add(v.Uid);
-                if (v.Uid == _lifted) { liftedCard = v; continue; }
-                var slot = Box(root, "card:" + v.Uid, cx - FanCardW / 2f, baseY + 2.5f * d * d, FanCardW, FanCardH, angle);
+                float fanTop = baseY + 2.5f * d * d;
+                var fanFromLift = new Vector2((cx - (LiftX + LiftW / 2f)) * K, -(fanTop + FanCardH / 2f - (LiftY + LiftH / 2f)) * K);
+                if (v.Uid == _lifted)
+                {
+                    liftedCard = v;
+                    if (_prevLifted != _lifted)
+                    {
+                        liftOffset = fanFromLift;
+                        liftAngle = -angle;
+                        lift = true;
+                    }
+                    continue;
+                }
+                var slot = Box(root, "card:" + v.Uid, cx - FanCardW / 2f, fanTop, FanCardW, FanCardH, angle);
                 FanCard(slot, v);
                 if (!_seenCards.Contains(v.Uid)) slot.gameObject.AddComponent<Pop>();
+                else if (v.Uid == _prevLifted && _prevLifted != _lifted)
+                {
+                    var move = slot.gameObject.AddComponent<CardMove>();
+                    move.FromOffset = -fanFromLift;
+                    move.FromScale = new Vector3(LiftW / FanCardW, LiftH / FanCardH, 1f);
+                    move.FromAngle = 0f;
+                }
             }
             _seenCards.Clear();
             _seenCards.UnionWith(shown);
-            if (liftedCard != null) LiftedCard(root, liftedCard, snap);
+            if (liftedCard != null)
+            {
+                var card = LiftedCard(root, liftedCard, snap);
+                if (lift)
+                {
+                    var move = card.gameObject.AddComponent<CardMove>();
+                    move.FromOffset = liftOffset;
+                    move.FromScale = new Vector3(FanCardW / LiftW, FanCardH / LiftH, 1f);
+                    move.FromAngle = liftAngle;
+                }
+            }
             if (_lifted != null && snap.Hand.All(h => h.Uid != _lifted)) _lifted = null;
+            _prevLifted = _lifted;
         }
 
         private void FanCard(RectTransform slot, CardView v)
@@ -366,13 +403,13 @@ namespace Lullbreakers.Game
             Render();
         }
 
-        private void LiftedCard(Transform root, CardView v, Snapshot snap)
+        private RectTransform LiftedCard(Transform root, CardView v, Snapshot snap)
         {
-            const float w = 225f, h = 260f;
-            var card = Box(root, "card:" + v.Uid, 83f, 221f, w, h);
+            const float w = LiftW, h = LiftH;
+            var card = Box(root, "card:" + v.Uid, LiftX, LiftY, w, h);
             var bg = card.gameObject.AddComponent<Image>();
             bg.color = Cream;
-            Ink(card.gameObject, 2.4f, 4f);
+            Ink(card.gameObject, 1f, 3f);
             var name = Ui.Ransom(card, v.Name, Mathf.RoundToInt(15f * K), (w - 10f) * K, 2f);
             name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
             name.pivot = new Vector2(0f, 1f);
@@ -382,7 +419,7 @@ namespace Lullbreakers.Game
             fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var art = Photo(card, Art.Card(v.Id, _s.Champion), 5f, 33f, 215f, 143f, Color.white);
             Ink(art.gameObject, 1.6f, 0f);
-            Txt(card, TypeLine(v), 11.52f, Ui.Font, Concrete, TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
+            Txt(card, TypeLine(v).ToUpperInvariant(), 11.52f, Ui.Font, new Color32(0x26, 0x26, 0x2A, 255), TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
             var body = Txt(card, CardText(v), 13.12f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 5f, 190f, 215f, 33f);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             var cost = Box(card, "Cost", 5f, 223f, 28f, 32f);
@@ -398,6 +435,7 @@ namespace Lullbreakers.Game
             var button = card.gameObject.AddComponent<Button>();
             button.targetGraphic = bg;
             button.onClick.AddListener(() => OnCard(v));
+            return card;
         }
 
         private void OnCard(CardView v)

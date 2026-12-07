@@ -48,7 +48,7 @@ Léïa a demandé de trancher selon la spec et de tout noter. Chaque ligne dit c
 
 ## Absent de cette version
 
-- Animations (encrage de la carte, secousses, tour des ennemis), glisser-déposer des cartes.
+- Tour des ennemis animé.
 - Méta-progression, partage, réglages, localisation.
 - Pools de rencontres propres à chaque quartier, amélioration de carte.
 - Équilibrage : valeurs de départ.

@@ -43,6 +43,10 @@ namespace Lullbreakers.EditorTools
                 PlayAndCapture(app);
                 Debug.Log("[Screenshots] fait");
             }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
             finally
             {
                 Object.DestroyImmediate(app.gameObject);
@@ -59,6 +63,7 @@ namespace Lullbreakers.EditorTools
                 string screen = app.ScreenName;
                 seen.TryGetValue(screen, out int n);
                 if (screen == "menu") { Click(app, "start"); continue; }
+                if (screen == "map" && n == 1) WriteInking(app);
                 if (screen == "map" && n < 3) { Write(app, "map-" + (n + 1)); if (n == 0 && Click(app, "deck")) { Write(app, "deck"); Click(app, "close"); } }
                 else if (screen == "combat" && n == 0) Write(app, "combat");
                 else if (screen != "combat" && screen != "map" && n == 0) Write(app, screen);
@@ -96,9 +101,38 @@ namespace Lullbreakers.EditorTools
             if (card == null) { plays = 0; Click(app, "end"); return; }
             plays++;
             Click(app, "card:" + card.Uid);
-            if (plays == 1 && !seen.ContainsKey("combat-lift")) { seen["combat-lift"] = 1; Write(app, "combat-lift"); }
+            if (plays == 1 && !seen.ContainsKey("combat-lift")) { seen["combat-lift"] = 1; WriteLift(app); Write(app, "combat-lift"); }
             Click(app, "card:" + card.Uid);
             if (card.NeedsTarget && snap.Enemies.Count > 1) Click(app, "enemy:" + snap.Enemies[0].Uid);
+        }
+
+        /// <summary>Carte soulevée : avant (éventail), au milieu de la transition de 0,15 s, puis posée (la capture « combat-lift » qui suit).</summary>
+        private static void WriteLift(GameApp app)
+        {
+            var move = app.Content.GetComponentsInChildren<CardMove>(true).FirstOrDefault();
+            if (move == null) return;
+            move.Scrub(0f);
+            Write(app, "anim-lift-avant");
+            move.Scrub(CardMove.Seconds * 0.4f);
+            Write(app, "anim-lift-milieu");
+            move.Scrub(CardMove.Seconds);
+        }
+
+        /// <summary>Encrage de la route : avant (trait arrêté au point précédent), à mi-tracé, tampon du nouveau point, puis fini.</summary>
+        private static void WriteInking(GameApp app)
+        {
+            var inking = app.Content.GetComponentsInChildren<Inking>(true).FirstOrDefault();
+            var stamp = app.Content.GetComponentsInChildren<Stamp>(true).FirstOrDefault();
+            if (inking == null || stamp == null) return;
+            inking.Scrub(0f);
+            stamp.Scrub(0f);
+            Write(app, "anim-ink-avant");
+            inking.Scrub(Inking.TraceSeconds * 0.4f);
+            Write(app, "anim-ink-milieu");
+            inking.Scrub(Inking.TraceSeconds);
+            stamp.Scrub(Inking.TraceSeconds + 0.2f);
+            Write(app, "anim-ink-tampon");
+            stamp.Scrub(Inking.TraceSeconds + 0.35f);
         }
 
         private static string ArgValue(string name)

@@ -80,6 +80,24 @@ namespace Lullbreakers.Game
         private System.Collections.Generic.List<Vector2> _points = new System.Collections.Generic.List<Vector2>();
         private float _width = 14f, _dash, _gap, _alphaStart = 1f, _alphaEnd = 1f;
         private int _seed;
+        private float _reveal = 1f;
+        private float _lastSegmentStart;
+
+        /// <summary>Part du tracé déjà encrée (0 à 1, mesurée sur la longueur) ; le reste n'est pas dessiné.</summary>
+        public float Reveal
+        {
+            get => _reveal;
+            set { _reveal = Mathf.Clamp01(value); SetVerticesDirty(); }
+        }
+
+        /// <summary>Calcule le maillage tout de suite (donne LastSegmentStart sans attendre l'image suivante).</summary>
+        public void ForceRebuild()
+        {
+            using (var vh = new VertexHelper()) OnPopulateMesh(vh);
+        }
+
+        /// <summary>Part de la longueur où commence le dernier tronçon (entre l'avant-dernier et le dernier point).</summary>
+        public float LastSegmentStart => _lastSegmentStart;
 
         public void Configure(System.Collections.Generic.List<Vector2> points, float width, float dash, float gap, float alphaStart, float alphaEnd, int seed)
         {
@@ -114,6 +132,9 @@ namespace Lullbreakers.Game
             float total = 0f;
             for (int i = 1; i < dense.Count; i++) total += Vector2.Distance(dense[i - 1], dense[i]);
             if (total < 1f) return;
+            float before = 0f;
+            for (int i = 1; i <= (_points.Count - 2) * 14 && i < dense.Count; i++) before += Vector2.Distance(dense[i - 1], dense[i]);
+            _lastSegmentStart = before / total;
             float run = 0f;
             var origin = rectTransform.rect.min;
             for (int i = 1; i < dense.Count; i++)
@@ -123,6 +144,7 @@ namespace Lullbreakers.Game
                 float len = Vector2.Distance(p0, p1);
                 float mid = run + len / 2f;
                 run += len;
+                if (mid / total > _reveal) break;
                 if (_dash > 0f && mid % (_dash + _gap) > _dash) continue;
                 var dir = (p1 - p0) / Mathf.Max(len, 0.001f);
                 var normal = new Vector2(-dir.y, dir.x);

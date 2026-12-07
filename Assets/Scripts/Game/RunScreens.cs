@@ -52,6 +52,8 @@ namespace Lullbreakers.Game
         /// La route : un chemin à points qui monte sur la rue du quartier. Les carrefours franchis sont des points à icône, le carrefour
         /// courant porte 2 ou 3 embranchements qui finissent sur des portes en polaroïd, et le brouillard recouvre la suite avec le boss en repère.
         /// </summary>
+        private int _inked;
+
         private void BuildMap()
         {
             var run = _s.Run;
@@ -80,11 +82,18 @@ namespace Lullbreakers.Game
             }
             var beyond = new List<Vector2> { here + new Vector2(0f, 60f), RoutePx(new Vector2(0.47f, 0.78f)), RoutePx(new Vector2(0.55f, 0.88f)), RoutePx(new Vector2(0.5f, 1f)) };
             Stroke(route, beyond, 10f, 20f, 26f, 0.7f, 0f, 41, Pal.Ink);
-            Stroke(route, trail, 17f, 0f, 0f, 1f, 1f, 7, Pal.Ink);
+            var trailPath = Stroke(route, trail, 17f, 0f, 0f, 1f, 1f, 7, Pal.Ink);
             for (int i = 0; i < cleared; i++) RouteNode(route, spots[i], run.Path[i].Type, true);
             for (int i = 0; i < count; i++) DoorButton(route, i, run.Doors[i], DoorPoint(i, count));
-            RouteNode(route, here, StepType.Combat, false);
+            var hereNode = RouteNode(route, here, StepType.Combat, false);
             Fog(route, run);
+            if (cleared == 0) _inked = 0;
+            else if (cleared > _inked)
+            {
+                _inked = cleared;
+                trailPath.gameObject.AddComponent<Inking>();
+                hereNode.gameObject.AddComponent<Stamp>().Delay = Inking.TraceSeconds;
+            }
             Ui.Label(col, "Setlist: " + Setlist(), Ui.Small, Pal.Text);
         }
 
@@ -108,7 +117,7 @@ namespace Lullbreakers.Game
 
         private static Vector2 RoutePx(Vector2 n) => new Vector2(n.x * RouteWidth + 20f, n.y * RouteHeight);
 
-        private static void Stroke(Transform route, List<Vector2> points, float width, float dash, float gap, float alphaStart, float alphaEnd, int seed, Color color)
+        private static RoutePath Stroke(Transform route, List<Vector2> points, float width, float dash, float gap, float alphaStart, float alphaEnd, int seed, Color color)
         {
             var rt = Ui.Node(route, "Path");
             rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
@@ -119,10 +128,11 @@ namespace Lullbreakers.Game
             var path = rt.gameObject.AddComponent<RoutePath>();
             path.color = color;
             path.Configure(points, width, dash, gap, alphaStart, alphaEnd, seed);
+            return path;
         }
 
         /// <summary>Point du chemin : une pastille ronde cerclée d'encre portant l'image du lieu de son type ; le carrefour courant est plein d'accent.</summary>
-        private void RouteNode(Transform route, Vector2 at, StepType type, bool done)
+        private RectTransform RouteNode(Transform route, Vector2 at, StepType type, bool done)
         {
             float size = done ? NodeSize : NodeSize + 30f;
             var ring = Ui.Picture(route, Ui.DiscSprite, size + 14f, size + 14f, "Node");
@@ -133,10 +143,11 @@ namespace Lullbreakers.Game
             face.rectTransform.anchorMin = face.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             face.rectTransform.anchoredPosition = Vector2.zero;
             face.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            if (!done) return;
+            if (!done) return ring.rectTransform;
             var mask = face.gameObject.AddComponent<Mask>();
             mask.showMaskGraphic = true;
             Ui.Cover(face.transform, Art.Door(_s.Run.District, type), Color.white);
+            return ring.rectTransform;
         }
 
         /// <summary>Brouillard au-dessus des portes : un voile d'encre, le repère du boss et le compteur de carrefours.</summary>
