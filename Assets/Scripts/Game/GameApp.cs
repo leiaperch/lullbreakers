@@ -18,7 +18,7 @@ namespace Lullbreakers.Game
         private const float TopbarHeight = 138f;
         private static readonly Color ConcreteTint = new Color(0.62f, 0.62f, 0.62f, 1f);
 
-        private enum View { Menu, Help, Run }
+        private enum View { Loading, Intro, Menu, Help, Run }
 
         private ISaveStore _store;
         private RectTransform _safe;
@@ -42,6 +42,8 @@ namespace Lullbreakers.Game
         {
             get
             {
+                if (_view == View.Loading) return "loading";
+                if (_view == View.Intro) return "intro";
                 if (_view == View.Menu) return "menu";
                 if (_view == View.Help) return "help";
                 switch (_s.Run.Stage)
@@ -62,7 +64,13 @@ namespace Lullbreakers.Game
             var app = go.AddComponent<GameApp>();
             app._store = store;
             app.Build(withCamera);
+            if (withCamera && Application.isPlaying)
+            {
+                if (!string.IsNullOrEmpty(store.LastChampion) && Cards.Champions.ContainsKey(store.LastChampion)) app._champion = store.LastChampion;
+                app._view = View.Loading;
+            }
             app.Render();
+            if (app._view == View.Loading) app.StartLoading();
             return app;
         }
 
@@ -200,6 +208,7 @@ namespace Lullbreakers.Game
 
         private void StartRun(string champion, int? startVoice = null)
         {
+            _store.LastChampion = champion;
             _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice);
             _s.Heard += OnHeard;
             _recorded = false;
@@ -267,9 +276,11 @@ namespace Lullbreakers.Game
             Clear(_content);
             Clear(_overlay);
             Clear(_top);
-            BuildTopbar();
+            if (_view != View.Loading && _view != View.Intro) BuildTopbar();
             switch (ScreenName)
             {
+                case "loading": BuildLoading(); break;
+                case "intro": BuildIntro(); break;
                 case "menu": BuildMenu(); break;
                 case "help": BuildHelp(); break;
                 case "map": BuildMap(); break;
@@ -359,6 +370,12 @@ namespace Lullbreakers.Game
             var scroll = Ui.Scroll(col, "HelpScroll", true);
             Ui.Size(scroll.parent.parent, flexH: 1f);
             Ui.Label(scroll, GameText.HowToPlay, Mathf.RoundToInt(16.8f * K), Pal.Ink);
+            var replay = Ui.Button(col, "replay-intro", "Replay intro", OpenIntro, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
+            Ui.Size(replay, flexW: 0f);
+            var replayText = replay.GetComponentInChildren<Text>();
+            replayText.font = Ui.Font;
+            replayText.fontStyle = FontStyle.Normal;
+            replayText.color = Pal.Ink;
             var practice = Ui.Button(col, "practice", $"Practice fight with {Cards.Champions[_champion].Name}", () => StartPractice(_champion), size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
             Ui.Size(practice, flexW: 0f);
             var practiceText = practice.GetComponentInChildren<Text>();

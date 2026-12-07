@@ -136,6 +136,35 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void IntroAdvancesByTapAndLeavesToTheMenu()
+        {
+            var store = new MemoryStore();
+            _app = GameApp.Create(store, false);
+            Assert.IsTrue(Click("help"));
+            Assert.IsTrue(Click("replay-intro"));
+            Assert.AreEqual("intro", _app.ScreenName);
+            _app.ShowIntroPanel(0);
+            for (int i = 0; i < Art.IntroPanels; i++)
+            {
+                Assert.AreEqual("intro", _app.ScreenName, "case " + (i + 1));
+                Assert.IsTrue(Click("intro-next"));
+            }
+            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.IsTrue(store.IntroSeen);
+        }
+
+        [Test]
+        public void IntroCanBeSkippedFromTheFirstPanel()
+        {
+            var store = new MemoryStore();
+            _app = GameApp.Create(store, false);
+            _app.ShowIntroPanel(0);
+            Assert.IsTrue(Click("skip"));
+            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.IsTrue(store.IntroSeen);
+        }
+
+        [Test]
         public void HelpScreenOpensAndCloses()
         {
             _app = GameApp.Create(new MemoryStore(), false);

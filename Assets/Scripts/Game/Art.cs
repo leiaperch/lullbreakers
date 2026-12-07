@@ -49,6 +49,22 @@ namespace Lullbreakers.Game
         /// <summary>Affiche de concert d'un champion (face de la colonne du titre).</summary>
         public static Sprite Flyer(string id) => Load("flyers/" + id);
 
+        /// <summary>Chemins à charger avant l'écran titre : champions, affiches et cases de la BD.</summary>
+        public static System.Collections.Generic.IEnumerable<string> WarmupPaths()
+        {
+            foreach (string id in Cards.Champions.Keys)
+            {
+                yield return Root + "champions/" + id;
+                yield return Root + "flyers/" + id;
+            }
+            for (int i = 1; i <= IntroPanels; i++) yield return Root + "intro/" + i.ToString("00");
+        }
+
+        public const int IntroPanels = 9;
+
+        /// <summary>Case n (1 à 9) de la BD d'intro.</summary>
+        public static Sprite Intro(int panel) => Load("intro/" + panel.ToString("00"));
+
         /// <summary>Caisse de matériel d'une pile : "closed" (pioche), "open" (défausse), "burnt" (brûlées).</summary>
         public static Sprite Case(string kind) => Load("ui/case_" + kind);
 

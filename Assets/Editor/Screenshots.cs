@@ -27,6 +27,8 @@ namespace Lullbreakers.EditorTools
             public void Clear() => _save = null;
             public int Runs { get; set; }
             public int Wins { get; set; }
+            public bool IntroSeen { get; set; }
+            public string LastChampion { get; set; } = "";
         }
 
         public static void Capture()
@@ -36,6 +38,14 @@ namespace Lullbreakers.EditorTools
             try
             {
                 string champion = ArgValue("-champion") ?? "rasp";
+                app.PreviewLoading(0.6f);
+                Write(app, "chargement");
+                foreach (int panel in new[] { 0, 3, 8 })
+                {
+                    app.ShowIntroPanel(panel);
+                    Write(app, "intro-" + (panel + 1));
+                }
+                Click(app, "skip");
                 Click(app, "champion:" + champion);
                 WriteCarousel(app);
                 Write(app, "menu");

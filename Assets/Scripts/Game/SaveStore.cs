@@ -10,6 +10,8 @@ namespace Lullbreakers.Game
         void Clear();
         int Runs { get; set; }
         int Wins { get; set; }
+        bool IntroSeen { get; set; }
+        string LastChampion { get; set; }
     }
 
     public sealed class PlayerPrefsStore : ISaveStore
@@ -17,12 +19,16 @@ namespace Lullbreakers.Game
         private const string SaveKey = "lullbreakers.save";
         private const string RunsKey = "lullbreakers.runs";
         private const string WinsKey = "lullbreakers.wins";
+        private const string IntroKey = "lullbreakers.intro";
+        private const string LastChampionKey = "lullbreakers.last";
 
         public string Load() => PlayerPrefs.GetString(SaveKey, "");
         public void Save(string save) => PlayerPrefs.SetString(SaveKey, save);
         public void Clear() => PlayerPrefs.DeleteKey(SaveKey);
         public int Runs { get => PlayerPrefs.GetInt(RunsKey, 0); set => PlayerPrefs.SetInt(RunsKey, value); }
         public int Wins { get => PlayerPrefs.GetInt(WinsKey, 0); set => PlayerPrefs.SetInt(WinsKey, value); }
+        public bool IntroSeen { get => PlayerPrefs.GetInt(IntroKey, 0) == 1; set => PlayerPrefs.SetInt(IntroKey, value ? 1 : 0); }
+        public string LastChampion { get => PlayerPrefs.GetString(LastChampionKey, ""); set => PlayerPrefs.SetString(LastChampionKey, value); }
     }
 
     public sealed class MemoryStore : ISaveStore
@@ -33,5 +39,7 @@ namespace Lullbreakers.Game
         public void Clear() => _save = "";
         public int Runs { get; set; }
         public int Wins { get; set; }
+        public bool IntroSeen { get; set; }
+        public string LastChampion { get; set; } = "";
     }
 }
