@@ -117,6 +117,25 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void TapOutsideLowersTheLiftedCardAndAnotherCardReplacesIt()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest(ChampionIds().First(), SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            Assert.AreEqual("combat", _app.ScreenName);
+            var playable = _app.Session.Run.Combat.Snapshot().Hand.Where(c => c.Playable).Take(2).ToList();
+            Assert.GreaterOrEqual(playable.Count, 2, "main de départ sans deux cartes jouables");
+            Assert.IsNull(_app.LiftedUid);
+            Assert.IsTrue(Click("card:" + playable[0].Uid));
+            Assert.AreEqual(playable[0].Uid, _app.LiftedUid);
+            Assert.IsTrue(Click("dismiss"));
+            Assert.IsNull(_app.LiftedUid);
+            Assert.IsTrue(Click("card:" + playable[0].Uid));
+            Assert.IsTrue(Click("card:" + playable[1].Uid));
+            Assert.AreEqual(playable[1].Uid, _app.LiftedUid);
+        }
+
+        [Test]
         public void HelpScreenOpensAndCloses()
         {
             _app = GameApp.Create(new MemoryStore(), false);

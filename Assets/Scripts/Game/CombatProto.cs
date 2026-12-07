@@ -101,6 +101,11 @@ namespace Lullbreakers.Game
             Ui.Stretch(root);
             var floor = Sheet(root, "Floor", -12f, 429f - TopPx, 414f, 693f - 429f + 20f, Zine.Floor, 0f, true, false, 3f, 7);
             floor.anchoredPosition = new Vector2(floor.anchoredPosition.x, floor.anchoredPosition.y);
+            var dismiss = Ui.Node(root, "dismiss");
+            Ui.Stretch(dismiss);
+            var dismissImage = dismiss.gameObject.AddComponent<Image>();
+            dismissImage.color = new Color(0f, 0f, 0f, 0f);
+            dismiss.gameObject.AddComponent<Button>().onClick.AddListener(LowerCard);
             var menu = Fill(root, "menu", 193f, 8f - TopPx, 98f, 28f, new Color(0f, 0f, 0f, 0f));
             menu.GetComponent<Image>().raycastTarget = true;
             var menuButton = menu.gameObject.AddComponent<Button>();
@@ -495,6 +500,19 @@ namespace Lullbreakers.Game
             button.targetGraphic = bg;
             button.onClick.AddListener(() => OnCard(v));
             return card;
+        }
+
+        /// <summary>Carte soulevée du combat en cours (null si la main est au repos).</summary>
+        public string LiftedUid => _lifted;
+
+        /// <summary>Un appui sur le fond ou dans une zone vide repose la carte soulevée, comme `#onOutsidePointer` du proto.</summary>
+        private void LowerCard()
+        {
+            if (_lifted == null) return;
+            _lifted = null;
+            _pendingCard = null;
+            _toast = null;
+            RefreshSelection();
         }
 
         private void OnCard(CardView v)
