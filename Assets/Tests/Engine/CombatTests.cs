@@ -139,7 +139,7 @@ namespace Lullbreakers.Engine.Tests
             Play(c, "hit");
             Assert.AreEqual(Big - 5 - 9, VoiceOf(c, "Patrol Recruit"));
             Play(c, "fuzz");
-            Assert.AreEqual(Big - 5 - 9 - 3 - 3, VoiceOf(c, "Patrol Recruit"));
+            Assert.AreEqual(Big - 5 - 9 - 4 - 4,VoiceOf(c, "Patrol Recruit"));
         }
 
         [Test]

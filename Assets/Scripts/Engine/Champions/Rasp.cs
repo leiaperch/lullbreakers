@@ -190,14 +190,14 @@ namespace Lullbreakers.Engine
                     fx.Hit(4);
                 }),
             Card("dropD", "Drop D", 1, CardType.Attack, Rarity.Common, TargetMode.Always,
-                "Deal 4 damage. Loud: deal 4 more.",
-                fx => fx.Hit(fx.Loud ? 8 : 4)),
+                "Deal 6 damage. Loud: deal 2 more.",
+                fx => fx.Hit(fx.Loud ? 8 : 6)),
             Card("fuzz", "Fuzz", 1, CardType.Attack, Rarity.Common, TargetMode.Always,
-                "Deal 2 damage twice. Loud: deal 3 damage three times.",
+                "Deal 3 damage twice. Loud: three times.",
                 fx =>
                 {
                     int times = fx.Loud ? 3 : 2;
-                    for (int i = 0; i < times; i++) fx.Hit(fx.Loud ? 3 : 2);
+                    for (int i = 0; i < times; i++) fx.Hit(3);
                 }),
             Card("flannelLayers", "Flannel Layers", 1, CardType.Guard, Rarity.Common, TargetMode.Never,
                 "Gain 6 Brace. Quiet: gain 3 more.",

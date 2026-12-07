@@ -143,9 +143,10 @@ namespace Lullbreakers.Engine.Tests
         {
             var run = EnterEvent(EventIds.Jam);
             int voice = run.Voice;
+            int gold = run.Gold;
             Assert.IsTrue(run.ChooseEventOption(0));
             Assert.AreEqual(voice - 8, run.Voice);
-            Assert.AreEqual(60, run.Gold);
+            Assert.AreEqual(gold + 60, run.Gold);
         }
 
         [Test]

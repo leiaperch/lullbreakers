@@ -56,8 +56,8 @@ namespace Lullbreakers.Engine.Simulation
             {
                 case "hit": return new Damage { Dmg = 6 };
                 case "kickThePedal": return new Damage { Dmg = 4 };
-                case "dropD": return new Damage { Dmg = loud ? 8 : 4 };
-                case "fuzz": return new Damage { Dmg = loud ? 9 : 4 };
+                case "dropD": return new Damage { Dmg = loud ? 8 : 6 };
+                case "fuzz": return new Damage { Dmg = loud ? 9 : 6 };
                 case "attentionCitizens": return new Damage { Dmg = 5, All = loud };
                 case "detune": return new Damage { Dmg = 5 };
                 case "sludge": return new Damage { Dmg = 12 };
