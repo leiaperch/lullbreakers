@@ -24,7 +24,7 @@ namespace Lullbreakers.Game
         private RectTransform _safe;
         private RectTransform _content;
         private RectTransform _top;
-        private bool _sound = true;
+        private bool _sound;
         private RectTransform _overlay;
         private Rect _lastSafe;
         private GameSession _s;
@@ -71,6 +71,7 @@ namespace Lullbreakers.Game
             if (withCamera)
             {
                 var cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
+                AudioListener.volume = _sound ? 1f : 0f;
                 cam.transform.SetParent(transform, false);
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = Pal.Bg;
