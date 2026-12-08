@@ -43,3 +43,7 @@ node_modules/
 
 # Fichiers temporaires du build Android
 .utmp/
+
+# Version du build (écrite par BuildApk)
+/Assets/Resources/BuildInfo.txt
+/Assets/Resources/BuildInfo.txt.meta

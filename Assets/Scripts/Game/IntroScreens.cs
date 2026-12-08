@@ -54,7 +54,20 @@ namespace Lullbreakers.Game
             fillImage.raycastTarget = false;
             _loadFill = fill;
             Txt(band, "LOADING", 26f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 378f, 56f);
+            Txt(root, BuildLabel, 10f, Ui.Font, Cream, TextAnchor.MiddleCenter, 20f, 660f, 350f, 14f);
         }
+
+        /// <summary>Version et date du build, écrites par BuildApk dans Resources/BuildInfo.txt ; « dev build » dans l'éditeur.</summary>
+        public static string BuildLabel
+        {
+            get
+            {
+                var info = Resources.Load<TextAsset>("BuildInfo");
+                return info != null ? info.text.Trim() : "dev build";
+            }
+        }
+
+        private const float LoadMinSeconds = 1.8f;
 
         private void SetLoadProgress(float progress)
         {
@@ -79,15 +92,22 @@ namespace Lullbreakers.Game
             var paths = new System.Collections.Generic.List<string>(Art.WarmupPaths());
             var music = Resources.LoadAsync<AudioClip>(MusicPath);
             int total = paths.Count + 1, done = 0;
+            float started = Time.realtimeSinceStartup;
             yield return music;
             _musicClip = music.asset as AudioClip;
             StartMusic();
-            SetLoadProgress(++done / (float)total);
+            SetLoadProgress(Mathf.Min(++done / (float)total, (Time.realtimeSinceStartup - started) / LoadMinSeconds));
             foreach (string path in paths)
             {
                 yield return Resources.LoadAsync<Sprite>(path);
-                SetLoadProgress(++done / (float)total);
+                SetLoadProgress(Mathf.Min(++done / (float)total, (Time.realtimeSinceStartup - started) / LoadMinSeconds));
             }
+            while (Time.realtimeSinceStartup - started < LoadMinSeconds)
+            {
+                SetLoadProgress((Time.realtimeSinceStartup - started) / LoadMinSeconds);
+                yield return null;
+            }
+            SetLoadProgress(1f);
             yield return null;
             if (_store.IntroSeen) { StopMusic(); _view = View.Menu; Render(); }
             else { _view = View.Intro; Render(); }

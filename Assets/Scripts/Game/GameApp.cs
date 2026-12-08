@@ -367,6 +367,8 @@ namespace Lullbreakers.Game
             Ui.Stretch(col);
             var head = Ui.Label(col, "How to play", Mathf.RoundToInt(32f * K / 1.12f), Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
             Ui.Size(head, h: 32f * K, flexH: 0f);
+            var build = Ui.Label(col, BuildLabel, Mathf.RoundToInt(12f * K), Pal.Ink, TextAnchor.MiddleLeft);
+            Ui.Size(build, h: 16f * K, flexH: 0f);
             var scroll = Ui.Scroll(col, "HelpScroll", true);
             Ui.Size(scroll.parent.parent, flexH: 1f);
             Ui.Label(scroll, GameText.HowToPlay, Mathf.RoundToInt(16.8f * K), Pal.Ink);

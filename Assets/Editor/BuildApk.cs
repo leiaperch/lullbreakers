@@ -18,6 +18,7 @@ namespace Lullbreakers.EditorTools
         public static void Build()
         {
             ConfigurePlayer();
+            WriteBuildInfo();
             EnsureAlwaysIncludedShaders();
             EnsureScene();
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
@@ -33,6 +34,13 @@ namespace Lullbreakers.EditorTools
             var summary = report.summary;
             Debug.Log($"[BuildApk] {summary.result}, {summary.totalSize / 1024} Ko, {summary.totalErrors} erreurs -> {summary.outputPath}");
             if (summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        /// <summary>Version et date de l'APK, lues par l'écran de chargement et l'aide (Resources/BuildInfo.txt, hors git).</summary>
+        private static void WriteBuildInfo()
+        {
+            File.WriteAllText("Assets/Resources/BuildInfo.txt", $"v{PlayerSettings.bundleVersion} build {DateTime.Now:yyyy-MM-dd HH:mm}");
+            AssetDatabase.Refresh();
         }
 
         private static void ConfigurePlayer()
