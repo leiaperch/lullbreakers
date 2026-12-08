@@ -35,6 +35,15 @@ namespace Lullbreakers.Game.Tests
             return true;
         }
 
+        /// <summary>Appuie sur le bouton de ce nom exact (« card:k1 » ne doit pas prendre « card:k10 »).</summary>
+        private bool ClickExact(string name)
+        {
+            var b = Buttons(name).FirstOrDefault(x => x.name == name);
+            if (b == null) return false;
+            b.onClick.Invoke();
+            return true;
+        }
+
         private void PlayCombatStep()
         {
             if (Click("choice:")) return;
@@ -126,12 +135,12 @@ namespace Lullbreakers.Game.Tests
             var playable = _app.Session.Run.Combat.Snapshot().Hand.Where(c => c.Playable).Take(2).ToList();
             Assert.GreaterOrEqual(playable.Count, 2, "main de départ sans deux cartes jouables");
             Assert.IsNull(_app.LiftedUid);
-            Assert.IsTrue(Click("card:" + playable[0].Uid));
+            Assert.IsTrue(ClickExact("card:" + playable[0].Uid));
             Assert.AreEqual(playable[0].Uid, _app.LiftedUid);
             Assert.IsTrue(Click("dismiss"));
             Assert.IsNull(_app.LiftedUid);
-            Assert.IsTrue(Click("card:" + playable[0].Uid));
-            Assert.IsTrue(Click("card:" + playable[1].Uid));
+            Assert.IsTrue(ClickExact("card:" + playable[0].Uid));
+            Assert.IsTrue(ClickExact("card:" + playable[1].Uid));
             Assert.AreEqual(playable[1].Uid, _app.LiftedUid);
         }
 
@@ -147,9 +156,9 @@ namespace Lullbreakers.Game.Tests
                 var attack = snap.Hand.FirstOrDefault(c => c.Playable && c.NeedsTarget);
                 if (attack != null)
                 {
-                    Assert.IsTrue(Click("card:" + attack.Uid));
+                    Assert.IsTrue(ClickExact("card:" + attack.Uid));
                     Assert.AreEqual(attack.Uid, _app.LiftedUid, champion);
-                    Assert.IsTrue(Click("enemy:" + snap.Enemies[0].Uid), champion + " : pas de bouton ennemi");
+                    Assert.IsTrue(ClickExact("enemy:" + snap.Enemies[0].Uid), champion + " : pas de bouton ennemi");
                     Assert.IsFalse(_app.Session.Run.Combat.Snapshot().Hand.Any(c => c.Uid == attack.Uid), champion + " : la carte n'a pas été jouée");
                     Assert.IsNull(_app.LiftedUid);
                 }
