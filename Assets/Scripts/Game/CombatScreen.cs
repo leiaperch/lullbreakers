@@ -118,10 +118,18 @@ namespace Lullbreakers.Game
 
         // ---- combat ---------------------------------------------------------
 
+        /// <summary>Uid de la carte soulevée si elle est jouable et vise un ennemi (un appui sur l'ennemi la joue, comme le lâcher du proto).</summary>
+        private string LiftedTargetedCard()
+        {
+            if (_lifted == null) return null;
+            var card = _s.Run.Combat.Snapshot().Hand.FirstOrDefault(c => c.Uid == _lifted);
+            return card != null && card.Playable && card.NeedsTarget ? card.Uid : null;
+        }
+
         private void OnEnemy(string uid)
         {
-            if (_pendingCard == null) return;
-            string card = _pendingCard;
+            string card = _pendingCard ?? LiftedTargetedCard();
+            if (card == null) return;
             Act(() => _s.PlayCard(card, uid));
         }
 

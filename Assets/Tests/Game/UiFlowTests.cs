@@ -136,6 +136,54 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void TapOnEnemyPlaysTheLiftedAttack()
+        {
+            foreach (string champion in ChampionIds())
+            {
+                _app = GameApp.Create(new MemoryStore(), false);
+                _app.StartForTest(champion, SafeVoice);
+                Assert.IsTrue(Click("door:"));
+                var snap = _app.Session.Run.Combat.Snapshot();
+                var attack = snap.Hand.FirstOrDefault(c => c.Playable && c.NeedsTarget);
+                if (attack != null)
+                {
+                    Assert.IsTrue(Click("card:" + attack.Uid));
+                    Assert.AreEqual(attack.Uid, _app.LiftedUid, champion);
+                    Assert.IsTrue(Click("enemy:" + snap.Enemies[0].Uid), champion + " : pas de bouton ennemi");
+                    Assert.IsFalse(_app.Session.Run.Combat.Snapshot().Hand.Any(c => c.Uid == attack.Uid), champion + " : la carte n'a pas été jouée");
+                    Assert.IsNull(_app.LiftedUid);
+                }
+                Object.DestroyImmediate(_app.gameObject);
+                _app = null;
+            }
+        }
+
+        [Test]
+        public void EachChampionShowsItsOwnMechanic()
+        {
+            var expected = new Dictionary<string, string>
+            {
+                ["rasp"] = "FeedbackLabel", ["bodge"] = "Cards this turn", ["keena"] = "Choir", ["lathe"] = "Machine", ["rally"] = "Crowd", ["mend"] = "Chain",
+            };
+            foreach (string champion in ChampionIds())
+            {
+                _app = GameApp.Create(new MemoryStore(), false);
+                _app.StartForTest(champion, SafeVoice);
+                Assert.IsTrue(Click("door:"));
+                bool feedback = _app.Content.GetComponentsInChildren<Transform>().Any(t => t.name == "FeedbackLabel");
+                var texts = _app.Content.GetComponentsInChildren<Text>().Select(t => t.text).ToList();
+                if (champion == "rasp") Assert.IsTrue(feedback, "Rasp sans jauge Feedback");
+                else
+                {
+                    Assert.IsFalse(feedback, champion + " affiche la jauge de Rasp");
+                    Assert.IsTrue(texts.Any(t => t.Contains(expected[champion])), champion + " sans son panneau (" + expected[champion] + ")");
+                }
+                Object.DestroyImmediate(_app.gameObject);
+                _app = null;
+            }
+        }
+
+        [Test]
         public void IntroAdvancesByTapAndLeavesToTheMenu()
         {
             var store = new MemoryStore();
