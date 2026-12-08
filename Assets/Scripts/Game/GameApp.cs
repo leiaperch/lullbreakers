@@ -79,6 +79,7 @@ namespace Lullbreakers.Game
             if (withCamera)
             {
                 var cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
+                _sound = !_store.SoundOff;
                 AudioListener.volume = _sound ? 1f : 0f;
                 cam.transform.SetParent(transform, false);
                 cam.clearFlags = CameraClearFlags.SolidColor;
@@ -333,7 +334,7 @@ namespace Lullbreakers.Game
             brand.anchoredPosition = new Vector2(12f * K, -9f * K);
             var stageText = Txt(bar, StageText(), 13.6f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 193f, 14f, 98f, 17f, -1f);
             stageText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var toggle = Ui.Button(bar, "sound", _sound ? "Sound: on" : "Sound: off", () => { _sound = !_sound; AudioListener.volume = _sound ? 1f : 0f; Render(); }, size: 26, height: 40f * K);
+            var toggle = Ui.Button(bar, "sound", _sound ? "Sound: on" : "Sound: off", () => { _sound = !_sound; _store.SoundOff = !_sound; AudioListener.volume = _sound ? 1f : 0f; Render(); }, size: 26, height: 40f * K);
             var tr = (RectTransform)toggle.transform;
             tr.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             tr.anchorMin = tr.anchorMax = new Vector2(0f, 1f);

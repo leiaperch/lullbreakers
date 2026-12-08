@@ -28,6 +28,7 @@ namespace Lullbreakers.EditorTools
             public int Runs { get; set; }
             public int Wins { get; set; }
             public bool IntroSeen { get; set; }
+            public bool SoundOff { get; set; }
             public string LastChampion { get; set; } = "";
         }
 
