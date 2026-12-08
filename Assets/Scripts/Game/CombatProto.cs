@@ -279,6 +279,7 @@ namespace Lullbreakers.Game
             }
             var amp = Fill(root, "Amp", 262f, 218f - TopPx, 112f, 125f, AmpFill);
             Ink(amp.gameObject, 2.4f, 3f);
+            if (BuildChampionPanel(amp, snap)) return;
             var dial = Box(amp, "Dial", 9f, 11f, 95f, 40f);
             var dialImg = dial.gameObject.AddComponent<Image>();
             dialImg.sprite = Zine.Dial;
