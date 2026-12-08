@@ -66,6 +66,32 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Un combat par champion : le panneau de mécanique de chacun (combat-panneau-id.png).</summary>
+        public static void CapturePanels()
+        {
+            Directory.CreateDirectory(OutDir);
+            try
+            {
+                foreach (string champion in Lullbreakers.Engine.Cards.Champions.Keys)
+                {
+                    var app = GameApp.Create(new MemoryStore());
+                    app.StartForTest(champion, 400);
+                    Click(app, "door:");
+                    Write(app, "combat-panneau-" + champion);
+                    Object.DestroyImmediate(app.gameObject);
+                }
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                EditorApplication.Exit(0);
+            }
+        }
+
         private static void PlayAndCapture(GameApp app)
         {
             var seen = new System.Collections.Generic.Dictionary<string, int>();
