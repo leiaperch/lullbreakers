@@ -204,6 +204,7 @@ namespace Lullbreakers.Game
             Ui.Size(hint, h: 70f, flexH: 0f);
             var button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel.GetComponent<Graphic>();
+            button.targetGraphic.raycastTarget = true;
             int i = index;
             button.onClick.AddListener(() => Act(() => _s.ChooseDoor(i)));
         }

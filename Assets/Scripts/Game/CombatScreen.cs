@@ -81,6 +81,7 @@ namespace Lullbreakers.Game
             if (onClick == null) return;
             var button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel.GetComponent<Graphic>();
+            button.targetGraphic.raycastTarget = true;
             button.onClick.AddListener(() => onClick());
         }
 

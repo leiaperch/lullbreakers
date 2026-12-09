@@ -44,6 +44,31 @@ namespace Lullbreakers.Game.Tests
             return true;
         }
 
+        /// <summary>
+        /// Simule le tap : prend le dernier graphique raycastable (ordre de dessin) dont le rectangle contient le centre
+        /// de l'objet, remonte à son bouton et le presse. Un bouton dont le graphique n'est pas raycastable n'est pas atteint.
+        /// </summary>
+        private bool TapCenterOf(string name)
+        {
+            var target = _app.Content.GetComponentsInChildren<RectTransform>(false).FirstOrDefault(r => r.name == name);
+            if (target == null) return false;
+            var corners = new Vector3[4];
+            target.GetWorldCorners(corners);
+            Vector2 center = (corners[0] + corners[2]) * 0.5f;
+            var hit = _app.Content.GetComponentsInChildren<Graphic>(false)
+                .Where(g => g.raycastTarget && g.enabled)
+                .LastOrDefault(g =>
+                {
+                    var c = new Vector3[4];
+                    g.rectTransform.GetWorldCorners(c);
+                    return center.x >= c[0].x && center.x <= c[2].x && center.y >= c[0].y && center.y <= c[2].y;
+                });
+            var button = hit == null ? null : hit.GetComponentInParent<Button>();
+            if (button == null || button.name != name) return false;
+            button.onClick.Invoke();
+            return true;
+        }
+
         private void PlayCombatStep()
         {
             if (Click("choice:")) return;
@@ -158,7 +183,7 @@ namespace Lullbreakers.Game.Tests
                 {
                     Assert.IsTrue(ClickExact("card:" + attack.Uid));
                     Assert.AreEqual(attack.Uid, _app.LiftedUid, champion);
-                    Assert.IsTrue(ClickExact("enemy:" + snap.Enemies[0].Uid), champion + " : pas de bouton ennemi");
+                    Assert.IsTrue(TapCenterOf("enemy:" + snap.Enemies[0].Uid), champion + " : le tap au centre de l'affiche n'atteint pas son bouton");
                     Assert.IsFalse(_app.Session.Run.Combat.Snapshot().Hand.Any(c => c.Uid == attack.Uid), champion + " : la carte n'a pas été jouée");
                     Assert.IsNull(_app.LiftedUid);
                 }

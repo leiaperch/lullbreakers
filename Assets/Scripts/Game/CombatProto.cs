@@ -213,6 +213,7 @@ namespace Lullbreakers.Game
             if (status.Length > 0) Txt(poster, status, 10f, Zine.Marker, Cream, TextAnchor.LowerLeft, 10f, 80f, w - 20f, 14f);
             var button = poster.gameObject.AddComponent<Button>();
             button.targetGraphic = poster.GetComponent<Graphic>();
+            button.targetGraphic.raycastTarget = true;
             button.onClick.AddListener(() => OnEnemy(e.Uid));
         }
 
