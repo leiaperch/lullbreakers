@@ -30,6 +30,51 @@ namespace Lullbreakers.EditorTools
             public bool IntroSeen { get; set; }
             public bool SoundOff { get; set; }
             public string LastChampion { get; set; } = "";
+            public float MusicVolume { get; set; } = 1f;
+            public float EffectsVolume { get; set; } = 1f;
+            public bool Vibration { get; set; } = true;
+            public bool ReduceMotion { get; set; }
+        }
+
+        public static void CaptureMend()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("mend", 400);
+                Click(app, "door:");
+                Write(app, "mend-hand");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
+        public static void CaptureSettings()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                Click(app, "champion:rasp");
+                app.ShowDebugMenuForTest();
+                app.OpenSettings();
+                Write(app, "settings");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
         }
 
         public static void Capture()

@@ -63,6 +63,7 @@ namespace Lullbreakers.Game
             var go = new GameObject("Lullbreakers");
             var app = go.AddComponent<GameApp>();
             app._store = store;
+            Levels.Apply(store);
             app.Build(withCamera);
             if (withCamera && Application.isPlaying)
             {
@@ -71,6 +72,7 @@ namespace Lullbreakers.Game
             }
             app.Render();
             if (app._view == View.Loading) app.StartLoading();
+            if (withCamera && Application.isPlaying) GameServices.Start();
             return app;
         }
 
@@ -143,6 +145,7 @@ namespace Lullbreakers.Game
         private void OnHeard(GameEvent e)
         {
             Hear(e);
+            if (e.Type == "victory" || e.Type == "defeat") Haptics.Pulse();
             if (_band == null || !_band.Live) return;
             switch (e.Type)
             {
@@ -335,18 +338,18 @@ namespace Lullbreakers.Game
             brand.anchoredPosition = new Vector2(12f * K, -9f * K);
             var stageText = Txt(bar, StageText(), 13.6f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 193f, 14f, 98f, 17f, -1f);
             stageText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var toggle = Ui.Button(bar, "sound", _sound ? "Sound: on" : "Sound: off", () => { _sound = !_sound; _store.SoundOff = !_sound; AudioListener.volume = _sound ? 1f : 0f; Render(); }, size: 26, height: 40f * K);
+            var toggle = Ui.Button(bar, "settings", "Settings", OpenSettings, size: 26, height: 44f * K);
             var tr = (RectTransform)toggle.transform;
             tr.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             tr.anchorMin = tr.anchorMax = new Vector2(0f, 1f);
             tr.pivot = new Vector2(0.5f, 0.5f);
-            tr.sizeDelta = new Vector2(82f * K, 40f * K);
+            tr.sizeDelta = new Vector2(82f * K, 44f * K);
             tr.anchoredPosition = new Vector2((297f + 41f) * K, -22f * K);
             var tl = toggle.GetComponentInChildren<Text>();
             tl.font = Ui.Font;
             tl.fontStyle = FontStyle.Normal;
             tl.fontSize = Mathf.RoundToInt(12.48f * K);
-            tl.text = _sound ? "Sound: on" : "Sound: off";
+            tl.text = "Settings";
         }
 
         // ---- menu et aide ---------------------------------------------------

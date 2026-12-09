@@ -28,7 +28,7 @@ namespace Lullbreakers.Game
                 _source.playOnAwake = false;
                 _source.spatialBlend = 0f;
             }
-            _source.PlayOneShot(clip, volume);
+            _source.PlayOneShot(clip, volume * Levels.Effects);
         }
 
         private static AudioClip Make(string name, float seconds, System.Func<float, float, float> sample)

@@ -487,7 +487,7 @@ namespace Lullbreakers.Game
             name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
             name.pivot = new Vector2(0f, 1f);
             name.anchoredPosition = new Vector2(5f * K, -5f * K);
-            var art = Photo(slot, Art.Card(v.Id, _s.Champion), 5f, 21f, 58f, 38f, v.Playable ? Color.white : Dimmed);
+            var art = Photo(slot, Art.Card(v.Id, _s.Champion), 5f, 21f, 58f, IsMend() ? 27f : 38f, v.Playable ? Color.white : Dimmed);
             Ink(art.gameObject, 1.6f, 0f);
             var cost = Box(slot, "Cost", 5f, 61f, 28f, 32f);
             var disc = cost.gameObject.AddComponent<Image>();
@@ -502,6 +502,57 @@ namespace Lullbreakers.Game
             drag.PlayLine = -(433f - TopPx) * K;
             drag.EnemiesLayer = _enemiesLayer;
             drag.Released = (inZone, enemy) => OnCardDropped(v, inZone, enemy);
+            ChainTags(slot, v.Id, false);
+        }
+
+        /// <summary>
+        /// Mend : la voix de la carte (Clean pleine, Scream noire, Any grisée) et ce qu'elle ferait à la Chain, sous l'image à côté du coût ;
+        /// forme courte sur l'éventail, texte entier sur la carte soulevée, comme `cardChainExtra` du proto.
+        /// </summary>
+        private bool IsMend() => _s.Champion == "mend";
+
+        private void ChainTags(RectTransform card, string id, bool lifted)
+        {
+            if (!IsMend()) return;
+            var champion = _s.Run.Combat.Snapshot().Champion;
+            if (!Cards.ById.TryGetValue(id, out var def)) return;
+            int before = System.Convert.ToInt32(champion["chain"]);
+            var preview = MendChampion.PreviewChain(champion, id);
+            string voice = def.Voice == null ? null : def.Voice == MendVoice.Any ? "ANY" : def.Voice == MendVoice.Scream ? "SCREAM" : "CLEAN";
+            string effect = ChainEffect(preview, before, lifted);
+            float px = lifted ? 11f : 6.6f, h = lifted ? 20f : 12f, x = lifted ? 40f : 5f, y = lifted ? 226f : 49f;
+            if (voice != null)
+            {
+                float w = lifted ? 62f : 26f;
+                var tag = Box(card, "voice", x, y, w, h);
+                var fill = tag.gameObject.AddComponent<Image>();
+                bool scream = def.Voice == MendVoice.Scream;
+                fill.color = scream ? Pal.Ink : def.Voice == MendVoice.Any ? Cream2 : Cream;
+                fill.raycastTarget = false;
+                Ink(tag.gameObject, lifted ? 1.6f : 1f, 0f);
+                Txt(tag, voice, px, Ui.Font, scream ? Cream : Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, w, h);
+                x += w + (lifted ? 4f : 2f);
+            }
+            if (effect.Length == 0) return;
+            float ew = lifted ? 112f : 23f;
+            var chip = Box(card, "chain-effect", x, y, ew, h);
+            var back = chip.gameObject.AddComponent<Image>();
+            back.color = Cream;
+            back.raycastTarget = false;
+            Ink(chip.gameObject, lifted ? 1.6f : 1f, 0f);
+            Txt(chip, effect, px, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, ew, h);
+        }
+
+        private static string ChainEffect(ChainPreview p, int before, bool full)
+        {
+            switch (p.Kind)
+            {
+                case "start": return full ? "STARTS CHAIN" : "START";
+                case "break": return full ? "BREAKS CHAIN" : "BREAK";
+                case "breakdown": return full ? $"BREAKDOWN ×{p.Multiplier}" : $"BD ×{p.Multiplier}";
+                case "up": return p.Chain > before ? (full ? $"CHAIN +{p.Chain - before}" : $"+{p.Chain - before}") : (full ? "CHAIN FULL" : "FULL");
+                default: return "";
+            }
         }
 
         private void OnCardDropped(CardView v, bool inZone, string enemy)
@@ -544,6 +595,7 @@ namespace Lullbreakers.Game
             bg.color = Cream;
             Ink(card.gameObject, 1f, 3f);
             CardFace(card, v.Id, v.Name, TypeLine(v), CardText(v), v.Cost ?? 0);
+            ChainTags(card, v.Id, true);
             var canvas = card.gameObject.AddComponent<Canvas>();
             canvas.overrideSorting = true;
             canvas.sortingOrder = 5;

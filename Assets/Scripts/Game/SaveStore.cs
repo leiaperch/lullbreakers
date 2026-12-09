@@ -14,6 +14,14 @@ namespace Lullbreakers.Game
         /// <summary>Faux par défaut : le son est allumé au premier lancement.</summary>
         bool SoundOff { get; set; }
         string LastChampion { get; set; }
+        /// <summary>Volume de la musique, de 0 à 1 (1 par défaut).</summary>
+        float MusicVolume { get; set; }
+        /// <summary>Volume des effets, de 0 à 1 (1 par défaut).</summary>
+        float EffectsVolume { get; set; }
+        /// <summary>Vrai par défaut.</summary>
+        bool Vibration { get; set; }
+        /// <summary>Réduire les animations, en plus du réglage du système.</summary>
+        bool ReduceMotion { get; set; }
     }
 
     public sealed class PlayerPrefsStore : ISaveStore
@@ -24,6 +32,10 @@ namespace Lullbreakers.Game
         private const string IntroKey = "lullbreakers.intro";
         private const string SoundKey = "lullbreakers.soundoff";
         private const string LastChampionKey = "lullbreakers.last";
+        private const string MusicKey = "lullbreakers.music";
+        private const string EffectsKey = "lullbreakers.effects";
+        private const string VibrationOffKey = "lullbreakers.vibrationoff";
+        private const string ReduceMotionKey = "lullbreakers.reducemotion";
 
         public string Load() => PlayerPrefs.GetString(SaveKey, "");
         public void Save(string save) => PlayerPrefs.SetString(SaveKey, save);
@@ -33,6 +45,10 @@ namespace Lullbreakers.Game
         public bool IntroSeen { get => PlayerPrefs.GetInt(IntroKey, 0) == 1; set => PlayerPrefs.SetInt(IntroKey, value ? 1 : 0); }
         public bool SoundOff { get => PlayerPrefs.GetInt(SoundKey, 0) == 1; set => PlayerPrefs.SetInt(SoundKey, value ? 1 : 0); }
         public string LastChampion { get => PlayerPrefs.GetString(LastChampionKey, ""); set => PlayerPrefs.SetString(LastChampionKey, value); }
+        public float MusicVolume { get => PlayerPrefs.GetFloat(MusicKey, 1f); set => PlayerPrefs.SetFloat(MusicKey, Mathf.Clamp01(value)); }
+        public float EffectsVolume { get => PlayerPrefs.GetFloat(EffectsKey, 1f); set => PlayerPrefs.SetFloat(EffectsKey, Mathf.Clamp01(value)); }
+        public bool Vibration { get => PlayerPrefs.GetInt(VibrationOffKey, 0) == 0; set => PlayerPrefs.SetInt(VibrationOffKey, value ? 0 : 1); }
+        public bool ReduceMotion { get => PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1; set => PlayerPrefs.SetInt(ReduceMotionKey, value ? 1 : 0); }
     }
 
     public sealed class MemoryStore : ISaveStore
@@ -46,5 +62,10 @@ namespace Lullbreakers.Game
         public bool IntroSeen { get; set; }
         public bool SoundOff { get; set; }
         public string LastChampion { get; set; } = "";
+        private float _music = 1f, _effects = 1f;
+        public float MusicVolume { get => _music; set => _music = Mathf.Clamp01(value); }
+        public float EffectsVolume { get => _effects; set => _effects = Mathf.Clamp01(value); }
+        public bool Vibration { get; set; } = true;
+        public bool ReduceMotion { get; set; }
     }
 }

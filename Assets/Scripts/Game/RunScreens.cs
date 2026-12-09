@@ -398,6 +398,7 @@ namespace Lullbreakers.Game
             switch (_overlayKind)
             {
                 case OverlayDeck: DeckOverlay(); break;
+                case OverlaySettings: SettingsOverlay(); break;
                 case OverlayPiles: PilesOverlay(); break;
                 case OverlayAbandon: AbandonOverlay(); break;
                 case OverlayCut: PickerOverlay("Cut which card?", UniqueDeck(), id => Act(() => _s.Cut(id))); break;

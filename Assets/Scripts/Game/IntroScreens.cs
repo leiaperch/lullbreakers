@@ -9,15 +9,15 @@ namespace Lullbreakers.Game
     {
         private static readonly string[] IntroCaptions =
         {
-            "In the city, the speakers never stop talking.",
-            "Music is banned. Nobody has ever seen who banned it.",
-            "Bodge builds basses out of whatever the city throws away.",
-            "Rasp drowns the city's broadcasts in feedback.",
-            "Rally used to wear the guard's helmet. Now she keeps the pit on its feet.",
-            "Lathe walks into the factories on the beat, and walks the workers out.",
-            "Mend gets clans that hate each other to sing the same song.",
-            "Keena sings for the dead. The dead sing back.",
-            "Three fights. One track. Pick who plays.",
+            "The speakers on every lamppost haven't stopped talking in years.",
+            "Music is banned. Nobody can say who banned it.",
+            "Bodge builds basses from whatever the city throws out.",
+            "Rasp buries the city's broadcasts under feedback.",
+            "Rally wore the guard's helmet once. Now she hauls people back onto their feet in the pit.",
+            "Lathe walks into a factory on the beat, and the workers follow him out.",
+            "Mend gets two clans that hate each other to sing the same song.",
+            "Keena sings for the dead, and they sing back.",
+            "Three fights, one track. Pick who plays.",
         };
 
         private const string MusicPath = "Audio/intro";
@@ -126,7 +126,7 @@ namespace Lullbreakers.Game
             }
             _music.clip = _musicClip;
             _music.loop = false;
-            _music.volume = MusicVolume;
+            _music.volume = MusicVolume * Levels.Music;
             _music.time = 0f;
             _music.Play();
         }

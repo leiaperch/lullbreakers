@@ -222,7 +222,7 @@ namespace Lullbreakers.Game
             if (clip == null) return false;
             var source = NewSource("shot:" + file, loop: false);
             source.clip = clip;
-            source.volume = BusVolume;
+            source.volume = BusVolume * Levels.Music;
             source.PlayScheduled(System.Math.Max(at, AudioSettings.dspTime));
             _oneShots.Add(new OneShot { Source = source, Keep = keep, EndsAt = System.Math.Max(at, AudioSettings.dspTime) + clip.length + 0.5 });
             return true;
@@ -250,7 +250,7 @@ namespace Lullbreakers.Game
                 var layer = pair.Value;
                 float goal = wanted.TryGetValue(pair.Key, out float gain) ? gain : 0f;
                 layer.Volume = Mathf.MoveTowards(layer.Volume, goal, dt / _fade * 1.5f);
-                float volume = layer.Volume * _master * BusVolume;
+                float volume = layer.Volume * _master * BusVolume * Levels.Music;
                 foreach (var source in layer.Sources) source.volume = volume;
             }
             for (int i = _oneShots.Count - 1; i >= 0; i--)

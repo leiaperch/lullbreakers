@@ -297,6 +297,132 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void MendCardsInHandShowTheirVoiceAndWhatTheyDoToTheChain()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("mend", SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            var tags = _app.Content.GetComponentsInChildren<RectTransform>(true).Where(r => r.name == "voice" || r.name == "chain-effect").ToList();
+            Assert.IsTrue(tags.Any(t => t.name == "voice"), "une carte porte sa voix");
+            Assert.IsTrue(tags.Any(t => t.name == "chain-effect"), "une carte annonce son effet sur la Chain");
+            Assert.IsTrue(tags.All(t => t.GetComponentInChildren<Text>(true).text.Length > 0));
+        }
+
+        private Button Named(string name) => _app.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == name);
+
+        private Slider SliderNamed(string name) => _app.GetComponentsInChildren<Slider>(true).First(s => s.name == name);
+
+        [Test]
+        public void SettingsOpenFromTheTitleAndAreAppliedAndSavedAtOnce()
+        {
+            var store = new MemoryStore();
+            _app = GameApp.Create(store, false);
+            Assert.IsNotNull(Named("settings"), "le bouton Settings est dans le bandeau");
+            Named("settings").onClick.Invoke();
+            SliderNamed("music").value = 0.3f;
+            SliderNamed("effects").value = 0.6f;
+            Assert.AreEqual(0.3f, store.MusicVolume, 0.001f);
+            Assert.AreEqual(0.6f, store.EffectsVolume, 0.001f);
+            Assert.AreEqual(0.3f, Levels.Music, 0.001f);
+            Assert.AreEqual(0.6f, Levels.Effects, 0.001f);
+            Named("vibration").onClick.Invoke();
+            Assert.IsFalse(store.Vibration);
+            int pulses = Haptics.Pulses;
+            Haptics.Pulse();
+            Assert.AreEqual(pulses, Haptics.Pulses, "vibration coupée");
+            Named("reduce-motion").onClick.Invoke();
+            Assert.IsTrue(store.ReduceMotion);
+            Assert.IsTrue(Motion.Reduced, "Motion suit le réglage");
+            var restored = new MemoryStore { MusicVolume = 0.25f, ReduceMotion = true };
+            _app = GameApp.Create(restored, false);
+            Assert.AreEqual(0.25f, Levels.Music, 0.001f, "réglages relus au lancement");
+            Named("settings").onClick.Invoke();
+            Named("reduce-motion").onClick.Invoke();
+            Assert.IsFalse(Motion.Reduced);
+        }
+
+        [Test]
+        public void ErasingProgressNeedsTwoTapsAndKeepsTheSettings()
+        {
+            var store = new MemoryStore { Runs = 4, Wins = 2, LastChampion = "keena", MusicVolume = 0.4f };
+            store.Save("{\"run\":1}");
+            _app = GameApp.Create(store, false);
+            _app.OpenSettings();
+            Named("erase").onClick.Invoke();
+            Assert.AreEqual("{\"run\":1}", store.Load(), "un seul appui n'efface rien");
+            Assert.IsNull(Named("erase"));
+            Named("erase-cancel").onClick.Invoke();
+            Assert.IsNotNull(Named("erase"), "annuler désarme");
+            Named("erase").onClick.Invoke();
+            Named("erase-confirm").onClick.Invoke();
+            Assert.AreEqual("", store.Load());
+            Assert.AreEqual(0, store.Runs);
+            Assert.AreEqual(0, store.Wins);
+            Assert.AreEqual("", store.LastChampion);
+            Assert.AreEqual(0.4f, store.MusicVolume, 0.001f);
+            Assert.AreEqual("menu", _app.ScreenName);
+        }
+
+        [Test]
+        public void FakeServicesAnswerAndThePrivacyAndRestoreEntriesCallThem()
+        {
+            var consent = new FakeConsentService();
+            var purchases = new FakePurchaseService();
+            var ads = new FakeAdsService();
+            GameServices.Install(consent, ads, purchases, new NullCrashReporter());
+            try
+            {
+                _app = GameApp.Create(new MemoryStore(), false);
+                _app.OpenSettings();
+                Named("privacy").onClick.Invoke();
+                Assert.AreEqual(1, consent.PrivacyCalls);
+                Named("restore").onClick.Invoke();
+                Assert.AreEqual(1, purchases.Restores);
+                _app.ShowDebugMenuForTest();
+                _app.OpenSettings();
+                purchases.Initialize(null);
+                consent.Gather(null);
+                ads.Initialize(null);
+                Named("watch-ad").onClick.Invoke();
+                Assert.AreEqual(1, ads.Shown);
+                Assert.IsTrue(_app.Overlay.GetComponentsInChildren<Text>(true).Any(t => t.text.IndexOf("reward granted", System.StringComparison.OrdinalIgnoreCase) >= 0));
+            }
+            finally { GameServices.UseFakes(); }
+        }
+
+        [Test]
+        public void FakeServicesFollowTheContractAdsOnlyAfterConsent()
+        {
+            var ads = new FakeAdsService();
+            string failure = null;
+            ads.ShowRewarded(() => Assert.Fail("pas de pub sans chargement"), e => failure = e);
+            Assert.IsNotNull(failure);
+            var consent = new FakeConsentService();
+            GameServices.Install(consent, ads, new FakePurchaseService(), new NullCrashReporter());
+            try
+            {
+                Assert.IsFalse(consent.CanRequestAds, "pas de consentement avant le premier lancement");
+                GameServices.Start();
+                Assert.AreEqual(1, consent.GatherCalls);
+                Assert.IsTrue(ads.IsInitialized);
+                Assert.IsTrue(ads.IsLoaded);
+                bool rewarded = false;
+                ads.ShowRewarded(() => rewarded = true, e => Assert.Fail(e));
+                Assert.IsTrue(rewarded);
+                var packs = new FakePurchaseService();
+                packs.Initialize(null);
+                int coins = 0;
+                packs.Buy(CoinPacks.Medium, (c, e) => coins = c);
+                Assert.Greater(coins, 0);
+                string error = null;
+                packs.Buy("nope", (c, e) => error = e);
+                Assert.IsNotNull(error);
+                Assert.IsTrue(packs.Packs.All(p => p.Price == ""), "aucun prix codé en dur");
+            }
+            finally { GameServices.UseFakes(); }
+        }
+
+        [Test]
         public void TheDeckIsAGridOfRealCardsWithDuplicatesCounted()
         {
             _app = GameApp.Create(new MemoryStore(), false);

@@ -28,7 +28,7 @@ namespace Lullbreakers.Game
 #else
                 if (_reduced < 0) _reduced = 0;
 #endif
-                return _reduced == 1;
+                return Levels.ReduceMotion || _reduced == 1;
             }
         }
 
