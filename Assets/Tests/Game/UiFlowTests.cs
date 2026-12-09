@@ -297,6 +297,24 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void KeenaActiveNoteHeadsNeverOverlap()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("keena", SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            for (int voices = 1; voices <= 8; voices++)
+            {
+                _app.PreviewChampion(new Dictionary<string, object> { ["id"] = "keena", ["choir"] = voices, ["burnedCount"] = 0 });
+                var heads = _app.Content.GetComponentsInChildren<RectTransform>(false).Where(r => r.name == "Voice").ToList();
+                Assert.AreEqual(voices, heads.Count);
+                var rects = heads.Select(r => new Rect(r.anchoredPosition - r.sizeDelta / 2f, r.sizeDelta)).ToList();
+                for (int i = 0; i < rects.Count; i++)
+                    for (int j = i + 1; j < rects.Count; j++)
+                        Assert.IsFalse(rects[i].Overlaps(rects[j]), $"{voices} voix : les têtes {i} et {j} se recouvrent");
+            }
+        }
+
+        [Test]
         public void EachChampionShowsItsOwnMechanic()
         {
             var expected = new Dictionary<string, string>

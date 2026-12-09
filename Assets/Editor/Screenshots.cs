@@ -103,6 +103,8 @@ namespace Lullbreakers.EditorTools
                 Click(app, "door:");
                 app.PreviewChampion(new System.Collections.Generic.Dictionary<string, object> { ["id"] = "keena", ["choir"] = 5, ["burnedCount"] = 2 });
                 Write(app, "keena-choir");
+                app.PreviewChampion(new System.Collections.Generic.Dictionary<string, object> { ["id"] = "keena", ["choir"] = 8, ["burnedCount"] = 2 });
+                Write(app, "keena-choir-8");
                 Debug.Log("[Screenshots] fait");
             }
             catch (System.Exception e)

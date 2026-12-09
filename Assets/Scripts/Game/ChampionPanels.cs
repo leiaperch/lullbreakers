@@ -56,10 +56,10 @@ namespace Lullbreakers.Game
         /// <summary>Le Choir sur une portée : une note noire par voix en accord, les voix brûlées en contour barré.</summary>
         private void KeenaPanel(Transform amp, IReadOnlyDictionary<string, object> c)
         {
-            const int shownMax = 8;
-            const float lineGap = 8f, bottom = 52f, headW = 10f, headH = 7.5f;
+            const int shownMax = 8, burnedMax = 4;
+            const float lineGap = 8f, bottom = 52f, headW = 8f, headH = 6.5f, spacing = 8.2f;
             int choir = Int(c, "choir"), burned = Int(c, "burnedCount");
-            int shown = Mathf.Min(choir, shownMax), burnedShown = Mathf.Min(burned, shownMax);
+            int shown = Mathf.Min(choir, shownMax), burnedShown = Mathf.Min(burned, burnedMax);
             int fresh = choir > _keenaChoir ? choir - _keenaChoir : 0;
             _keenaChoir = choir;
             var strip = Sheet(amp, "Staff", 4f, 4f, PanelW - 8f, 66f, Cream, 0f, true, true, 1.5f, 91);
@@ -67,27 +67,19 @@ namespace Lullbreakers.Game
                 Fill(strip, "Line", 4f, bottom - l * lineGap - 0.6f + 4f, PanelW - 16f, 1.3f, Pal.Ink, l % 2 == 0 ? 0.3f : -0.3f);
             float stepH = lineGap / 2f;
             Func<int, float, float> y = (step, _) => bottom + 4f - step * stepH;
-            DrawChord(strip, "Voice", shown, 34f, true, fresh, y, headW, headH, stepH);
-            DrawChord(strip, "Burnt", burnedShown, 78f, false, 0, y, headW, headH, stepH);
+            DrawNotes(strip, "Voice", shown, 11f, spacing, true, fresh, y, headW, headH);
+            DrawNotes(strip, "Burnt", burnedShown, 79f, 7.5f, false, 0, y, 7f, 6f);
             FitOneLine(PanelLine(amp, $"Choir {choir}", 74f, 18f, 14f, Zine.Marker), 8);
             PanelLine(amp, $"Burned {burned}", 96f, 16f);
         }
 
-        private static void DrawChord(Transform strip, string name, int count, float cx, bool active, int fresh, Func<int, float, float> y, float headW, float headH, float stepH)
+        /// <summary>Les notes se posent en arpège, chacune à droite de la précédente : deux notes voisines dans la portée sont toujours à registres éloignés, aucune ne recouvre l'autre.</summary>
+        private static void DrawNotes(Transform strip, string name, int count, float x0, float spacing, bool active, int fresh, Func<int, float, float> y, float headW, float headH)
         {
-            if (count <= 0) return;
-            int low = int.MaxValue, high = int.MinValue;
-            for (int i = 0; i < count; i++) { int st = NoteStep(i); low = Mathf.Min(low, st); high = Mathf.Max(high, st); }
-            if (active)
-            {
-                float top = Mathf.Max(2f, y(high, 0f) - 11f);
-                Fill(strip, "Stem", cx + headW / 2f - 1f, top, 1.6f, y(low, 0f) - top, Pal.Ink);
-            }
             for (int i = 0; i < count; i++)
             {
-                int st = NoteStep(i);
-                float dx = st % 2 == 0 ? 0f : -headW * 0.9f, cy = y(st, 0f);
-                var note = Box(strip, name, cx + dx - headW / 2f, cy - headH / 2f, headW, headH, 0f);
+                float cx = x0 + i * spacing, cy = y(NoteStep(i), 0f);
+                var note = Box(strip, name, cx - headW / 2f, cy - headH / 2f, headW, headH, 0f);
                 var img = note.gameObject.AddComponent<Image>();
                 img.raycastTarget = false;
                 img.sprite = active ? NoteArt.Solid : NoteArt.Ring;
