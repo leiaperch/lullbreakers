@@ -16,6 +16,7 @@ namespace Lullbreakers.Game.Tests
         private const int MaxPlaysPerTurn = 12;
         private GameApp _app;
         private int _plays;
+        private string _lastHit;
 
         [TearDown]
         public void TearDown()
@@ -50,6 +51,8 @@ namespace Lullbreakers.Game.Tests
         /// </summary>
         private bool TapCenterOf(string name)
         {
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)_app.Content);
             var target = _app.Content.GetComponentsInChildren<RectTransform>(false).FirstOrDefault(r => r.name == name);
             if (target == null) return false;
             var corners = new Vector3[4];
@@ -64,6 +67,7 @@ namespace Lullbreakers.Game.Tests
                     return center.x >= c[0].x && center.x <= c[2].x && center.y >= c[0].y && center.y <= c[2].y;
                 });
             var button = hit == null ? null : hit.GetComponentInParent<Button>();
+            _lastHit = hit == null ? "aucun graphique" : hit.name + " (bouton " + (button == null ? "aucun" : button.name) + ")";
             if (button == null || button.name != name) return false;
             button.onClick.Invoke();
             return true;
@@ -224,6 +228,18 @@ namespace Lullbreakers.Game.Tests
                 Step(ref fence);
             }
             Assert.Fail("aucun combat à plusieurs ennemis atteint");
+        }
+
+        [Test]
+        public void RestAtTheCampfireRespondsToATapWithoutGold()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest(ChampionIds().First(), SafeVoice);
+            int fence = 0;
+            for (int i = 0; i < MaxClicks && _app.ScreenName != "campfire"; i++) Step(ref fence);
+            Assert.AreEqual("campfire", _app.ScreenName);
+            Assert.IsTrue(TapCenterOf("rest"), "le tap au centre de Rest n'atteint pas son bouton : " + _lastHit);
+            Assert.IsTrue(_app.Session.Run.CampfireDone, "Rest n'a pas été pris");
         }
 
         [Test]
