@@ -47,6 +47,8 @@ namespace Lullbreakers.Game
         private const float DoorTall = 360f;
         private const float StepRise = 0.082f;
         private const float BaseRise = 0.07f;
+        /// <summary>Hauteur maximale du point « on est ici » : en dessous du pied des portes, qu'il ne doit jamais couvrir.</summary>
+        private const float HereCeiling = 0.47f;
 
         /// <summary>
         /// La route : un chemin à points qui monte sur la rue du quartier. Les carrefours franchis sont des points à icône, le carrefour
@@ -68,7 +70,7 @@ namespace Lullbreakers.Game
             Ui.Size(route, flexH: 1f);
             int cleared = run.Path.Count;
             var spots = new List<Vector2>();
-            for (int i = 0; i <= cleared; i++) spots.Add(RoutePx(RoutePoint(i)));
+            for (int i = 0; i <= cleared; i++) spots.Add(RoutePx(RoutePoint(i, run.Config.CrossroadsPerDistrict)));
             var trail = new List<Vector2> { spots[0] + new Vector2(-70f, -150f) };
             trail.AddRange(spots);
             var here = spots[cleared];
@@ -98,12 +100,30 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Position (0 à 1, depuis le bas) du carrefour d'indice i : une sinusoïde qui serpente.</summary>
-        private static Vector2 RoutePoint(int i) => new Vector2(0.5f + 0.26f * Mathf.Sin(i * 1.25f), BaseRise + i * StepRise);
+        private static Vector2 RoutePoint(int i, int crossroads)
+        {
+            float rise = Mathf.Min(StepRise, (HereCeiling - BaseRise) / Mathf.Max(1, crossroads));
+            return new Vector2(0.5f + 0.26f * Mathf.Sin(i * 1.25f), BaseRise + i * rise);
+        }
+
+        /// <summary>Vrai quand le point « on est ici » de chaque carrefour reste sous le pied des portes (2 ou 3 embranchements).</summary>
+        public static bool RouteClearsDoors(int crossroads)
+        {
+            float hereHalf = (NodeSize + 30f + 14f) / 2f;
+            for (int i = 0; i <= crossroads; i++)
+            {
+                float top = RoutePx(RoutePoint(i, crossroads)).y + hereHalf;
+                for (int count = 2; count <= 3; count++)
+                    for (int d = 0; d < count; d++)
+                        if (top > RoutePx(DoorPoint(d, count)).y - DoorTall / 2f) return false;
+            }
+            return true;
+        }
 
         private static Vector2 DoorPoint(int index, int count)
         {
             float x = count == 2 ? (index == 0 ? 0.27f : 0.73f) : 0.19f + 0.31f * index;
-            return new Vector2(x, 0.62f + (index % 2 == 0 ? 0f : 0.04f));
+            return new Vector2(x, 0.69f + (index % 2 == 0 ? 0f : 0.03f));
         }
 
         private static void PlaceAt(RectTransform rt, Vector2 normalized, float w, float h)
@@ -420,17 +440,50 @@ namespace Lullbreakers.Game
             CloseButton(window);
         }
 
+        private const int DeckColumns = 2;
+        private const float DeckCardScale = 0.72f, DeckCardGap = 24f;
+
+        /// <summary>Le deck en grille de vraies cartes de combat, deux par rangée ; un doublon se lit « x2 » en coin.</summary>
         private void DeckOverlay()
         {
             var window = Window($"Deck  ({_s.Run.Deck.Count} cards)");
-            var list = Ui.Scroll(window, "Items", true, 8f);
+            var list = Ui.Scroll(window, "Items", true, DeckCardGap);
             Ui.Size(list.parent.parent, flexH: 1f);
-            foreach (var group in _s.Run.Deck.GroupBy(c => c.Id).OrderBy(g => g.First().Name))
+            var groups = _s.Run.Deck.GroupBy(c => c.Id).OrderBy(g => Cards.ById[g.Key].Cost).ThenBy(g => g.First().Name).ToList();
+            for (int i = 0; i < groups.Count; i += DeckColumns)
             {
-                var d = Cards.ById[group.Key];
-                Ui.Label(list, $"{d.Name}  x{group.Count()}   cost {d.Cost}\n{d.Text}", Ui.Small, Pal.Ink);
+                var row = Ui.Node(list, "Row");
+                var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+                layout.spacing = DeckCardGap;
+                layout.childAlignment = TextAnchor.UpperCenter;
+                layout.childForceExpandWidth = false;
+                layout.childForceExpandHeight = false;
+                layout.childControlWidth = true;
+                layout.childControlHeight = true;
+                for (int j = i; j < Mathf.Min(i + DeckColumns, groups.Count); j++) DeckCard(row, groups[j].Key, groups[j].Count());
             }
             CloseButton(window);
+        }
+
+        private void DeckCard(Transform row, string id, int count)
+        {
+            var d = Cards.ById[id];
+            float w = LiftW * K * DeckCardScale, h = LiftH * K * DeckCardScale;
+            var cell = Ui.Node(row, "deck:" + id);
+            var size = cell.gameObject.AddComponent<LayoutElement>();
+            size.preferredWidth = w;
+            size.preferredHeight = h;
+            var card = Box(cell, "Card", 0f, 0f, LiftW, LiftH);
+            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0f, 1f);
+            card.anchoredPosition = Vector2.zero;
+            card.localScale = new Vector3(DeckCardScale, DeckCardScale, 1f);
+            card.gameObject.AddComponent<Image>().color = Cream;
+            Ink(card.gameObject, 1f, 3f);
+            string type = d.AllyVoice.HasValue ? $"{d.Type}, Voice {d.AllyVoice}" : $"{d.Type}";
+            CardFace(card, id, d.Name, type, d.Text, d.Cost);
+            if (count < 2) return;
+            var badge = Fill(card, "Count", LiftW - 52f, LiftH - 36f, 46f, 30f, Pal.Ink, 4f);
+            Txt(badge, $"x{count}", 18f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, 46f, 30f);
         }
 
         private void PilesOverlay()

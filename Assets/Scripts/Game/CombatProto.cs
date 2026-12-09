@@ -98,8 +98,16 @@ namespace Lullbreakers.Game
         private static Image Photo(Transform parent, Sprite sprite, float x, float y, float w, float h, Color tint)
         {
             var rt = Fill(parent, "Photo", x, y, w, h, new Color32(0x26, 0x26, 0x2A, 255));
-            rt.gameObject.AddComponent<RectMask2D>();
+            rt.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             var img = Ui.Cover(rt, sprite, tint);
+            if (img == null) return null;
+            var fit = img.GetComponent<AspectRatioFitter>();
+            if (fit != null) Object.DestroyImmediate(fit);
+            float scale = Mathf.Max(w / sprite.rect.width, h / sprite.rect.height) * K;
+            var art = img.rectTransform;
+            art.anchorMin = art.anchorMax = art.pivot = new Vector2(0.5f, 0.5f);
+            art.anchoredPosition = Vector2.zero;
+            art.sizeDelta = new Vector2(sprite.rect.width * scale, sprite.rect.height * scale);
             return img;
         }
 
@@ -131,6 +139,8 @@ namespace Lullbreakers.Game
             BuildDock(root, snap);
             _toastLayer = Layer(root, "Toast");
             BuildToast(_toastLayer);
+            _bubbleLayer = Layer(root, "Speech");
+            BuildBubble(_bubbleLayer, snap);
             if (snap.State == ChoosingState) BuildChoice(snap.Choice);
         }
 
@@ -165,6 +175,11 @@ namespace Lullbreakers.Game
             BuildEnemies(_enemiesLayer, snap);
             BuildHand(_handLayer, snap, reuse: true);
             BuildToast(_toastLayer);
+            if (_bubbleLayer != null)
+            {
+                Clear(_bubbleLayer);
+                BuildBubble(_bubbleLayer, snap);
+            }
         }
 
         // ---- ennemis ---------------------------------------------------------
@@ -501,6 +516,26 @@ namespace Lullbreakers.Game
             RefreshSelection();
         }
 
+        /// <summary>Dessin d'une carte de 225 x 260 px CSS : nom en lettres découpées, image, type, texte, coût.</summary>
+        private void CardFace(RectTransform card, string id, string title, string typeLine, string text, int cost)
+        {
+            var name = Ui.Ransom(card, title, Mathf.RoundToInt(15f * K), (LiftW - 10f) * K, 2f);
+            name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
+            name.pivot = new Vector2(0f, 1f);
+            name.anchoredPosition = new Vector2(5f * K, -5f * K);
+            var art = Photo(card, Art.Card(id, _s.Champion), 5f, 33f, 215f, 143f, Color.white);
+            Ink(art.gameObject, 1.6f, 0f);
+            Txt(card, typeLine.ToUpperInvariant(), 11.52f, Ui.Font, new Color32(0x26, 0x26, 0x2A, 255), TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
+            var body = Txt(card, text, 13.12f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 5f, 190f, 215f, 33f);
+            body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var disc0 = Box(card, "Cost", 5f, 223f, 28f, 32f);
+            var disc = disc0.gameObject.AddComponent<Image>();
+            disc.sprite = Ui.DiscSprite;
+            disc.color = Pal.Ink;
+            disc.raycastTarget = false;
+            Txt(disc0, cost.ToString(), 16.8f, Ui.Display, Cream, TextAnchor.MiddleCenter, 0f, 0f, 28f, 30f);
+        }
+
         private RectTransform LiftedCard(Transform root, CardView v, Snapshot snap)
         {
             const float w = LiftW, h = LiftH;
@@ -508,21 +543,7 @@ namespace Lullbreakers.Game
             var bg = card.gameObject.AddComponent<Image>();
             bg.color = Cream;
             Ink(card.gameObject, 1f, 3f);
-            var name = Ui.Ransom(card, v.Name, Mathf.RoundToInt(15f * K), (w - 10f) * K, 2f);
-            name.anchorMin = name.anchorMax = new Vector2(0f, 1f);
-            name.pivot = new Vector2(0f, 1f);
-            name.anchoredPosition = new Vector2(5f * K, -5f * K);
-            var art = Photo(card, Art.Card(v.Id, _s.Champion), 5f, 33f, 215f, 143f, Color.white);
-            Ink(art.gameObject, 1.6f, 0f);
-            Txt(card, TypeLine(v).ToUpperInvariant(), 11.52f, Ui.Font, new Color32(0x26, 0x26, 0x2A, 255), TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
-            var body = Txt(card, CardText(v), 13.12f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 5f, 190f, 215f, 33f);
-            body.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var cost = Box(card, "Cost", 5f, 223f, 28f, 32f);
-            var disc = cost.gameObject.AddComponent<Image>();
-            disc.sprite = Ui.DiscSprite;
-            disc.color = Pal.Ink;
-            disc.raycastTarget = false;
-            Txt(cost, v.Cost.ToString(), 16.8f, Ui.Display, Cream, TextAnchor.MiddleCenter, 0f, 0f, 28f, 30f);
+            CardFace(card, v.Id, v.Name, TypeLine(v), CardText(v), v.Cost ?? 0);
             var canvas = card.gameObject.AddComponent<Canvas>();
             canvas.overrideSorting = true;
             canvas.sortingOrder = 5;

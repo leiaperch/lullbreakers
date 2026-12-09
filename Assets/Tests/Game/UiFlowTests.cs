@@ -260,6 +260,56 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void ASpokenLineShowsATapeBubbleNamingTheSpeaker()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("rasp", SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            Assert.IsTrue(_app.SayForTest("rasp_start"));
+            Assert.AreEqual("rasp", _app.Spoken.Speaker);
+            var bubble = _app.Content.GetComponentsInChildren<RectTransform>(false).First(r => r.name == "Bubble");
+            StringAssert.StartsWith("<b>RASP:</b> ", bubble.GetComponentInChildren<Text>().text);
+            var enemy = _app.Session.Run.Combat.Snapshot().Enemies[0];
+            Assert.IsTrue(_app.SayForTest("recruit_attack", enemy.Uid));
+            Assert.AreEqual("recruit", _app.Spoken.Speaker);
+            Assert.AreEqual(1, _app.Content.GetComponentsInChildren<RectTransform>(false).Count(r => r.name == "Bubble"), "une seule bulle à la fois");
+        }
+
+        [Test]
+        public void VoiceLinesFollowTheEventAndNeverLetAChampionSpeakForAnother()
+        {
+            var ctx = new SpeechContext { Champion = "rasp" };
+            Assert.AreEqual("rasp_win", VoiceLines.GroupFor(new GameEvent { Type = "victory" }, ctx));
+            Assert.IsNull(VoiceLines.GroupFor(new GameEvent { Type = "requiem" }, ctx), "le Requiem est celui de Keena");
+            ctx.Champion = "keena";
+            Assert.AreEqual("keena_requiem", VoiceLines.GroupFor(new GameEvent { Type = "requiem" }, ctx));
+            ctx.Enemies["e1"] = "bailiff";
+            Assert.AreEqual("keena_vs_bailiff", VoiceLines.GroupFor(new GameEvent { Type = "combatStart" }, ctx));
+            Assert.AreEqual("bailiff_start_keena", VoiceLines.FollowUp("keena_vs_bailiff", ctx));
+            Assert.IsTrue(VoiceLines.Variants("rasp_start", "rasp").Count >= 3);
+            Assert.IsTrue(VoiceLines.Rules.Keys.All(g => VoiceLines.Variants(g, "rasp").Count > 0 || g.StartsWith("rasp_") == false), "chaque groupe a des répliques");
+        }
+
+        [Test]
+        public void TheHerePointNeverCoversTheDoorsWhateverTheCrossroad()
+        {
+            foreach (int crossroads in new[] { 5, 8, 10 }) Assert.IsTrue(GameApp.RouteClearsDoors(crossroads), $"{crossroads} carrefours");
+        }
+
+        [Test]
+        public void TheDeckIsAGridOfRealCardsWithDuplicatesCounted()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("rasp", SafeVoice);
+            _app.OpenDeckForTest();
+            var cells = _app.Content.GetComponentsInChildren<RectTransform>(true).Concat(_app.Overlay.GetComponentsInChildren<RectTransform>(true)).Where(r => r.name.StartsWith("deck:")).ToList();
+            int distinct = _app.Session.Run.Deck.Select(c => c.Id).Distinct().Count();
+            Assert.AreEqual(distinct, cells.Count, "une carte par carte différente");
+            Assert.IsTrue(cells.All(c => c.GetComponentsInChildren<Image>(true).Count(i => i.name == "Photo") == 1), "chaque carte porte son image");
+            Assert.IsTrue(cells.Select(c => c.GetComponentsInChildren<Text>(true).Count(t => System.Text.RegularExpressions.Regex.IsMatch(t.text, @"^x\d+$"))).Sum() >= 1, "les doublons se lisent xN");
+        }
+
+        [Test]
         public void ACardLeavingTheMachineStaysAsAGhostInItsSlot()
         {
             Motion.ForceReduced(false);

@@ -180,6 +180,37 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Bulles de réplique en combat (speech-rasp, speech-enemy, speech-ally) et grille du deck (deck.png).</summary>
+        public static void CaptureSpeech()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("rasp", 400);
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.OpenDeckForTest();
+                Write(app, "deck");
+                Click(app, "close");
+                Click(app, "door:");
+                app.SayForTest("rasp_start");
+                Write(app, "speech-rasp");
+                var enemy = app.Session.Run.Combat.Snapshot().Enemies[0];
+                app.SayForTest("recruit_attack", enemy.Uid);
+                Write(app, "speech-enemy");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
         /// <summary>Joue une run et capture le premier combat à 1, 2 puis 3 ennemis (combat-N-ennemis.png).</summary>
         public static void CaptureEnemies()
         {

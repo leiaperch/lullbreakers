@@ -142,6 +142,7 @@ namespace Lullbreakers.Game
 
         private void OnHeard(GameEvent e)
         {
+            Hear(e);
             if (_band == null || !_band.Live) return;
             switch (e.Type)
             {

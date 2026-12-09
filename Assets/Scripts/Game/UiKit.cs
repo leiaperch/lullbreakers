@@ -184,7 +184,7 @@ namespace Lullbreakers.Game
         public static Image Cover(Transform parent, Sprite sprite, Color tint)
         {
             if (sprite == null) return null;
-            if (parent.GetComponent<RectMask2D>() == null) parent.gameObject.AddComponent<RectMask2D>();
+            if (parent.GetComponent<RectMask2D>() == null && parent.GetComponent<Mask>() == null) parent.gameObject.AddComponent<RectMask2D>();
             var rt = Node(parent, "Art");
             rt.SetAsFirstSibling();
             rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
