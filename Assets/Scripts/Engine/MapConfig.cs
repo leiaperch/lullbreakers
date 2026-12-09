@@ -81,10 +81,11 @@ namespace Lullbreakers.Engine
 
         public static MapConfig Default => new MapConfig();
 
-        /// <summary>Réglage de la version jouable : les recommandations de la spec (5 carrefours, élite aux carrefours 3 à 4, Full Rest à Voice max x 2).</summary>
+        /// <summary>Réglage de la version jouable : les recommandations de la spec (5 carrefours, élite aux carrefours 3 à 4, Full Rest à Voice max x 2) et 100 or au départ (décidé par Léïa le 2026-12-09).</summary>
         public static MapConfig Playable() => new MapConfig
         {
             CrossroadsPerDistrict = 5, EliteWindowFirst = 3, EliteWindowLast = 4, FullRestCostFactor = 2,
+            StartGold = 100,
         };
     }
 }

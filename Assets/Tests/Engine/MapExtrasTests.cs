@@ -217,6 +217,13 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
+        public void ThePlayablePresetStartsWithOneHundredGold()
+        {
+            Assert.AreEqual(100, MapConfig.Playable().StartGold);
+            Assert.AreEqual(100, new MapRun(7, "rasp", MapConfig.Playable()).Gold);
+        }
+
+        [Test]
         public void PracticeFightEndsTheRunAfterOneCombat()
         {
             var run = new MapRun(7, "rasp", MapConfig.Playable(), startVoice: SafeVoice);
