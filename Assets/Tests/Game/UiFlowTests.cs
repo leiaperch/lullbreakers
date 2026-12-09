@@ -243,6 +243,22 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void RallyCrowdIsTenPaperFiguresStandingDownOrFree()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("rally", SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            _app.PreviewChampion(new Dictionary<string, object> { ["id"] = "rally", ["crowd"] = 6, ["fallen"] = 2, ["lifts"] = 1, ["max"] = 10, ["singalong"] = false });
+            var strip = _app.Content.GetComponentsInChildren<RectTransform>(false).First(r => r.name == "Crowd");
+            var kids = strip.Cast<Transform>().Select(t => t.name).ToList();
+            Assert.AreEqual(6, kids.Count(n => n == "stand"));
+            Assert.AreEqual(2, kids.Count(n => n == "down"));
+            Assert.AreEqual(2, kids.Count(n => n == "free"));
+            Assert.AreEqual(1, strip.GetComponentsInChildren<Text>().Count(t => t.text == "X"), "un X par relevé");
+            Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>().Any(t => t.text == "Crowd 6 · down 2 · lifted 1"));
+        }
+
+        [Test]
         public void EachChampionShowsItsOwnMechanic()
         {
             var expected = new Dictionary<string, string>

@@ -92,6 +92,34 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Rally à 6 en Crowd, 2 tombées et 1 relevée (rally-crowd.png).</summary>
+        public static void CaptureRally()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("rally", 400);
+                Click(app, "door:");
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.PreviewChampion(new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["id"] = "rally", ["crowd"] = 6, ["fallen"] = 2, ["lifts"] = 1, ["max"] = 10, ["singalong"] = false,
+                });
+                Write(app, "rally-crowd");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
         /// <summary>Joue une run et capture le premier combat à 1, 2 puis 3 ennemis (combat-N-ennemis.png).</summary>
         public static void CaptureEnemies()
         {

@@ -27,7 +27,7 @@ namespace Lullbreakers.Game
         /// <summary>Dessine le panneau du champion de `snap` dans `amp` ; faux pour Rasp, qui garde l'ampli.</summary>
         private bool BuildChampionPanel(Transform amp, Snapshot snap)
         {
-            var c = snap.Champion;
+            var c = _championPreview ?? snap.Champion;
             switch (Str(c, "id"))
             {
                 case "bodge": BodgePanel(amp, c); return true;
@@ -79,18 +79,47 @@ namespace Lullbreakers.Game
             }
         }
 
+
+        private int _rallyLifts;
+        private IReadOnlyDictionary<string, object> _championPreview;
+
+        /// <summary>Captures seulement : remplace les données du panneau du champion (le moteur n'est pas touché).</summary>
+        public void PreviewChampion(IReadOnlyDictionary<string, object> data)
+        {
+            _championPreview = data;
+            Render();
+        }
+
+        /// <summary>Dix places : debout (encre), couchée (tombée, grisée) ou libre (contour). Un X rouge marque les relevés.</summary>
         private void RallyPanel(Transform amp, IReadOnlyDictionary<string, object> c)
         {
-            int crowd = Int(c, "crowd"), fallen = Int(c, "fallen"), max = Mathf.Max(1, Int(c, "max"));
-            float cell = (PanelW - 12f) / max;
+            int crowd = Int(c, "crowd"), fallen = Int(c, "fallen"), lifts = Int(c, "lifts"), max = Mathf.Max(1, Int(c, "max"));
+            int raised = lifts > _rallyLifts ? lifts - _rallyLifts : 0;
+            if (lifts < _rallyLifts) raised = 0;
+            int firstRaised = crowd - Mathf.Min(raised, crowd);
+            _rallyLifts = lifts;
+            var strip = Sheet(amp, "Crowd", 4f, 4f, PanelW - 8f, 38f, Cream, 0f, true, true, 1.5f, 77);
+            float cell = (PanelW - 16f) / max;
             for (int i = 0; i < max; i++)
             {
-                var color = i < crowd ? Pal.Accent : i < crowd + fallen ? new Color(Cream.r, Cream.g, Cream.b, 0.45f) : new Color(Cream.r, Cream.g, Cream.b, 0.12f);
-                float h = i < crowd ? 26f : i < crowd + fallen ? 10f : 6f;
-                Fill(amp, "Fig", 6f + i * cell + 1f, 40f - h, cell - 2f, h, color);
+                bool standing = i < crowd, down = !standing && i < crowd + fallen;
+                int pose = CrowdArt.PoseOf(i);
+                float cx = 8f + i * cell + cell / 2f;
+                var box = Box(strip, standing ? "stand" : down ? "down" : "free", cx - 5.5f - 4f, standing || !down ? 8f : 19f, 11f, 22f, 0f);
+                var img = box.gameObject.AddComponent<Image>();
+                img.raycastTarget = false;
+                img.sprite = standing || down ? CrowdArt.Figure(pose) : CrowdArt.Empty(pose);
+                img.color = standing ? Pal.Ink : down ? new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.45f) : new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.75f);
+                if (down)
+                {
+                    box.localRotation = Quaternion.Euler(0f, 0f, i % 2 == 0 ? -90f : 90f);
+                    box.localScale = Vector3.one * 0.7f;
+                }
+                else if (standing && i >= firstRaised && i < crowd && raised > 0) box.gameObject.AddComponent<Raise>();
+                if (standing && i < lifts) Txt(box, "X", 16f, Zine.Marker, RedInk, TextAnchor.MiddleCenter, 0f, 2f, 11f, 16f);
             }
-            PanelLine(amp, $"Crowd {crowd} · down {fallen} · lifted {Int(c, "lifts")}", 46f, 28f);
-            if (crowd > 0) PanelLine(amp, Flag(c, "singalong") ? $"Singalong: the chant hits every enemy for {crowd}" : $"The chant hits one enemy for {crowd}", 76f, 44f, 9.5f);
+            PanelLine(amp, $"Crowd {crowd} · down {fallen} · lifted {lifts}", 48f, 28f);
+            if (crowd > 0) PanelLine(amp, Flag(c, "singalong") ? $"Singalong: the chant hits every enemy for {crowd}" : $"The chant hits one enemy for {crowd}", 78f, 42f, 9.5f);
         }
 
         private void MendPanel(Transform amp, IReadOnlyDictionary<string, object> c)
