@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -47,19 +48,53 @@ namespace Lullbreakers.Game
             PanelLine(amp, $"Scraps in hand {Int(c, "scraps")}", 92f, 28f);
         }
 
+        private int _keenaChoir;
+
+        /// <summary>Hauteur d'une voix sur la portée (0 = ligne du bas, 8 = ligne du haut) : les voix paires dans le grave, les impaires à l'octave, comme keenaVoicing.js.</summary>
+        private static int NoteStep(int voice) => voice % 2 == 0 ? voice / 2 : 5 + voice / 2;
+
+        /// <summary>Le Choir sur une portée : une note noire par voix en accord, les voix brûlées en contour barré.</summary>
         private void KeenaPanel(Transform amp, IReadOnlyDictionary<string, object> c)
         {
-            int choir = Int(c, "choir");
             const int shownMax = 8;
-            int shown = Mathf.Min(choir, shownMax);
-            float bar = 9f, gap = 3f;
-            for (int i = 0; i < shown; i++)
+            const float lineGap = 8f, bottom = 52f, headW = 10f, headH = 7.5f;
+            int choir = Int(c, "choir"), burned = Int(c, "burnedCount");
+            int shown = Mathf.Min(choir, shownMax), burnedShown = Mathf.Min(burned, shownMax);
+            int fresh = choir > _keenaChoir ? choir - _keenaChoir : 0;
+            _keenaChoir = choir;
+            var strip = Sheet(amp, "Staff", 4f, 4f, PanelW - 8f, 66f, Cream, 0f, true, true, 1.5f, 91);
+            for (int l = 0; l < 5; l++)
+                Fill(strip, "Line", 4f, bottom - l * lineGap - 0.6f + 4f, PanelW - 16f, 1.3f, Pal.Ink, l % 2 == 0 ? 0.3f : -0.3f);
+            float stepH = lineGap / 2f;
+            Func<int, float, float> y = (step, _) => bottom + 4f - step * stepH;
+            DrawChord(strip, "Voice", shown, 34f, true, fresh, y, headW, headH, stepH);
+            DrawChord(strip, "Burnt", burnedShown, 78f, false, 0, y, headW, headH, stepH);
+            FitOneLine(PanelLine(amp, $"Choir {choir}", 74f, 18f, 14f, Zine.Marker), 8);
+            PanelLine(amp, $"Burned {burned}", 96f, 16f);
+        }
+
+        private static void DrawChord(Transform strip, string name, int count, float cx, bool active, int fresh, Func<int, float, float> y, float headW, float headH, float stepH)
+        {
+            if (count <= 0) return;
+            int low = int.MaxValue, high = int.MinValue;
+            for (int i = 0; i < count; i++) { int st = NoteStep(i); low = Mathf.Min(low, st); high = Mathf.Max(high, st); }
+            if (active)
             {
-                float h = 12f + i * 5f;
-                Fill(amp, "Voice", 8f + i * (bar + gap), 62f - h + 8f, bar, h, Pal.Accent);
+                float top = Mathf.Max(2f, y(high, 0f) - 11f);
+                Fill(strip, "Stem", cx + headW / 2f - 1f, top, 1.6f, y(low, 0f) - top, Pal.Ink);
             }
-            FitOneLine(PanelLine(amp, $"Choir {choir}", 76f, 18f, 14f, Zine.Marker), 8);
-            PanelLine(amp, $"Burned {Int(c, "burnedCount")}", 96f, 16f);
+            for (int i = 0; i < count; i++)
+            {
+                int st = NoteStep(i);
+                float dx = st % 2 == 0 ? 0f : -headW * 0.9f, cy = y(st, 0f);
+                var note = Box(strip, name, cx + dx - headW / 2f, cy - headH / 2f, headW, headH, 0f);
+                var img = note.gameObject.AddComponent<Image>();
+                img.raycastTarget = false;
+                img.sprite = active ? NoteArt.Solid : NoteArt.Ring;
+                img.color = active ? Pal.Ink : new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.85f);
+                if (active && i >= count - fresh) note.gameObject.AddComponent<Pop>();
+                if (!active) Fill(note, "Strike", -1f, headH / 2f - 0.7f, headW + 2f, 1.4f, RedInk, 35f);
+            }
         }
 
         private const int NotchesMax = 6;

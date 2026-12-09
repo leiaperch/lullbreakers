@@ -280,6 +280,23 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void KeenaChoirIsNotesOnAStaffWithBurnedOnesStruckThrough()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("keena", SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            _app.PreviewChampion(new Dictionary<string, object> { ["id"] = "keena", ["choir"] = 11, ["burnedCount"] = 2 });
+            var all = _app.Content.GetComponentsInChildren<RectTransform>(false);
+            Assert.AreEqual(5, all.Count(r => r.name == "Line"), "une portée de cinq lignes");
+            Assert.AreEqual(8, all.Count(r => r.name == "Voice"), "huit notes dessinées au plus");
+            Assert.AreEqual(2, all.Count(r => r.name == "Burnt"));
+            Assert.AreEqual(2, all.Count(r => r.name == "Strike"), "chaque voix brûlée est barrée");
+            var texts = _app.Content.GetComponentsInChildren<Text>().Select(t => t.text).ToList();
+            Assert.Contains("Choir 11", texts);
+            Assert.Contains("Burned 2", texts);
+        }
+
+        [Test]
         public void EachChampionShowsItsOwnMechanic()
         {
             var expected = new Dictionary<string, string>

@@ -162,4 +162,35 @@ namespace Lullbreakers.Game
             then?.Invoke();
         }
     }
+
+    /// <summary>Têtes de note à l'encre pour le Choir de Keena : pleine (voix active) ou en contour (voix brûlée), bord irrégulier.</summary>
+    public static class NoteArt
+    {
+        private static Sprite _solid, _ring;
+
+        public static Sprite Solid => _solid != null ? _solid : (_solid = Build(false));
+
+        public static Sprite Ring => _ring != null ? _ring : (_ring = Build(true));
+
+        private static Sprite Build(bool ring)
+        {
+            const int w = 48, h = 36;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color[w * h];
+            float cos = Mathf.Cos(-0.38f), sin = Mathf.Sin(-0.38f);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = x + 0.5f - w / 2f, dy = y + 0.5f - h / 2f;
+                    float rx = dx * cos - dy * sin, ry = dx * sin + dy * cos;
+                    float d = Mathf.Sqrt((rx * rx) / (21f * 21f) + (ry * ry) / (14f * 14f)) - 1f;
+                    d = d * 14f + (Mathf.Sin(x * 0.9f + y * 0.4f) * 0.5f + Mathf.Sin(y * 1.7f) * 0.4f);
+                    float a = ring ? Mathf.Clamp01(1.7f - Mathf.Abs(d + 2f) * 0.55f) : Mathf.Clamp01(0.5f - d);
+                    px[y * w + x] = new Color(1f, 1f, 1f, a);
+                }
+            tex.SetPixels(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+    }
 }

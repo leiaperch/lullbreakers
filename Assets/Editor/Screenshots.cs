@@ -92,6 +92,30 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Keena avec 5 voix et 2 brûlées (keena-choir.png).</summary>
+        public static void CaptureKeena()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("keena", 400);
+                Click(app, "door:");
+                app.PreviewChampion(new System.Collections.Generic.Dictionary<string, object> { ["id"] = "keena", ["choir"] = 5, ["burnedCount"] = 2 });
+                Write(app, "keena-choir");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
         /// <summary>Lathe avec deux cartes en Machine dont une à quatre boucles (lathe-machine.png).</summary>
         public static void CaptureLathe()
         {
