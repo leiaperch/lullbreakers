@@ -143,4 +143,23 @@ namespace Lullbreakers.Game
             if (_t >= Seconds) { transform.localRotation = Quaternion.identity; Destroy(this); }
         }
     }
+
+    /// <summary>Appelle `then` une fois `seconds` écoulées (sans animation : rien à faire, l'appelant n'en pose pas).</summary>
+    public sealed class Expire : MonoBehaviour
+    {
+        private float _left;
+        private System.Action _then;
+
+        public void Init(float seconds, System.Action then) { _left = seconds; _then = then; }
+
+        private void Update()
+        {
+            _left -= Time.unscaledDeltaTime;
+            if (_left > 0f) return;
+            var then = _then;
+            _then = null;
+            Destroy(this);
+            then?.Invoke();
+        }
+    }
 }

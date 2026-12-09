@@ -92,6 +92,40 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Lathe avec deux cartes en Machine dont une à quatre boucles (lathe-machine.png).</summary>
+        public static void CaptureLathe()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("lathe", 400);
+                Click(app, "door:");
+                app.PreviewChampion(LatheDemo(2));
+                Write(app, "lathe-machine");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
+        private static System.Collections.Generic.Dictionary<string, object> LatheDemo(int cards)
+        {
+            var machine = new System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, object>>
+            {
+                new System.Collections.Generic.Dictionary<string, object> { ["uid"] = "a", ["cardId"] = "hit", ["loops"] = 4, ["target"] = null },
+                new System.Collections.Generic.Dictionary<string, object> { ["uid"] = "b", ["cardId"] = "cover", ["loops"] = 1, ["target"] = null },
+            };
+            return new System.Collections.Generic.Dictionary<string, object> { ["id"] = "lathe", ["slots"] = 4, ["machine"] = machine.GetRange(0, cards) };
+        }
+
         /// <summary>Rally à 6 en Crowd, 2 tombées et 1 relevée (rally-crowd.png).</summary>
         public static void CaptureRally()
         {

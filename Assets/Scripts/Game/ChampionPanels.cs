@@ -62,23 +62,75 @@ namespace Lullbreakers.Game
             PanelLine(amp, $"Burned {Int(c, "burnedCount")}", 96f, 16f);
         }
 
+        private const int NotchesMax = 6;
+        private const float GhostSeconds = 1.2f;
+        private List<Dictionary<string, object>> _machinePrev = new List<Dictionary<string, object>>();
+        private readonly List<(Dictionary<string, object> Entry, int Index, float Until)> _ghosts = new List<(Dictionary<string, object>, int, float)>();
+
+        /// <summary>Cartes sorties de la Machine depuis le dernier rendu : elles restent un instant en fantôme à la place d'une case vide.</summary>
+        private List<(Dictionary<string, object> Entry, int Index)> MachineGhosts(IList<Dictionary<string, object>> now)
+        {
+            float t = Time.realtimeSinceStartup;
+            var uids = new HashSet<string>(now.Select(e => Str(e, "uid")));
+            if (!Motion.Reduced)
+                for (int i = 0; i < _machinePrev.Count; i++)
+                    if (!uids.Contains(Str(_machinePrev[i], "uid")) && !_ghosts.Any(g => Str(g.Entry, "uid") == Str(_machinePrev[i], "uid")))
+                        _ghosts.Add((_machinePrev[i], i, t + GhostSeconds));
+            _ghosts.RemoveAll(g => g.Until <= t || uids.Contains(Str(g.Entry, "uid")));
+            _machinePrev = now.ToList();
+            return _ghosts.Select(g => (g.Entry, g.Index)).ToList();
+        }
+
+        /// <summary>La Machine : cases numérotées, la plus ancienne en premier ; chaque carte porte ses boucles en crans.</summary>
         private void LathePanel(Transform amp, IReadOnlyDictionary<string, object> c, Snapshot snap)
         {
-            var machine = c != null && c.TryGetValue("machine", out object m) ? m as IList<Dictionary<string, object>> : null;
+            var machine = c != null && c.TryGetValue("machine", out object m) && m is IList<Dictionary<string, object>> list ? list : new List<Dictionary<string, object>>();
             int slots = Mathf.Max(1, Int(c, "slots"));
-            int used = machine?.Count ?? 0;
-            PanelLine(amp, $"Machine {used}/{slots}", 6f, 14f, 11.5f, Zine.Marker);
-            float rowH = Mathf.Min(24f, 100f / slots);
-            for (int i = 0; i < slots; i++)
+            var ghosts = MachineGhosts(machine);
+            if (ghosts.Count > 0) amp.gameObject.AddComponent<Expire>().Init(GhostSeconds, Render);
+            var items = machine.Select(e => (Entry: e, Ghost: false, Number: 0)).ToList();
+            foreach (var g in ghosts) items.Insert(Mathf.Min(g.Index, items.Count), (g.Entry, true, 0));
+            PanelLine(amp, $"Machine {machine.Count}/{slots}", 6f, 14f, 11.5f, Zine.Marker);
+            const int cols = 2;
+            int rows = (Mathf.Max(slots, items.Count) + cols - 1) / cols;
+            float gap = 3f, w = (PanelW - 12f - gap) / cols, h = Mathf.Min(48f, (98f - gap * (rows - 1)) / rows);
+            for (int i = 0; i < Mathf.Max(slots, items.Count); i++)
             {
-                var row = Fill(amp, "Slot", 6f, 24f + i * (rowH + 2f), PanelW - 12f, rowH, used > i ? Cream : new Color(Cream.r, Cream.g, Cream.b, 0.18f));
-                var entry = used > i ? machine[i] : null;
-                string label = entry == null ? $"{i + 1}" : $"{i + 1} {Cards.ById[Str(entry, "cardId")].Name}  x{Int(entry, "loops")}";
-                var t = Txt(row, label, 9f, Ui.Font, entry == null ? Cream : Pal.Ink, TextAnchor.MiddleLeft, 4f, 0f, PanelW - 20f, rowH);
-                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                float x = 6f + (i % cols) * (w + gap), y = 24f + (i / cols) * (h + gap);
+                if (i >= items.Count) { EmptySlot(amp, i + 1, x, y, w, h); continue; }
+                MachineSlot(amp, items[i].Entry, items[i].Ghost, i + 1, x, y, w, h, snap);
             }
         }
 
+        private static void EmptySlot(Transform amp, int shown, float x, float y, float w, float h)
+        {
+            var slot = Sheet(amp, "Slot", x, y, w, h, new Color(Cream.r, Cream.g, Cream.b, 0.14f), 0f, true, true, 1f, 40 + shown);
+            Txt(slot, shown.ToString(), 11f, Zine.Marker, new Color(Cream.r, Cream.g, Cream.b, 0.5f), TextAnchor.UpperLeft, 4f, 2f, 16f, 14f);
+        }
+
+        private void MachineSlot(Transform amp, Dictionary<string, object> entry, bool ghost, int shown, float x, float y, float w, float h, Snapshot snap)
+        {
+            var slot = Sheet(amp, ghost ? "Ghost" : "Slot", x, y, w, h, Cream, shown % 2 == 0 ? 0.8f : -0.8f, true, true, 1.2f, 40 + shown);
+            if (ghost) slot.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+            int loops = Int(entry, "loops");
+            Txt(slot, shown.ToString(), 11f, Zine.Marker, RedInk, TextAnchor.UpperLeft, 4f, 2f, 12f, 13f);
+            var name = Txt(slot, Cards.ById[Str(entry, "cardId")].Name, 9f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 15f, 3f, w - 18f, 12f);
+            FitOneLine(name, 14);
+            Txt(slot, $"x{loops}", 10f, Zine.Marker, Pal.Ink, TextAnchor.UpperRight, w - 24f, h - 14f, 21f, 12f);
+            int shownNotches = Mathf.Min(loops, NotchesMax);
+            for (int n = 0; n < shownNotches; n++)
+            {
+                var frame = Fill(slot, "Notch", 4f + n * 6f, h - 14f, 5f, 9f, Pal.Ink);
+                Fill(frame, "Fill", 1f, 1f, 3f, 7f, Pal.Accent);
+            }
+            if (loops > NotchesMax) Txt(slot, $"+{loops - NotchesMax}", 8f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 4f + NotchesMax * 6f, h - 15f, 12f, 11f);
+            string target = entry.TryGetValue("target", out object tg) ? tg as string : null;
+            if (target != null)
+            {
+                string who = snap.Enemies.FirstOrDefault(e => e.Uid == target)?.Name ?? "next enemy";
+                FitOneLine(Txt(slot, "→ " + who, 8f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 4f, 16f, w - 8f, 10f), 12);
+            }
+        }
 
         private int _rallyLifts;
         private IReadOnlyDictionary<string, object> _championPreview;

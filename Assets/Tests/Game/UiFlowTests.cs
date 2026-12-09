@@ -260,6 +260,26 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void ACardLeavingTheMachineStaysAsAGhostInItsSlot()
+        {
+            Motion.ForceReduced(false);
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("lathe", SafeVoice);
+            Assert.IsTrue(Click("door:"));
+            Dictionary<string, object> Entry(string uid, string id, int loops) => new Dictionary<string, object> { ["uid"] = uid, ["cardId"] = id, ["loops"] = loops, ["target"] = null };
+            IReadOnlyDictionary<string, object> Machine(params Dictionary<string, object>[] e) => new Dictionary<string, object> { ["id"] = "lathe", ["slots"] = 4, ["machine"] = e.ToList() };
+            _app.PreviewChampion(Machine(Entry("a", "hit", 8), Entry("b", "cover", 1)));
+            var notches = _app.Content.GetComponentsInChildren<RectTransform>(false).Count(r => r.name == "Notch");
+            Assert.AreEqual(7, notches, "6 crans au plus pour 8 boucles, 1 pour l'autre");
+            Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>().Any(t => t.text == "x8"), "le nombre exact de boucles reste écrit");
+            Assert.AreEqual(0, _app.Content.GetComponentsInChildren<RectTransform>(false).Count(r => r.name == "Ghost"));
+            _app.PreviewChampion(Machine(Entry("b", "cover", 1)));
+            var ghost = _app.Content.GetComponentsInChildren<RectTransform>(false).Single(r => r.name == "Ghost");
+            Assert.Less(ghost.GetComponent<CanvasGroup>().alpha, 1f);
+            Assert.AreEqual(4, _app.Content.GetComponentsInChildren<RectTransform>(false).Count(r => r.name == "Slot" || r.name == "Ghost"), "le fantôme tient la place d'une case vide : la rangée garde ses 4 cases");
+        }
+
+        [Test]
         public void EachChampionShowsItsOwnMechanic()
         {
             var expected = new Dictionary<string, string>
