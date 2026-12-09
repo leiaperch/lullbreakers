@@ -1,0 +1,19 @@
+{
+    "name": "Lullbreakers.Services.Android",
+    "rootNamespace": "Lullbreakers.Services.Android",
+    "references": [
+        "Lullbreakers.Game",
+        "Unity.Purchasing"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "UNITY_ANDROID"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

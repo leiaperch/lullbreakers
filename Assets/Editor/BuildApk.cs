@@ -20,6 +20,7 @@ namespace Lullbreakers.EditorTools
             ConfigurePlayer();
             WriteBuildInfo();
             EnsureAlwaysIncludedShaders();
+            EnsureTestAdMobAppId();
             EnsureScene();
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
             var options = new BuildPlayerOptions
@@ -77,6 +78,29 @@ namespace Lullbreakers.EditorTools
                 list.InsertArrayElementAtIndex(list.arraySize);
                 list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = shader;
             }
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>ID d'application AdMob de TEST de Google ; le remplacer par celui du compte avant publication.</summary>
+        private const string TestAdMobAppId = "ca-app-pub-3940256099942544~3347511713";
+
+        private static void EnsureTestAdMobAppId()
+        {
+            const string path = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset";
+            var asset = AssetDatabase.LoadMainAssetAtPath(path);
+            if (asset == null)
+            {
+                // LoadInstance est interne au paquet : il crée l'asset s'il manque.
+                var type = Type.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor");
+                var load = type?.GetMethod("LoadInstance", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                asset = load?.Invoke(null, null) as UnityEngine.Object;
+            }
+            if (asset == null) { Debug.LogWarning("[BuildApk] GoogleMobileAdsSettings introuvable : ID AdMob non réglé."); return; }
+            var settings = new SerializedObject(asset);
+            var id = settings.FindProperty("adMobAndroidAppId");
+            if (id == null || id.stringValue == TestAdMobAppId) return;
+            if (string.IsNullOrEmpty(id.stringValue)) id.stringValue = TestAdMobAppId;
             settings.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }
