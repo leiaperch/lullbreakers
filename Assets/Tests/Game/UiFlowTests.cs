@@ -256,6 +256,7 @@ namespace Lullbreakers.Game.Tests
             Assert.AreEqual(2, kids.Count(n => n == "free"));
             Assert.AreEqual(1, strip.GetComponentsInChildren<Text>().Count(t => t.text == "X"), "un X par relevé");
             Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>().Any(t => t.text == "Crowd 6 · down 2 · lifted 1"));
+            Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>().Where(t => System.Text.RegularExpressions.Regex.IsMatch(t.text, @"^\d+/\d+$")).All(t => t.resizeTextForBestFit), "les valeurs Voice se réduisent pour tenir à trois chiffres");
         }
 
         [Test]

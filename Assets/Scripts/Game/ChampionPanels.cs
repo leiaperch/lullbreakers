@@ -42,7 +42,7 @@ namespace Lullbreakers.Game
         private void BodgePanel(Transform amp, IReadOnlyDictionary<string, object> c)
         {
             PanelLine(amp, "Cards this turn", 8f, 14f);
-            PanelLine(amp, Int(c, "playedThisTurn").ToString(), 22f, 40f, 34f, Zine.Marker, Pal.Accent);
+            FitOneLine(PanelLine(amp, Int(c, "playedThisTurn").ToString(), 22f, 40f, 34f, Zine.Marker, Pal.Accent), 14);
             PanelLine(amp, $"Deck {Int(c, "deckSize")} · floor {Int(c, "floor")}", 70f, 16f);
             PanelLine(amp, $"Scraps in hand {Int(c, "scraps")}", 92f, 28f);
         }
@@ -58,7 +58,7 @@ namespace Lullbreakers.Game
                 float h = 12f + i * 5f;
                 Fill(amp, "Voice", 8f + i * (bar + gap), 62f - h + 8f, bar, h, Pal.Accent);
             }
-            PanelLine(amp, $"Choir {choir}", 76f, 18f, 14f, Zine.Marker);
+            FitOneLine(PanelLine(amp, $"Choir {choir}", 76f, 18f, 14f, Zine.Marker), 8);
             PanelLine(amp, $"Burned {Int(c, "burnedCount")}", 96f, 16f);
         }
 
@@ -98,28 +98,31 @@ namespace Lullbreakers.Game
             if (lifts < _rallyLifts) raised = 0;
             int firstRaised = crowd - Mathf.Min(raised, crowd);
             _rallyLifts = lifts;
-            var strip = Sheet(amp, "Crowd", 4f, 4f, PanelW - 8f, 38f, Cream, 0f, true, true, 1.5f, 77);
-            float cell = (PanelW - 16f) / max;
+            const int perRow = 5;
+            const float rowH = 31f, figW = 14.5f, figH = 29f;
+            int rows = (max + perRow - 1) / perRow;
+            var strip = Sheet(amp, "Crowd", 4f, 4f, PanelW - 8f, rows * rowH + 3f, Cream, 0f, true, true, 1.5f, 77);
+            float cell = (PanelW - 16f) / perRow;
             for (int i = 0; i < max; i++)
             {
                 bool standing = i < crowd, down = !standing && i < crowd + fallen;
                 int pose = CrowdArt.PoseOf(i);
-                float cx = 8f + i * cell + cell / 2f;
-                var box = Box(strip, standing ? "stand" : down ? "down" : "free", cx - 5.5f - 4f, standing || !down ? 8f : 19f, 11f, 22f, 0f);
+                float cx = 4f + (i % perRow) * cell + cell / 2f, top = 1.5f + (i / perRow) * rowH;
+                var box = Box(strip, standing ? "stand" : down ? "down" : "free", cx - figW / 2f, down ? top + rowH - figH / 2f - figW / 2f - 1f : top + 1f, figW, figH, 0f);
                 var img = box.gameObject.AddComponent<Image>();
                 img.raycastTarget = false;
                 img.sprite = standing || down ? CrowdArt.Figure(pose) : CrowdArt.Empty(pose);
-                img.color = standing ? Pal.Ink : down ? new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.45f) : new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.75f);
+                img.color = standing ? Pal.Ink : down ? new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.6f) : new Color(Pal.Ink.r, Pal.Ink.g, Pal.Ink.b, 0.75f);
                 if (down)
                 {
                     box.localRotation = Quaternion.Euler(0f, 0f, i % 2 == 0 ? -90f : 90f);
-                    box.localScale = Vector3.one * 0.7f;
+                    box.localScale = Vector3.one * 0.68f;
                 }
                 else if (standing && i >= firstRaised && i < crowd && raised > 0) box.gameObject.AddComponent<Raise>();
-                if (standing && i < lifts) Txt(box, "X", 16f, Zine.Marker, RedInk, TextAnchor.MiddleCenter, 0f, 2f, 11f, 16f);
+                if (standing && i < lifts) Txt(box, "X", 17f, Zine.Marker, RedInk, TextAnchor.MiddleCenter, 0f, 5f, figW, 18f);
             }
-            PanelLine(amp, $"Crowd {crowd} · down {fallen} · lifted {lifts}", 48f, 28f);
-            if (crowd > 0) PanelLine(amp, Flag(c, "singalong") ? $"Singalong: the chant hits every enemy for {crowd}" : $"The chant hits one enemy for {crowd}", 78f, 42f, 9.5f);
+            PanelLine(amp, $"Crowd {crowd} · down {fallen} · lifted {lifts}", rows * rowH + 10f, 26f);
+            if (crowd > 0) PanelLine(amp, Flag(c, "singalong") ? $"Singalong: the chant hits every enemy for {crowd}" : $"The chant hits one enemy for {crowd}", rows * rowH + 37f, 26f, 9.5f);
         }
 
         private void MendPanel(Transform amp, IReadOnlyDictionary<string, object> c)

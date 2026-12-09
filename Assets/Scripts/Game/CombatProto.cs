@@ -51,6 +51,17 @@ namespace Lullbreakers.Game
             return rt;
         }
 
+        /// <summary>Une seule ligne qui rétrécit pour tenir dans son cadre (valeurs à trois chiffres).</summary>
+        private static Text FitOneLine(Text t, int minSize)
+        {
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = minSize;
+            t.resizeTextMaxSize = t.fontSize;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            return t;
+        }
+
         private static Text Txt(Transform parent, string text, float px, Font font, Color color, TextAnchor anchor, float x, float y, float w, float h, float rot = 0f)
         {
             var rt = Box(parent, "Text", x, y, w, h, rot);
@@ -209,14 +220,14 @@ namespace Lullbreakers.Game
             {
                 // Colonne de 111 px : comme le proto, la ligne passe en trois rangées (Voice, Brace, jauge).
                 Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 3f, 34f, 14f);
-                Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 47f, 1f, w - 8f - 50f, 20f);
+                FitOneLine(Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 47f, 1f, w - 8f - 50f, 20f), 18);
                 Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 22f, w - 8f - 12f, 14f);
                 meterY = 39f;
             }
             else
             {
                 Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 7f, 40f, 14f);
-                Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 48f, 4f, 60f, 25f);
+                FitOneLine(Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 48f, 4f, 60f, 25f), 18);
                 Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleRight, w - 8f - 52f, 11f, 46f, 16f);
                 meterY = 26f;
             }
@@ -260,7 +271,7 @@ namespace Lullbreakers.Game
             Txt(tag, champ, 20f, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 72f, 25f);
             var voice = Fill(root, "VoicePlate", 107f, 246f - TopPx, 98f, 24f, Cream);
             Txt(voice, "Voice", 12.8f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 40f, 24f);
-            Txt(voice, $"{p.Voice}/{p.MaxVoice}", 16f, Zine.Marker, p.Voice * 4 <= p.MaxVoice ? RedInk : Pal.Ink, TextAnchor.MiddleLeft, 46f, 0f, 52f, 24f);
+            FitOneLine(Txt(voice, $"{p.Voice}/{p.MaxVoice}", 16f, Zine.Marker, p.Voice * 4 <= p.MaxVoice ? RedInk : Pal.Ink, TextAnchor.MiddleLeft, 46f, 0f, 50f, 24f), 18);
             var brace = Fill(root, "BracePlate", 107f, 274f - TopPx, 60f, 18f, Cream);
             Txt(brace, $"Brace {p.Brace}", 12.8f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 54f, 18f);
             var extras = string.Join("  ", new[] { p.Mute > 0 ? $"Mute {p.Mute}" : null, p.Lull > 0 ? $"Lull {p.Lull}" : null, p.AccentNext > 0 ? $"Accent {p.AccentNext}" : null }.Where(s => s != null));
