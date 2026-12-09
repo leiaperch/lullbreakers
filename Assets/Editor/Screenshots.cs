@@ -92,6 +92,51 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Joue une run et capture le premier combat à 1, 2 puis 3 ennemis (combat-N-ennemis.png).</summary>
+        public static void CaptureEnemies()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("rasp", 400);
+                var seen = new System.Collections.Generic.Dictionary<string, int>();
+                var done = new System.Collections.Generic.HashSet<int>();
+                int plays = 0;
+                for (int i = 0; i < 1200 && done.Count < 3 && app.ScreenName != "end"; i++)
+                {
+                    string screen = app.ScreenName;
+                    if (screen == "combat")
+                    {
+                        var snap = app.Session.Run.Combat.Snapshot();
+                        int n = snap.Enemies.Count;
+                        if (snap.State == "player" && plays == 0 && done.Add(n)) Write(app, "combat-" + n + "-ennemis");
+                        CombatStep(app, seen, ref plays);
+                        continue;
+                    }
+                    switch (screen)
+                    {
+                        case "map": Click(app, "door:"); break;
+                        case "reward": _ = Click(app, "claim:") || Click(app, "take") || Click(app, "skip"); break;
+                        case "campfire": _ = Click(app, "continue") || Click(app, "rest"); break;
+                        case "fence": _ = Click(app, "pick:") || Click(app, "leave"); break;
+                        case "event": _ = Click(app, "pick:") || Click(app, "remove:") || Click(app, "event:") || Click(app, "skip"); break;
+                        default: i = 1200; break;
+                    }
+                }
+                Debug.Log("[Screenshots] fait " + string.Join(",", done));
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
         private static void PlayAndCapture(GameApp app)
         {
             var seen = new System.Collections.Generic.Dictionary<string, int>();

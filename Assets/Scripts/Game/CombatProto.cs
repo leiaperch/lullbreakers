@@ -170,6 +170,7 @@ namespace Lullbreakers.Game
         private void EnemyPoster(Transform root, EnemyView e, int i, float x, float y, float w, int count)
         {
             bool target = _pendingCard != null;
+            bool three = count == 3;
             var poster = Sheet(root, "enemy:" + e.Uid, x, y, w, 142f, Cream, i % 2 == 0 ? -1.2f : 1f, false, true, 2f, 20 + i);
             Drop(poster.gameObject, 3f);
             if (_lastVoice.TryGetValue(e.Uid, out int before) && e.Voice < before) poster.gameObject.AddComponent<Shake>();
@@ -187,7 +188,7 @@ namespace Lullbreakers.Game
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 20;
             name.resizeTextMaxSize = name.fontSize;
-            float artH = 66f;
+            float artH = three ? 56f : 66f;
             var art = Photo(poster, Art.Portrait(e.Image), 6f, 29f, w - 12f, artH, Color.white);
             Ink(art.gameObject, 1.6f, 0f);
             if (e.Intent != null)
@@ -199,11 +200,27 @@ namespace Lullbreakers.Game
                 var t = Txt(stamp, e.Intent.Text.ToUpperInvariant(), count == 3 ? 11.4f : 15.2f, Ui.Display, RedInk, TextAnchor.MiddleCenter, 4f, 0f, w - 30f, stampH);
                 t.horizontalOverflow = HorizontalWrapMode.Wrap;
             }
-            var strip = Sheet(poster, "Hp", 6f, 96f, w - 8f, 41f, Cream2, 0f, true, false, 3f, 31 + i);
-            Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 7f, 40f, 14f);
-            Txt(strip, $"{e.Voice}/{e.MaxVoice}", 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, count == 3 ? 6f : 43f, count == 3 ? 20f : 4f, 60f, 25f);
-            Txt(strip, $"Brace {e.Brace}", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleRight, w - 8f - 52f, 11f, 46f, 16f);
-            var track = Fill(strip, "Meter", 6f, 26f, w - 20f, 11f, Pal.Ink);
+            float stripY = three ? 86f : 96f;
+            var strip = Sheet(poster, "Hp", 6f, stripY, w - 8f, three ? 54f : 41f, Cream2, 0f, true, false, 3f, 31 + i);
+            string brace = $"Brace {e.Brace}";
+            string voice = $"{e.Voice}/{e.MaxVoice}";
+            float meterY;
+            if (three)
+            {
+                // Colonne de 111 px : comme le proto, la ligne passe en trois rangées (Voice, Brace, jauge).
+                Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 3f, 34f, 14f);
+                Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 47f, 1f, w - 8f - 50f, 20f);
+                Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 22f, w - 8f - 12f, 14f);
+                meterY = 39f;
+            }
+            else
+            {
+                Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 7f, 40f, 14f);
+                Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 48f, 4f, 60f, 25f);
+                Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleRight, w - 8f - 52f, 11f, 46f, 16f);
+                meterY = 26f;
+            }
+            var track = Fill(strip, "Meter", 6f, meterY, w - 20f, 11f, Pal.Ink);
             float f = e.MaxVoice <= 0 ? 0f : Mathf.Clamp01((float)e.Voice / e.MaxVoice);
             var fill = Fill(track, "Fill", 2f, 1.5f, (w - 24f) * f, 8f, e.Voice * 4 <= e.MaxVoice ? RedInk : Pal.Accent);
             string status = string.Join("  ", new[]
