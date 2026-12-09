@@ -193,6 +193,40 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void DroppingACardOnTheSecondPosterHitsTheSecondEnemy()
+        {
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest(ChampionIds().First(), SafeVoice);
+            int fence = 0;
+            for (int i = 0; i < MaxClicks; i++)
+            {
+                if (_app.ScreenName == "combat")
+                {
+                    var snap = _app.Session.Run.Combat.Snapshot();
+                    var attack = snap.State == "player" && snap.Enemies.Count > 1 ? snap.Hand.FirstOrDefault(c => c.Playable && c.NeedsTarget) : null;
+                    if (attack != null)
+                    {
+                        var second = snap.Enemies[1];
+                        var poster = _app.Content.GetComponentsInChildren<RectTransform>(false).First(r => r.name == "enemy:" + second.Uid);
+                        var corners = new Vector3[4];
+                        poster.GetWorldCorners(corners);
+                        Vector2 center = (corners[0] + corners[2]) * 0.5f;
+                        var drag = _app.Content.GetComponentsInChildren<CardDrag>(false).First(d => d.name == "card:" + attack.Uid);
+                        Assert.AreEqual(second.Uid, CardDrag.EnemyAt(drag.EnemiesLayer, center, null), "l'affiche survolée n'est pas trouvée");
+                        int before = second.Voice;
+                        drag.Released(true, CardDrag.EnemyAt(drag.EnemiesLayer, center, null));
+                        var after = _app.Session.Run.Combat.Snapshot();
+                        Assert.IsFalse(after.Hand.Any(c => c.Uid == attack.Uid), "la carte n'a pas été jouée");
+                        Assert.Less(after.Enemies.First(en => en.Uid == second.Uid).Voice, before, "le second ennemi n'a pas été touché");
+                        return;
+                    }
+                }
+                Step(ref fence);
+            }
+            Assert.Fail("aucun combat à plusieurs ennemis atteint");
+        }
+
+        [Test]
         public void EachChampionShowsItsOwnMechanic()
         {
             var expected = new Dictionary<string, string>

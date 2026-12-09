@@ -457,6 +457,7 @@ namespace Lullbreakers.Game
             button.onClick.AddListener(() => OnCard(v));
             var drag = slot.gameObject.AddComponent<CardDrag>();
             drag.PlayLine = -(433f - TopPx) * K;
+            drag.EnemiesLayer = _enemiesLayer;
             drag.Released = (inZone, enemy) => OnCardDropped(v, inZone, enemy);
         }
 
