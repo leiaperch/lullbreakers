@@ -36,10 +36,10 @@ namespace Lullbreakers.Game
                 case "lathe": LathePanel(amp, c, snap); return true;
                 case "rally": RallyPanel(amp, c); return true;
                 case "mend": MendPanel(amp, c); return true;
-                case "fray": FrayPanel(amp, c); return true;
-                case "tarry": TarryPanel(amp, c); return true;
+                case "fray": FrayPanel(amp, c, snap); return true;
+                case "tarry": TarryPanel(amp, c, snap); return true;
                 case "crank": CrankPanel(amp, c); return true;
-                case "pager": PagerPanel(amp, c); return true;
+                case "pager": PagerPanel(amp, c, snap); return true;
                 default: return false;
             }
         }
@@ -206,60 +206,6 @@ namespace Lullbreakers.Game
             }
             PanelLine(amp, $"Crowd {crowd} · down {fallen} · lifted {lifts}", rows * rowH + 10f, 26f);
             if (crowd > 0) PanelLine(amp, Flag(c, "singalong") ? $"Singalong: the chant hits every enemy for {crowd}" : $"The chant hits one enemy for {crowd}", rows * rowH + 37f, 26f, 9.5f);
-        }
-
-        private void FrayPanel(Transform amp, IReadOnlyDictionary<string, object> c)
-        {
-            PanelLine(amp, "Heartache", 8f, 14f);
-            FitOneLine(PanelLine(amp, $"{Int(c, "heartache")}/{Int(c, "heartacheMax")}", 22f, 40f, 34f, Zine.Marker, Pal.Accent), 14);
-            PanelLine(amp, "Lost Voice turns into Heartache; screamed cards spend it.", 70f, 50f, 9f);
-        }
-
-        private static List<Dictionary<string, object>> Entries(IReadOnlyDictionary<string, object> c, string key) =>
-            c != null && c.TryGetValue(key, out object v) && v is IEnumerable<Dictionary<string, object>> list ? list.ToList() : new List<Dictionary<string, object>>();
-
-        private void TarryPanel(Transform amp, IReadOnlyDictionary<string, object> c)
-        {
-            var sky = Entries(c, "sky");
-            PanelLine(amp, "Night Sky", 6f, 14f);
-            FitOneLine(PanelLine(amp, $"{sky.Count}/{Int(c, "capacity")}", 18f, 30f, 24f, Zine.Marker, Pal.Accent), 14);
-            for (int i = 0; i < Mathf.Min(sky.Count, 5); i++)
-            {
-                var star = sky[i];
-                string light = Int(star, "starlight") > 0 ? $" +{Int(star, "starlight")}" : "";
-                PanelLine(amp, $"{Int(star, "slot") + 1}. {Str(star, "kind")} {Int(star, "amount")}{light}", 50f + i * 14f, 14f, 9.5f);
-            }
-            if (sky.Count == 0) PanelLine(amp, "Cards wait here, then fall a turn later, stronger.", 50f, 50f, 9f);
-        }
-
-        private void CrankPanel(Transform amp, IReadOnlyDictionary<string, object> c)
-        {
-            var samples = Entries(c, "samples");
-            PanelLine(amp, "Sampled", 6f, 14f);
-            FitOneLine(PanelLine(amp, $"{samples.Count}/{Int(c, "keep")}", 18f, 30f, 24f, Zine.Marker, Pal.Accent), 14);
-            for (int i = 0; i < Mathf.Min(samples.Count, 5); i++)
-            {
-                var sample = samples[i];
-                string times = Int(sample, "times") > 1 ? $" x{Int(sample, "times")}" : "";
-                string remix = sample.TryGetValue("remixes", out object r) && r is ICollection<string> list && list.Count > 0 ? $" +{list.Count}" : "";
-                PanelLine(amp, $"{Str(sample, "kind")} {Int(sample, "amount")}{times}{remix}", 50f + i * 14f, 14f, 9.5f);
-            }
-            if (samples.Count == 0) PanelLine(amp, "Sample the enemy's next move, Remix it, play it back.", 50f, 50f, 9f);
-        }
-
-        private void PagerPanel(Transform amp, IReadOnlyDictionary<string, object> c)
-        {
-            var rack = Entries(c, "rack");
-            int capacity = Mathf.Max(1, Int(c, "capacity"));
-            PanelLine(amp, "Rack", 6f, 14f);
-            FitOneLine(PanelLine(amp, $"{rack.Count}/{capacity}", 18f, 30f, 24f, Zine.Marker, Pal.Accent), 14);
-            for (int i = 0; i < capacity; i++)
-            {
-                if (i >= rack.Count) { PanelLine(amp, $"{i + 1}. empty", 50f + i * 14f, 14f, 9.5f, null, Pal.Dim); continue; }
-                var plug = rack[i];
-                string aim = Str(plug, "target") == "self" ? "you" : "foe";
-                PanelLine(amp, $"{i + 1}. {Str(plug, "effect")} L{Int(plug, "level")} > {aim}", 50f + i * 14f, 14f, 9.5f);
-            }
         }
 
         private void MendPanel(Transform amp, IReadOnlyDictionary<string, object> c)

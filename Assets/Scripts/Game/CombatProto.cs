@@ -292,8 +292,9 @@ namespace Lullbreakers.Game
             var extras = string.Join("  ", new[] { p.Mute > 0 ? $"Mute {p.Mute}" : null, p.Lull > 0 ? $"Lull {p.Lull}" : null, p.AccentNext > 0 ? $"Accent {p.AccentNext}" : null }.Where(s => s != null));
             if (extras.Length > 0)
             {
-                var chip = Fill(root, "Chips", 107f, 296f - TopPx, 140f, 18f, Cream2);
-                Txt(chip, extras, 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, 134f, 18f);
+                float chipW = IsKitChampion(_s.Champion) ? 98f : 140f;
+                var chip = Fill(root, "Chips", 107f, 296f - TopPx, chipW, 18f, Cream2);
+                Txt(chip, extras, 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 0f, chipW - 6f, 18f);
             }
             if (snap.Ally != null)
             {
@@ -321,7 +322,8 @@ namespace Lullbreakers.Game
                     else if (kv.Value is int n && dict.TryGetValue(kv.Key + "Max", out object max) && (int)max > 0) cells.Add((char.ToUpper(kv.Key[0]) + kv.Key.Substring(1), n, (int)max));
                 }
             }
-            var amp = Fill(root, "Amp", 262f, 218f - TopPx, 112f, 125f, AmpFill);
+            bool kit = IsKitChampion(Str(_championPreview ?? snap.Champion, "id"));
+            var amp = kit ? Fill(root, "Amp", KitX, 218f - TopPx, KitW, KitH, AmpFill) : Fill(root, "Amp", 262f, 218f - TopPx, 112f, 125f, AmpFill);
             Ink(amp.gameObject, 2.4f, 3f);
             if (BuildChampionPanel(amp, snap)) return;
             var dial = Box(amp, "Dial", 9f, 11f, 95f, 40f);
