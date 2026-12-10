@@ -215,21 +215,9 @@ namespace Lullbreakers.Game
             Fill(floor, "Dash", 0f, 0f, ww - 4f, 1.4f, AccentHi);
             KitText(floor, "NEXT TURN", 9f, PaperTone, 0f, 1f, ww - 4f, 11f, TextAnchor.UpperCenter);
             var tag = Fill(panel, "Plate", 4f, 79f, ww, 42f, PaperTone);
-            KitText(tag, $"Night Sky {sky.Count}/{capacity}", 10f, Pal.Ink, 4f, 1f, ww - 8f, 12f).fontStyle = FontStyle.Bold;
-            const int linesMax = 3;
-            for (int i = 0; i < Mathf.Min(sky.Count, linesMax); i++)
-            {
-                var star = sky[i];
-                string who = Str(star, "target") != null ? EnemyName(snap, Str(star, "target")) : null;
-                int slot = Int(star, "slot"), light = Int(star, "starlight");
-                string when = slot == 1 ? "next turn" : $"in {slot} turns";
-                string line = $"{StarKind(Str(star, "kind"))} {Int(star, "amount")}{(who != null ? " on " + who : "")}, {when}{(light > 0 ? $", Starlight {light}" : "")}";
-                var t = KitText(tag, line, 9.5f, Pal.Ink, 4f, 12f + i * 10f, ww - 8f, 11f);
-                t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                FitOneLine(t, 7);
-            }
-            if (sky.Count > linesMax) KitText(tag, $"+{sky.Count - linesMax} more", 9f, Pal.Ink, ww - 50f, 1f, 46f, 11f, TextAnchor.UpperRight);
-            else if (sky.Count == 0) KitText(tag, "No star waiting", 9.5f, Pal.Ink, 4f, 12f, ww - 8f, 11f);
+            KitText(tag, $"Night Sky {sky.Count}/{capacity}", 12f, Pal.Ink, 4f, 2f, ww - 8f, 15f).fontStyle = FontStyle.Bold;
+            string effects = sky.Count == 0 ? "No star waiting" : string.Join(" · ", sky.Select(st => $"{StarKind(Str(st, "kind"))} {Int(st, "amount")}"));
+            FitOneLine(KitText(tag, effects, 11f, Pal.Ink, 4f, 20f, ww - 8f, 16f), 8);
         }
 
         // ---- Crank : le sampler ---------------------------------------------------------------------------
