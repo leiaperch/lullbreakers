@@ -16,7 +16,7 @@ namespace Lullbreakers.Engine.Simulation
                 case "bodge": return new BodgeBot();
                 case "rally": return new RallyBot();
                 case "mend": return new MendBot();
-                default: throw new ArgumentException($"Champion inconnu : {champion}");
+                default: return BenchBots.For(champion) ?? throw new ArgumentException($"Champion inconnu : {champion}");
             }
         }
     }

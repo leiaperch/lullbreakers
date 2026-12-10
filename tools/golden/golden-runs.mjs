@@ -18,7 +18,7 @@ const { Run } = await engine('run.js');
 const { Rng } = await engine('rng.js');
 
 const OUT_FILE = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden', 'run-traces.json');
-const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally'];
+const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally', 'fray', 'tarry', 'crank', 'pager'];
 const RUNS_PER_CHAMPION = 12;
 const MAX_STEPS = 400;
 const MAX_TURNS = 60;

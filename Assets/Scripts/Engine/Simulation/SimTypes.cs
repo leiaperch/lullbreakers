@@ -50,6 +50,9 @@ namespace Lullbreakers.Engine.Simulation
         public int Fight;
         public int SmashedBefore;
         public double Incoming;
+        /// <summary>Cartes déjà jouées ce tour, et l'id de la dernière ; lus par le bot à enregistrement.</summary>
+        public int PlayedThisTurn;
+        public string LastCard;
 
         public SimContext Clone() => (SimContext)MemberwiseClone();
     }

@@ -1,6 +1,6 @@
 /**
  * Exporte des traces de combat du moteur JS du prototype (lecture seule) vers
- * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena, lathe, bodge, mend, rally). Les tests EditMode rejouent les mêmes
+ * Assets/Tests/Engine/Golden/<champion>-traces.json (rasp, keena, lathe, bodge, mend, rally, fray, tarry, crank, pager). Les tests EditMode rejouent les mêmes
  * scénarios en C# et comparent ligne à ligne.
  *
  * Usage : node tools/golden/golden.mjs [chemin du dossier proto]
@@ -19,10 +19,12 @@ const { Rng } = await engine('rng.js');
 const {
   CLASSIC_ENCOUNTERS, ENCOUNTER_POOLS, ENEMIES, intentText,
 } = await engine('enemies.js');
-const { CHAMPIONS } = await engine('cards.js');
+const { CHAMPIONS: SHOWN_CHAMPIONS, BENCH_CHAMPIONS } = await engine('cards.js');
+const CHAMPIONS = { ...SHOWN_CHAMPIONS, ...BENCH_CHAMPIONS };
 
 const OUT_DIR = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden');
 const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally'];
+const BENCH_IDS = Object.keys(BENCH_CHAMPIONS);
 const SCENARIO_COUNT = 40;
 const ENEMY_PARTNERS = [null, 'leashedHound', 'soundBaffle'];
 const ENEMY_VOICE = 200;
@@ -210,6 +212,6 @@ function exportChampion(championId) {
   console.log(`${championId} : ${scenarios.length} scénarios, ${scenarios.reduce((n, s) => n + s.lines.length, 0)} lignes`, results);
 }
 
-CHAMPION_IDS.forEach(exportChampion);
+[...CHAMPION_IDS, ...BENCH_IDS].forEach(exportChampion);
 exportEnemyTraces();
 exportEnemyDefs();
