@@ -6,7 +6,7 @@ namespace Lullbreakers.Engine
 {
     /// <summary>
     /// Cartes communes (Hit, Cover, Static) et registre des cartes de chaque champion.
-    /// Rasp, Keena, Lathe, Bodge, Mend et Rally sont enregistrés dans `Champions` ; Fray, Tarry, Crank et Pager dans `BenchChampions`.
+    /// Les dix champions sont enregistrés dans `Champions`, dans l'ordre de la colonne d'affiches.
     /// </summary>
     public static class Cards
     {
@@ -46,11 +46,6 @@ namespace Lullbreakers.Engine
             { "bodge", BodgeChampion.Def },
             { "mend", MendChampion.Def },
             { "rally", RallyChampion.Def },
-        };
-
-        /// <summary>Champions que le moteur et le simulateur connaissent, absents de l'interface tant que leurs écrans n'existent pas.</summary>
-        public static readonly IReadOnlyDictionary<string, ChampionDef> BenchChampions = new Dictionary<string, ChampionDef>
-        {
             { "fray", FrayChampion.Def },
             { "tarry", TarryChampion.Def },
             { "crank", CrankChampion.Def },
@@ -61,7 +56,7 @@ namespace Lullbreakers.Engine
 
         private static IReadOnlyDictionary<string, CardDef> Build()
         {
-            var defs = Common.Concat(Champions.Values.Concat(BenchChampions.Values).SelectMany(c => c.Cards)).Concat(StatusCards).ToList();
+            var defs = Common.Concat(Champions.Values.SelectMany(c => c.Cards)).Concat(StatusCards).ToList();
             var byId = new Dictionary<string, CardDef>();
             foreach (var def in defs)
             {
@@ -73,7 +68,7 @@ namespace Lullbreakers.Engine
         /// <summary>La définition d'un champion ; tout autre id est une ArgumentOutOfRangeException.</summary>
         public static ChampionDef ChampionOf(string id)
         {
-            if (!Champions.TryGetValue(id, out var champion) && !BenchChampions.TryGetValue(id, out champion)) throw new ArgumentOutOfRangeException(nameof(id), $"Unknown champion: {id}");
+            if (!Champions.TryGetValue(id, out var champion)) throw new ArgumentOutOfRangeException(nameof(id), $"Unknown champion: {id}");
             return champion;
         }
 

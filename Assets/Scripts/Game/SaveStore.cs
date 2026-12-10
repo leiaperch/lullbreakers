@@ -18,6 +18,7 @@ namespace Lullbreakers.Game
         float MusicVolume { get; set; }
         /// <summary>Volume des effets, de 0 à 1 (1 par défaut).</summary>
         float EffectsVolume { get; set; }
+        float VoiceVolume { get; set; }
         /// <summary>Vrai par défaut.</summary>
         bool Vibration { get; set; }
         /// <summary>Réduire les animations, en plus du réglage du système.</summary>
@@ -34,6 +35,7 @@ namespace Lullbreakers.Game
         private const string LastChampionKey = "lullbreakers.last";
         private const string MusicKey = "lullbreakers.music";
         private const string EffectsKey = "lullbreakers.effects";
+        private const string VoiceKey = "lullbreakers.voice";
         private const string VibrationOffKey = "lullbreakers.vibrationoff";
         private const string ReduceMotionKey = "lullbreakers.reducemotion";
 
@@ -47,6 +49,7 @@ namespace Lullbreakers.Game
         public string LastChampion { get => PlayerPrefs.GetString(LastChampionKey, ""); set => PlayerPrefs.SetString(LastChampionKey, value); }
         public float MusicVolume { get => PlayerPrefs.GetFloat(MusicKey, 1f); set => PlayerPrefs.SetFloat(MusicKey, Mathf.Clamp01(value)); }
         public float EffectsVolume { get => PlayerPrefs.GetFloat(EffectsKey, 1f); set => PlayerPrefs.SetFloat(EffectsKey, Mathf.Clamp01(value)); }
+        public float VoiceVolume { get => PlayerPrefs.GetFloat(VoiceKey, 1f); set => PlayerPrefs.SetFloat(VoiceKey, Mathf.Clamp01(value)); }
         public bool Vibration { get => PlayerPrefs.GetInt(VibrationOffKey, 0) == 0; set => PlayerPrefs.SetInt(VibrationOffKey, value ? 0 : 1); }
         public bool ReduceMotion { get => PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1; set => PlayerPrefs.SetInt(ReduceMotionKey, value ? 1 : 0); }
     }
@@ -62,9 +65,10 @@ namespace Lullbreakers.Game
         public bool IntroSeen { get; set; }
         public bool SoundOff { get; set; }
         public string LastChampion { get; set; } = "";
-        private float _music = 1f, _effects = 1f;
+        private float _music = 1f, _effects = 1f, _voice = 1f;
         public float MusicVolume { get => _music; set => _music = Mathf.Clamp01(value); }
         public float EffectsVolume { get => _effects; set => _effects = Mathf.Clamp01(value); }
+        public float VoiceVolume { get => _voice; set => _voice = Mathf.Clamp01(value); }
         public bool Vibration { get; set; } = true;
         public bool ReduceMotion { get; set; }
     }

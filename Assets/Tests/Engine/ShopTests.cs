@@ -55,7 +55,7 @@ namespace Lullbreakers.Engine.Tests
         [Test]
         public void StockHoldsFiveDistinctNonAllyCardsPricedByRarityPlusAtMostOneAlly()
         {
-            foreach (var pair in Cards.Champions.Concat(Cards.BenchChampions))
+            foreach (var pair in Cards.Champions)
             {
                 for (uint seed = 1; seed <= 8; seed++)
                 {

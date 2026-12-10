@@ -23,6 +23,10 @@ namespace Lullbreakers.Game
             ["bodge"] = new Face { Notice = "NOTICE 62-B", Lines = new[] { "REPAIR, DO NOT BUILD", "APPROVED PARTS ONLY" }, Genre = "Punk", Mechanic = "Cheap cards: a small deck you break and rebuild during the run." },
             ["rally"] = new Face { Notice = "NOTICE 69-B", Lines = new[] { "CROWDS ARE A RISK", "DISPERSE NOW" }, Genre = "Hardcore", Mechanic = "Play off the crowd and the pit." },
             ["mend"] = new Face { Notice = "NOTICE 76-B", Lines = new[] { "ONE CITY, ONE VOICE", "CLANS ARE ILLEGAL" }, Genre = "Metalcore", Mechanic = "Chain cards in order, then a breakdown hits for the length of the chain." },
+            ["fray"] = new Face { Notice = "NOTICE 83-B", Lines = new[] { "SMILE, YOU ARE SEEN", "KEEP IT TOGETHER" }, Genre = "Emo", Mechanic = "Lost Voice turns into Heartache, and screamed cards spend it to hit hard." },
+            ["tarry"] = new Face { Notice = "NOTICE 90-B", Lines = new[] { "SLEEP IS A DUTY", "THE LULL KEEPS YOU SAFE" }, Genre = "Trip-hop", Mechanic = "Cards wait in the Night Sky and fall a turn later, stronger." },
+            ["crank"] = new Face { Notice = "NOTICE 97-B", Lines = new[] { "SIRENS PROTECT YOU", "SCRAP IS CITY PROPERTY" }, Genre = "Nu metal", Mechanic = "Sample the enemy's next move, Remix it, play it back at them." },
+            ["pager"] = new Face { Notice = "NOTICE 104-B", Lines = new[] { "TUNE TO CITY RADIO", "NO UNLICENSED SIGNALS" }, Genre = "Electronicore", Mechanic = "Plug effects into the Rack: filters weaken enemies, effects boost you." },
         };
 
 
@@ -34,6 +38,25 @@ namespace Lullbreakers.Game
             ["bodge"] = new[] { "Repair, don't build? I do both. Usually at the same time.", "Approved parts? No, no, listen. Fridge door, shovel. Bass!", "Is that a speaker up there? Can I have it? After, I mean." },
             ["rally"] = new[] { "Crowds are a risk? To who?", "Disperse. I used to shout that. Never again.", "Somebody's under that poster. Help me get it off?" },
             ["mend"] = new[] { "The city says the clans hate each other. I've eaten at every one of their fires.", "Bet you I can get the whole wasteland singing the same song.", "Too young? Say that again. Slower. To my face." },
+            ["fray"] = new[] { "Pardon me. I'm kind of a mess. It's sort of my thing.", "I had a breakdown in front of the whole city. Best day of my life, honestly.", "Yeah, I'm being dramatic. Let me have this." },
+            ["tarry"] = new[] { "The city snores in B flat. Did you know?", "I'm always a turn early. Sorry.", "Hear that? No? Later." },
+            ["crank"] = new[] { "Never been in the city. Heard the parking's terrible.", "Don't touch my tools. Don't look at my tools.", "[grunts] Fine. I'll go. Complaining the whole way." },
+            ["pager"] = new[] { "Last pirate on air. My ratings? Illegal.", "The city filters everything. I filter the city. Fair's fair.", "Silence? Sounds like a skill issue." },
+        };
+
+        /// <summary>Fichiers de public/voix/slogans, dans l'ordre des deux slogans imprimés de chaque affiche.</summary>
+        private static readonly System.Collections.Generic.Dictionary<string, string[]> SloganIds = new System.Collections.Generic.Dictionary<string, string[]>
+        {
+            ["rasp"] = new[] { "slogan_quiet", "slogan_report" },
+            ["keena"] = new[] { "slogan_curfew", "slogan_nosinging" },
+            ["lathe"] = new[] { "slogan_productivity", "slogan_shift" },
+            ["bodge"] = new[] { "slogan_repair", "slogan_parts" },
+            ["rally"] = new[] { "slogan_crowds", "slogan_disperse" },
+            ["mend"] = new[] { "slogan_onecity", "slogan_clans" },
+            ["fray"] = new[] { "slogan_smile", "slogan_together" },
+            ["tarry"] = new[] { "slogan_sleep", "slogan_lull" },
+            ["crank"] = new[] { "slogan_sirens", "slogan_scrap" },
+            ["pager"] = new[] { "slogan_radio", "slogan_signals" },
         };
 
         private readonly ColumnState _column = new ColumnState();
@@ -46,7 +69,7 @@ namespace Lullbreakers.Game
             return lines[_column.LastLine.TryGetValue(id, out int i) ? i % lines.Length : 1];
         }
 
-        private void OnColumnMove(int index) { }
+        private void OnColumnMove(int index) => VoicePlayer.StopMenu();
 
         private void OnColumnArrive(int index)
         {
@@ -55,6 +78,9 @@ namespace Lullbreakers.Game
             _column.LastLine.TryGetValue(id, out int last);
             int next = (last + 1 + Random.Range(0, lines.Length - 1)) % lines.Length;
             _column.LastLine[id] = next;
+            bool fresh = !_column.Torn.Contains(id);
+            if (fresh && SloganIds.TryGetValue(id, out var slogans)) VoicePlayer.Announce(slogans[Random.Range(0, slogans.Length)]);
+            VoicePlayer.Reply(id, $"{id}_select_{next + 1:00}", fresh);
             _champion = id;
             _column.PendingReveal = true;
             Render();
@@ -103,7 +129,7 @@ namespace Lullbreakers.Game
             var bubble = Sheet(root, "Bubble", 36f, 552f - TopPx, 318f, 92f, Cream, 0f, false, false, 0f, 8);
             Ink(bubble.gameObject, 2.4f, 0f);
             Words(bubble, BubbleLine(info.Id), 15.2f, 16f, 8f, 286f);
-            var action = MenuButton(root, "start", "", 36f, 652f - TopPx, 318f, 77f, 16f, true, () => StartRun(_champion));
+            var action = MenuButton(root, "start", "", 36f, 652f - TopPx, 318f, 77f, 16f, true, () => { VoicePlayer.Reply(_champion, _champion + "_pick"); StartRun(_champion); });
             var label = action.GetComponentInChildren<Text>();
             label.text = $"Play as {Cards.Champions[info.Id].Name}";
             label.fontSize = Mathf.RoundToInt(16f * K);

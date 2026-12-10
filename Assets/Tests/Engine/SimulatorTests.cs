@@ -67,7 +67,7 @@ namespace Lullbreakers.Engine.Tests
         public void TheGoldenFileHoldsEverySeries()
         {
             var scenarios = Load();
-            Assert.AreEqual((Cards.Champions.Count + Cards.BenchChampions.Count) * 4, scenarios.Length);
+            Assert.AreEqual(Cards.Champions.Count * 4, scenarios.Length);
             Assert.IsTrue(scenarios.All(s => s.runs.Length >= MinRunsPerSeries));
         }
 

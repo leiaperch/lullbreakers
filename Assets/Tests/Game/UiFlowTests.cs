@@ -21,6 +21,7 @@ namespace Lullbreakers.Game.Tests
         [TearDown]
         public void TearDown()
         {
+            Motion.ForceReduced(false);
             if (_app != null) Object.DestroyImmediate(_app.gameObject);
         }
 
@@ -92,7 +93,7 @@ namespace Lullbreakers.Game.Tests
 
         private void PlayFence(ref int visits)
         {
-            if (Click("pick:")) return;
+            if (Click("pick:") || Click("skip-intro")) return;
             if (visits == 0 && Click("rehearse")) { visits++; return; }
             if (visits <= 1 && Click("buy:")) { visits = 2; return; }
             Assert.IsTrue(Click("leave"));
@@ -127,6 +128,47 @@ namespace Lullbreakers.Game.Tests
             }
             Assert.AreEqual("end", _app.ScreenName, "la partie ne finit pas : " + champion);
             return seen;
+        }
+
+        private void ReachFence(bool reduced)
+        {
+            Motion.ForceReduced(reduced);
+            _app = GameApp.Create(new MemoryStore(), false);
+            _app.StartForTest("rasp", SafeVoice);
+            int fence = 0;
+            for (int i = 0; i < MaxClicks && _app.ScreenName != "fence" && _app.ScreenName != "end"; i++)
+            {
+                if (_app.ScreenName == "map")
+                {
+                    var doors = _app.Session.Run.Doors;
+                    int pick = 0;
+                    for (int d = 0; d < doors.Count; d++) if (doors[d].Type == StepType.Fence) { pick = d; break; }
+                    Assert.IsTrue(ClickExact("door:" + pick));
+                }
+                else Step(ref fence);
+            }
+            Assert.AreEqual("fence", _app.ScreenName);
+        }
+
+        [Test]
+        public void HockOpensHisCoatBeforeTheStockAndSkipGoesStraightToIt()
+        {
+            ReachFence(false);
+            Assert.IsNotNull(Buttons("skip-intro").FirstOrDefault(), "le manteau d'abord");
+            Assert.IsNull(Buttons("leave").FirstOrDefault(), "pas d'étal pendant le manteau");
+            Assert.IsTrue(Click("skip-intro"));
+            Assert.IsNull(Buttons("skip-intro").FirstOrDefault());
+            Assert.IsNotNull(Buttons("leave").FirstOrDefault(), "l'étal après Skip");
+            Motion.ForceReduced(false);
+        }
+
+        [Test]
+        public void HockShowsTheStockAtOnceInReducedMotion()
+        {
+            ReachFence(true);
+            Assert.IsNull(Buttons("skip-intro").FirstOrDefault(), "pas d'animation en mouvement réduit");
+            Assert.IsNotNull(Buttons("leave").FirstOrDefault());
+            Motion.ForceReduced(false);
         }
 
         [Test]
@@ -321,6 +363,9 @@ namespace Lullbreakers.Game.Tests
             Named("settings").onClick.Invoke();
             SliderNamed("music").value = 0.3f;
             SliderNamed("effects").value = 0.6f;
+            SliderNamed("voice").value = 0.45f;
+            Assert.AreEqual(0.45f, store.VoiceVolume, 0.001f);
+            Assert.AreEqual(0.45f, Levels.Voice, 0.001f);
             Assert.AreEqual(0.3f, store.MusicVolume, 0.001f);
             Assert.AreEqual(0.6f, store.EffectsVolume, 0.001f);
             Assert.AreEqual(0.3f, Levels.Music, 0.001f);
@@ -496,6 +541,7 @@ namespace Lullbreakers.Game.Tests
             var expected = new Dictionary<string, string>
             {
                 ["rasp"] = "FeedbackLabel", ["bodge"] = "Cards this turn", ["keena"] = "Choir", ["lathe"] = "Machine", ["rally"] = "Crowd", ["mend"] = "Chain",
+                ["fray"] = "Heartache", ["tarry"] = "Night Sky", ["crank"] = "Sampled", ["pager"] = "Rack",
             };
             foreach (string champion in ChampionIds())
             {

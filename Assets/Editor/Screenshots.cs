@@ -32,6 +32,7 @@ namespace Lullbreakers.EditorTools
             public string LastChampion { get; set; } = "";
             public float MusicVolume { get; set; } = 1f;
             public float EffectsVolume { get; set; } = 1f;
+            public float VoiceVolume { get; set; } = 1f;
             public bool Vibration { get; set; } = true;
             public bool ReduceMotion { get; set; }
         }

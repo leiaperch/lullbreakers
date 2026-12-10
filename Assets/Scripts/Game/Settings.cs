@@ -9,6 +9,7 @@ namespace Lullbreakers.Game
     {
         public static float Music = 1f;
         public static float Effects = 1f;
+        public static float Voice = 1f;
         public static bool Vibration = true;
         public static bool ReduceMotion;
 
@@ -16,6 +17,7 @@ namespace Lullbreakers.Game
         {
             Music = store.MusicVolume;
             Effects = store.EffectsVolume;
+            Voice = store.VoiceVolume;
             Vibration = store.Vibration;
             ReduceMotion = store.ReduceMotion;
         }
@@ -78,6 +80,7 @@ namespace Lullbreakers.Game
             });
             SliderRow(list, "music", "Music", _store.MusicVolume, v => { _store.MusicVolume = v; Levels.Music = v; if (_music != null) _music.volume = MusicVolume * v; });
             SliderRow(list, "effects", "Effects", _store.EffectsVolume, v => { _store.EffectsVolume = v; Levels.Effects = v; });
+            SliderRow(list, "voice", "Voice", _store.VoiceVolume, v => { _store.VoiceVolume = v; Levels.Voice = v; });
             ToggleRow(list, "vibration", "Vibration", _store.Vibration, () => { _store.Vibration = !_store.Vibration; Levels.Vibration = _store.Vibration; });
             ToggleRow(list, "reduce-motion", "Reduce animations", _store.ReduceMotion, () => { _store.ReduceMotion = !_store.ReduceMotion; Levels.ReduceMotion = _store.ReduceMotion; });
             ActionButton(list, "privacy", "Privacy options", () => GameServices.Consent.ShowPrivacyOptions(error => Note(error ?? "Privacy choices saved.")));

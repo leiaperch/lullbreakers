@@ -16,7 +16,7 @@ namespace Lullbreakers.Game
 
     public sealed partial class GameApp
     {
-        private const float BubbleSeconds = 3.6f, BubbleMaxW = 260f, BubblePadX = 12f, BubbleFont = 13.6f;
+        private const float BubbleSeconds = 3.6f, VoiceTail = 0.35f, BubbleMaxW = 260f, BubblePadX = 12f, BubbleFont = 13.6f;
 
         private Spoken _spoken;
         private RectTransform _bubbleLayer;
@@ -39,6 +39,7 @@ namespace Lullbreakers.Game
             _spoken = null;
             _spokeAt.Clear();
             _spokeLast.Clear();
+            VoicePlayer.StopLine();
         }
 
         private void Hear(GameEvent e)
@@ -88,6 +89,7 @@ namespace Lullbreakers.Game
             if (group == "bodge_scrap") c.ScrapSaidTurn = c.Turn;
             if (group == "rally_fall") c.FallSaidTurn = c.Turn;
             if (group.EndsWith("_low")) c.LowSaid = true;
+            float spoken = VoicePlayer.Line(speaker, line.Id);
             _spoken = new Spoken
             {
                 Speaker = speaker,
@@ -96,7 +98,7 @@ namespace Lullbreakers.Game
                 Source = source,
                 After = VoiceLines.FollowUp(group, c),
                 Priority = priority,
-                Until = Clock + BubbleSeconds,
+                Until = Clock + (spoken > 0f ? spoken + VoiceTail : BubbleSeconds),
             };
             return true;
         }

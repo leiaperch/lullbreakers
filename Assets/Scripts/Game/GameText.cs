@@ -24,6 +24,10 @@ namespace Lullbreakers.Game
             new ChampionInfo { Id = "bodge", Slogan = "REPAIR, DO NOT BUILD", Keywords = "Scrap, cards played this turn" },
             new ChampionInfo { Id = "rally", Slogan = "CROWDS ARE A RISK", Keywords = "Crowd, Fall, Lift" },
             new ChampionInfo { Id = "mend", Slogan = "ONE CITY, ONE VOICE", Keywords = "Voices, Chain, Breakdown" },
+            new ChampionInfo { Id = "fray", Slogan = "SMILE, YOU ARE SEEN", Keywords = "Heartache, Lost Voice, Scream" },
+            new ChampionInfo { Id = "tarry", Slogan = "SLEEP IS A DUTY", Keywords = "Night Sky, Starlight" },
+            new ChampionInfo { Id = "crank", Slogan = "SIRENS PROTECT YOU", Keywords = "Sample, Remix" },
+            new ChampionInfo { Id = "pager", Slogan = "TUNE TO CITY RADIO", Keywords = "Rack, Plug, Level" },
         };
 
         public static string District(int index) => Districts[System.Math.Min(index, Districts.Length - 1)];

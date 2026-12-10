@@ -75,10 +75,11 @@ namespace Lullbreakers.Game
     /// </summary>
     public sealed class PosterColumn : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IInitializePotentialDragHandler
     {
-        public const int FaceCount = 6;
-        public const float FaceAngle = 360f / FaceCount;
+        public static int FaceCount => GameText.Champions.Count;
+        public static float FaceAngle => 360f / FaceCount;
         public const float FaceW = 127f, FaceH = 190f;
-        private const float Apothem = FaceW * 1.1f;
+        /// <summary>Rayon du prisme : 1,1 face à six affiches, 1,95 à dix, comme --pc-apothem du proto.</summary>
+        private static float Apothem => FaceW * 0.5f / Mathf.Tan(Mathf.PI / FaceCount) * 1.27f;
         private const float OutZ = FaceW * 0.38f;
         private const float Perspective = 2200f;
         private const float EntryDegrees = 540f, EntrySeconds = 1.9f;

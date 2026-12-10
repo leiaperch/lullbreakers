@@ -182,7 +182,7 @@ namespace Lullbreakers.Engine.Simulation
     }
 
     /// <summary>
-    /// Le bot des champions de `Cards.BenchChampions` (port de makeRecorderBot dans simBots.js) : chaque carte jouable est notée en
+    /// Le bot de Fray, Tarry, Crank et Pager (port de makeRecorderBot dans simBots.js) : chaque carte jouable est notée en
     /// lançant son `Play` sur des verbes qui enregistrent ce qu'elle ferait, de sorte que le bot lit les chiffres du moteur.
     /// </summary>
     public sealed class BenchBot : IChampionBot

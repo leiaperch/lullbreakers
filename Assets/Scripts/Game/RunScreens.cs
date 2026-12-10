@@ -298,6 +298,11 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             var col = NewScreen("Fence", Place(StepType.Fence));
             Hud(col);
+            if (!Motion.Reduced && !ReferenceEquals(_hockCoatDone, run.Shop))
+            {
+                BuildHockCoat(col, run.Shop);
+                return;
+            }
             if (!ReferenceEquals(_hockVisit, run.Shop))
             {
                 _hockVisit = run.Shop;
@@ -312,10 +317,33 @@ namespace Lullbreakers.Game
             for (int i = 0; i < run.Shop.Count; i++) ShopRow(list, i, run.Shop[i]);
             var remove = Ui.Button(col, "rehearse", $"Remove a card  ({run.RehearsePrice} gold)", () => OpenOverlay(OverlayRehearse), height: 100f, size: Ui.Body);
             remove.interactable = !run.RehearseUsed && run.Gold >= run.RehearsePrice;
-            Ui.Button(col, "leave", "Leave", () => Act(_s.LeaveStep), primary: true);
+            Ui.Button(col, "leave", "Leave", () => { HockSay("hock_leave"); Act(_s.LeaveStep); }, primary: true);
         }
 
-        private IReadOnlyList<ShopItem> _hockVisit;
+        private IReadOnlyList<ShopItem> _hockVisit, _hockCoatDone;
+
+        /// <summary>Premier temps de la visite : le manteau s'ouvre, puis l'étal seul après 1,8 s ; le toucher sur Hock ou Skip avance.</summary>
+        private void BuildHockCoat(Transform col, IReadOnlyList<ShopItem> visit)
+        {
+            Ui.Label(col, "HOCK", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(col, "A fence works the corner. The coat opens.", Ui.Body, Pal.Ink, TextAnchor.MiddleCenter);
+            var art = Ui.ArtBox(col, Art.Hock() ?? Place(StepType.Fence), Color.white, Pal.Paper2);
+            Ui.Size(art, h: 250f, flexH: 0f);
+            art.gameObject.AddComponent<HockCoat>();
+            var tap = art.gameObject.AddComponent<Button>();
+            tap.transition = Selectable.Transition.None;
+            art.GetComponent<Image>().raycastTarget = true;
+            tap.onClick.AddListener(() => EndHockCoat(visit));
+            Ui.Button(col, "skip-intro", "Skip", () => EndHockCoat(visit), primary: true);
+            col.gameObject.AddComponent<Expire>().Init(HockCoat.OpenSeconds + HockCoat.PauseSeconds, () => EndHockCoat(visit));
+        }
+
+        private void EndHockCoat(IReadOnlyList<ShopItem> visit)
+        {
+            if (_s == null || !ReferenceEquals(_s.Run.Shop, visit) || ReferenceEquals(_hockCoatDone, visit)) return;
+            _hockCoatDone = visit;
+            Render();
+        }
         private string _hockLine = "";
         private readonly System.Random _hockTalk = new System.Random();
 
@@ -323,7 +351,10 @@ namespace Lullbreakers.Game
         private void HockSay(string group)
         {
             var options = VoiceLines.Variants(group, _s.Champion);
-            _hockLine = options.Count == 0 ? "" : options[_hockTalk.Next(options.Count)].Text;
+            if (options.Count == 0) { _hockLine = ""; return; }
+            var line = options[_hockTalk.Next(options.Count)];
+            _hockLine = line.Text;
+            VoicePlayer.Line(VoiceLines.SpeakerOf(line.Id), line.Id);
         }
 
         private bool BuyFromHock(int index)

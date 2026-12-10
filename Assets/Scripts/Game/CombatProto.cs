@@ -488,7 +488,7 @@ namespace Lullbreakers.Game
             name.pivot = new Vector2(0f, 1f);
             name.anchoredPosition = new Vector2(5f * K, -5f * K);
             var art = Photo(slot, Art.Card(v.Id, _s.Champion), 5f, 21f, 58f, IsMend() ? 27f : 38f, v.Playable ? Color.white : Dimmed);
-            Ink(art.gameObject, 1.6f, 0f);
+            if (art != null) Ink(art.gameObject, 1.6f, 0f);
             var cost = Box(slot, "Cost", 5f, 61f, 28f, 32f);
             var disc = cost.gameObject.AddComponent<Image>();
             disc.sprite = Ui.DiscSprite;
@@ -575,7 +575,7 @@ namespace Lullbreakers.Game
             name.pivot = new Vector2(0f, 1f);
             name.anchoredPosition = new Vector2(5f * K, -5f * K);
             var art = Photo(card, Art.Card(id, _s.Champion), 5f, 33f, 215f, 143f, Color.white);
-            Ink(art.gameObject, 1.6f, 0f);
+            if (art != null) Ink(art.gameObject, 1.6f, 0f);
             Txt(card, typeLine.ToUpperInvariant(), 11.52f, Ui.Font, new Color32(0x26, 0x26, 0x2A, 255), TextAnchor.UpperLeft, 5f, 178f, 215f, 13f);
             var body = Txt(card, text, 13.12f, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 5f, 190f, 215f, 33f);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;

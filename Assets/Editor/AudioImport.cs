@@ -9,22 +9,24 @@ namespace Lullbreakers.EditorTools
     /// </summary>
     public sealed class AudioImport : AssetPostprocessor
     {
-        private const string LoopsFolder = "Assets/Resources/Loops/";
+        private const string LoopsFolder = "Assets/Resources/Loops/", VoiceFolder = "Assets/Resources/Voix/";
+        private const float VoiceQuality = 0.5f;
         private const float VorbisQuality = 0.4f;
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         private void OnPreprocessAudio()
         {
-            if (!assetPath.StartsWith(LoopsFolder)) return;
+            bool voice = assetPath.StartsWith(VoiceFolder);
+            if (!voice && !assetPath.StartsWith(LoopsFolder)) return;
             var importer = (AudioImporter)assetImporter;
-            importer.forceToMono = false;
+            importer.forceToMono = voice;
             importer.loadInBackground = true;
             var settings = new AudioImporterSampleSettings
             {
                 loadType = AudioClipLoadType.CompressedInMemory,
                 compressionFormat = AudioCompressionFormat.Vorbis,
-                quality = VorbisQuality,
+                quality = voice ? VoiceQuality : VorbisQuality,
                 sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate,
             };
             importer.defaultSampleSettings = settings;

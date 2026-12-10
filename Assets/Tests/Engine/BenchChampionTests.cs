@@ -47,7 +47,7 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void ShippedChampionsAreUnchanged() => Assert.AreEqual(6, Cards.Champions.Count);
+        public void AllTenChampionsAreRegistered() => Assert.AreEqual(10, Cards.Champions.Count);
 
         // ---- Vie supplémentaire -----------------------------------------------------------------------------
 
