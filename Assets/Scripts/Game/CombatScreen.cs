@@ -111,11 +111,11 @@ namespace Lullbreakers.Game
 
         private static string DefText(string id) => Cards.ById[id].Text;
 
-        private void DefCardWidget(Transform parent, string name, string id, System.Action onClick, float width, float height, string footer = null)
+        private void DefCardWidget(Transform parent, string name, string id, System.Action onClick, float width, float height, string footer = null, bool dim = false, string champion = null)
         {
             var d = Cards.ById[id];
             string type = d.AllyVoice.HasValue ? $"{d.Type}, Voice {d.AllyVoice}" : $"{d.Type}, {d.Rarity}";
-            CardWidget(parent, name, d.Name, d.Cost, type, footer == null ? d.Text : d.Text + "\n" + footer, false, onClick, width, height, false, Art.Card(id, _s.Champion));
+            CardWidget(parent, name, d.Name, d.Cost, type, footer == null ? d.Text : d.Text + "\n" + footer, dim, onClick, width, height, false, Art.Card(id, champion ?? _s?.Champion));
         }
 
         // ---- combat ---------------------------------------------------------

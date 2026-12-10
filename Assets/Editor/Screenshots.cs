@@ -14,8 +14,9 @@ namespace Lullbreakers.EditorTools
     /// </summary>
     public static class Screenshots
     {
-        private const int Width = 1080;
-        private const int Height = 1920;
+        private static int Width = 1080;
+        private static int Height = 1920;
+        private static string _suffix = "";
         private const string OutDir = "Builds/Screens";
         private const int MaxSteps = 40;
 
@@ -36,6 +37,69 @@ namespace Lullbreakers.EditorTools
             public float VoiceVolume { get; set; } = 1f;
             public bool Vibration { get; set; } = true;
             public bool ReduceMotion { get; set; }
+        }
+
+        /// <summary>La planque : accueil, Setlist, Dealer, galerie, fiche, sélection verrouillée et ligne Bring. Taille : -size 1200x1600.</summary>
+        public static void CaptureHideout()
+        {
+            Directory.CreateDirectory(OutDir);
+            string size = ArgValue("-size");
+            if (size != null)
+            {
+                var parts = size.Split('x');
+                Width = int.Parse(parts[0]);
+                Height = int.Parse(parts[1]);
+                _suffix = "-" + size;
+            }
+            var store = new MemoryStore();
+            long now = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var profile = ProfileRules.NewProfile(now);
+            profile.Xp = 250;
+            profile.Cassettes = 640;
+            profile.Lives = 2;
+            profile.LivesAt = now - 5 * 60000;
+            profile.Bonuses["rareCard"] = 2;
+            profile.Bonuses["extraLife"] = 1;
+            profile.SeenCards.AddRange(Cards.Champions["rasp"].RewardPool.Take(5));
+            store.ProfileJson = ProfileRules.ToJson(profile);
+            store.IntroSeen = true;
+            var app = GameApp.Create(store);
+            try
+            {
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.ShowForTest("hub");
+                Write(app, "planque-hub");
+                app.ShowForTest("setlist");
+                Write(app, "planque-setlist");
+                app.ShowForTest("dealer");
+                Write(app, "planque-dealer");
+                app.ShowForTest("champions");
+                Write(app, "planque-galerie");
+                app.ShowForTest("champions", "rasp");
+                Write(app, "planque-fiche");
+                app.ShowForTest("champions", "pager");
+                Write(app, "planque-fiche-verrouillee");
+                app.ShowForTest("hub");
+                Click(app, "play");
+                Click(app, "champion:rasp");
+                SettleSelect(app);
+                Write(app, "planque-selection-haut");
+                Click(app, "bring:rareCard");
+                SettleSelect(app);
+                ScrollToBottom(app);
+                Write(app, "planque-selection");
+                Click(app, "prev");
+                SettleSelect(app);
+                ScrollToBottom(app);
+                Write(app, "planque-selection-verrouillee");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
         }
 
         public static void CaptureMend()
@@ -497,6 +561,19 @@ namespace Lullbreakers.EditorTools
             stamp.Scrub(Inking.TraceSeconds + 0.35f);
         }
 
+        private static void SettleSelect(GameApp app)
+        {
+            var column = app.Content.GetComponentsInChildren<PosterColumn>(true).FirstOrDefault();
+            if (column == null) return;
+            column.Scrub(0.9f);
+            column.Preview(column.TargetIndex * PosterColumn.FaceAngle);
+        }
+
+        private static void ScrollToBottom(GameApp app)
+        {
+            foreach (var scroll in app.Content.GetComponentsInChildren<ScrollRect>(true)) scroll.verticalNormalizedPosition = 0f;
+        }
+
         private static string ArgValue(string name)
         {
             var args = System.Environment.GetCommandLineArgs();
@@ -532,7 +609,7 @@ namespace Lullbreakers.EditorTools
             var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
             tex.Apply();
-            File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(OutDir, name + _suffix + ".png"), tex.EncodeToPNG());
             RenderTexture.active = null;
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);

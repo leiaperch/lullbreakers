@@ -91,7 +91,7 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
-        public void DealerSellsBonusesAndAsksToConfirmAChampion()
+        public void DealerSellsBonusesAndChampions()
         {
             Give(p => p.Cassettes = 700);
             Open();
@@ -99,9 +99,7 @@ namespace Lullbreakers.Game.Tests
             Assert.IsTrue(Click("buy:rareCard"));
             Assert.AreEqual(640, Account().Cassettes);
             Assert.AreEqual(1, Account().Bonuses["rareCard"]);
-            Assert.IsTrue(Click("buy:pager"));
-            CollectionAssert.DoesNotContain(Account().Unlocked, "pager", "le premier appui demande confirmation");
-            Assert.IsTrue(Click("buy:pager"));
+            Assert.IsTrue(Click("buy:pager"), "le Dealer vend un champion en un appui, comme le proto");
             CollectionAssert.Contains(Account().Unlocked, "pager");
             Assert.AreEqual(140, Account().Cassettes);
             Assert.IsFalse(Named("buy:pack-small").interactable, "les packs payants restent fermés");
@@ -163,10 +161,23 @@ namespace Lullbreakers.Game.Tests
             Assert.IsTrue(Click("champion:rasp"));
             Assert.AreEqual("champions", _app.ScreenName);
             var texts = _app.Content.GetComponentsInChildren<Text>(false).Select(t => t.text).ToList();
-            Assert.IsTrue(texts.Any(t => t.StartsWith("x5") || t.StartsWith("x4") || t.StartsWith("x1") || t.StartsWith("x2") || t.StartsWith("x3")));
-            Assert.IsTrue(texts.Any(t => t.Contains("Not met yet")));
-            Assert.IsTrue(texts.Any(t => t.StartsWith("0 of ")));
+            Assert.IsTrue(texts.Any(t => t.StartsWith("\u00d72")), "le deck de départ montre ses cartes avec leur nombre");
+            Assert.IsTrue(texts.Any(t => t.Contains("Not met yet")), "une carte jamais croisée le dit");
+            Assert.IsTrue(texts.Any(t => t.Contains(" of ") && t.EndsWith("cards met")));
+            Assert.AreEqual(1, _app.Content.GetComponentsInChildren<Button>(false).Count(b => b.name == "back"));
             Assert.IsTrue(Click("back"));
+        }
+
+        [Test]
+        public void ChampionDetailAsksTwicePressesToUnlock()
+        {
+            Give(p => p.Cassettes = ProfileConstants.ChampionPrice);
+            Open();
+            _app.ShowForTest("champions", "lathe");
+            Assert.IsTrue(Click("unlock:lathe"));
+            CollectionAssert.DoesNotContain(Account().Unlocked, "lathe");
+            Assert.IsTrue(Click("unlock:lathe"));
+            CollectionAssert.Contains(Account().Unlocked, "lathe");
         }
 
         [Test]

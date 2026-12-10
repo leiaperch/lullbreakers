@@ -122,6 +122,21 @@ namespace Lullbreakers.Game
         private static string RewardIcon(TierReward r) =>
             r.Kind == TierReward.Cassettes ? "cassette" : r.Kind == TierReward.Champion ? "champion" : BonusIcon(r.BonusKind);
 
+        /// <summary>Badge « + » de l'icône Extra life (la vie avec un plus, comme dans le proto).</summary>
+        private static void Plus(Image icon, bool on)
+        {
+            if (!on) return;
+            var plus = Ui.Label(icon.transform, "+", 34, Pal.OnAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            plus.name = "Plus";
+            plus.raycastTarget = false;
+            var rt = plus.rectTransform;
+            rt.anchorMin = new Vector2(0.55f, 0f);
+            rt.anchorMax = new Vector2(1f, 0.5f);
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var back = plus.gameObject.AddComponent<Outline>();
+            back.effectColor = Pal.Ink;
+        }
+
         private static string BonusIcon(string kind) => kind == ProfileConstants.RareCard ? "rare" : kind == ProfileConstants.ExtraLife ? "life" : "gold";
 
         private static string BonusName(string kind) => kind == ProfileConstants.RareCard ? "Rare card" : kind == ProfileConstants.ExtraLife ? "Extra life" : "Starting gold";
@@ -141,7 +156,7 @@ namespace Lullbreakers.Game
         private string LivesText(Profile p)
         {
             long wait = ProfileRules.NextLifeIn(p, NowMs());
-            return wait > 0 ? $"Next life in {(wait + MillisPerMinute - 1) / MillisPerMinute} min" : "";
+            return wait > 0 ? $", next in {(wait + MillisPerMinute - 1) / MillisPerMinute} min" : "";
         }
 
         private void AccountBar(Transform parent)
@@ -155,15 +170,15 @@ namespace Lullbreakers.Game
             Ui.Size(bar, h: AccountHeight);
             int tier = ProfileRules.TierReached(p);
             string xp = tier >= ProfileConstants.TierCount ? $"{p.Xp} XP" : $"{ProfileRules.XpInTier(p)}/{ProfileConstants.XpPerTier} XP";
-            AccountCell(bar, "life", "Lives", $"{p.Lives}/{ProfileConstants.MaxReserveLives}");
+            AccountCell(bar, "life", "Lives", $"{p.Lives}/{ProfileConstants.MaxReserveLives}{LivesText(p)}");
             AccountCell(bar, "cassette", "Cassettes", p.Cassettes.ToString());
-            AccountCell(bar, "tier", "Setlist", $"{tier}/{ProfileConstants.TierCount}  {xp}");
+            AccountCell(bar, "tier", "Setlist tier", $"{tier}/{ProfileConstants.TierCount}  {xp}");
         }
 
         private static void AccountCell(Transform bar, string icon, string label, string value)
         {
             var cell = Ui.Row(bar, label, 8, 0);
-            Ui.Size(cell, w: 0f, flexW: label == "Setlist" ? 1.5f : 1f);
+            Ui.Size(cell, w: 0f, flexW: label == "Setlist tier" ? 1.5f : 1f);
             Ui.Picture(cell, Art.Icon(icon), AccountIcon, AccountIcon, "Icon");
             var text = Ui.Column(cell, "Text", 0, 0);
             Ui.Size(text, flexW: 1f);
@@ -248,8 +263,6 @@ namespace Lullbreakers.Game
             var dealer = HideObject(row, "dealer", "caisse", "Dealer", "Spend your cassettes", ProfileRules.FreeOfferAvailable(p, NowMs()) ? "Free offer" : null, false, () => GoTo(View.Dealer));
             foreach (var b in new[] { champions, setlist, dealer }) Ui.Size(b, w: 0f, flexW: 1f);
             if (saved) Ui.Button(list, "continue", "Continue run", ContinueRun, primary: true, size: Ui.Body, height: 100f);
-            string next = LivesText(p);
-            if (next != "") Ui.Label(list, next, Ui.Small, Pal.Text, TextAnchor.MiddleCenter);
             if (p.Lives < ProfileConstants.MaxReserveLives)
                 Ui.Button(list, "life-ad", "Watch an ad: get a life back", () => WatchAd(() => { Mutate(q => ProfileRules.AddReserveLife(q, NowMs())); _note = "A life is back."; Render(); }), size: Ui.Small, height: 90f);
             var note = Note(list);
@@ -301,21 +314,25 @@ namespace Lullbreakers.Game
             Ui.Hard(row.gameObject, 2f, 0f);
             var number = Ui.Label(row, tier + ".", Ui.Heading, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Size(number, w: 80f);
-            Ui.Picture(row, RewardSprite(reward), 76f, 76f, "Icon");
-            var text = Ui.Column(row, "Text", 2, 0);
+            Plus(Ui.Picture(row, RewardSprite(reward), 76f, 76f, "Icon"), reward.Kind == TierReward.Bonus && reward.BonusKind == ProfileConstants.ExtraLife);
+            string owned = reward.Kind == original.Kind ? "" : $" ({Cards.Champions[original.Id].Name} {(claimed ? "was" : "is")} already yours)";
+            var text = Ui.Label(row, RewardLabel(reward) + owned, Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
             Ui.Size(text, flexW: 1f);
-            Ui.Label(text, RewardLabel(reward), Ui.Small, Pal.Ink, TextAnchor.LowerLeft);
-            bool refunded = original.Kind == TierReward.Champion && reward.Kind == TierReward.Cassettes;
-            if (refunded) Ui.Label(text, $"({Cards.Champions[original.Id].Name} is already yours)", 20, Pal.Ink, TextAnchor.UpperLeft);
-            if (claimed) Ui.Label(row, "Claimed", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter).name = "claimed:" + tier;
+            if (claimed) Ui.Label(row, "\u2713 Claimed", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter).name = "claimed:" + tier;
             else if (open) SideAction(row, "claim:" + tier, "Claim", true, () => Spend(q => ProfileRules.ClaimTier(q, tier), "Claimed."), true, 200f);
-            else
+            else TierProgress(row, p, tier, reached);
+        }
+
+        private static void TierProgress(Transform row, Profile p, int tier, int reached)
+        {
+            var box = Ui.Column(row, "Progress", 6, 0);
+            Ui.Size(box, w: 230f, flexW: 0f);
+            if (tier == reached + 1)
             {
-                int gap = tier * ProfileConstants.XpPerTier - p.Xp;
-                string status = tier == reached + 1 ? $"{ProfileRules.XpInTier(p)}/{ProfileConstants.XpPerTier} XP" : $"{gap} XP to go";
-                var label = Ui.Label(row, status, 22, Pal.Ink, TextAnchor.MiddleCenter);
-                Ui.Size(label, w: 200f);
+                Ui.Bar(box, ProfileRules.XpInTier(p) / (float)ProfileConstants.XpPerTier, Pal.Accent);
+                Ui.Label(box, $"{ProfileRules.XpInTier(p)}/{ProfileConstants.XpPerTier} XP", 22, Pal.Ink, TextAnchor.MiddleCenter);
             }
+            else Ui.Label(box, $"{tier * ProfileConstants.XpPerTier - p.Xp} XP to go", 22, Pal.Ink, TextAnchor.MiddleCenter);
         }
 
         // ---- Dealer ---------------------------------------------------------
@@ -336,15 +353,17 @@ namespace Lullbreakers.Game
             Shelf(list, "Run bonuses");
             foreach (string kind in ProfileConstants.BonusKinds) BonusOffer(list, p, kind);
             Shelf(list, "Cassette packs");
+            Ui.Label(list, ProfileConstants.PacksNote + ".", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
             foreach (var pack in ProfileConstants.CassettePacks) PackRow(list, pack);
-            Ui.Label(list, ProfileConstants.PacksNote, 22, Pal.Ink, TextAnchor.MiddleCenter);
             Note(sheet);
             BackButton(sheet);
         }
 
+        private static string Short(Profile p, int price) => p.Cassettes >= price ? "" : $"\nNeed {price - p.Cassettes} more cassettes";
+
         private static void Shelf(Transform list, string title) => Ui.Label(list, title, Ui.Heading, Pal.AccentInk, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-        private RectTransform OfferRow(Transform list, string key, Sprite sprite, string title, string text)
+        private RectTransform OfferRow(Transform list, string key, Sprite sprite, string title, string text, bool plus = false)
         {
             var row = Ui.Row(list, key, 14, 12);
             Ui.Size(row, h: RowHeight + 20f);
@@ -352,7 +371,7 @@ namespace Lullbreakers.Game
             bg.color = Pal.Paper2;
             bg.raycastTarget = false;
             Ui.Hard(row.gameObject, 2f, 0f);
-            Ui.Picture(row, sprite, ShelfIcon, ShelfIcon, "Icon");
+            Plus(Ui.Picture(row, sprite, ShelfIcon, ShelfIcon, "Icon"), plus);
             var col = Ui.Column(row, "Text", 2, 0);
             Ui.Size(col, flexW: 1f);
             Ui.Label(col, title, Ui.Small, Pal.Ink, TextAnchor.LowerLeft, FontStyle.Bold);
@@ -365,22 +384,16 @@ namespace Lullbreakers.Game
             int price = ProfileConstants.ChampionPrice;
             bool can = p.Cassettes >= price;
             var def = Cards.Champions[id];
-            var row = OfferRow(list, "offer:" + id, Art.Token(id), $"{def.Name}, {Faces[id].Genre}", $"Setlist tier {ProfileRules.TierOfChampion(id)}" + (can ? "" : $", need {price - p.Cassettes} more cassettes"));
-            string key = "buy:" + id;
-            string text = !can ? "Locked" : _confirm == key ? $"Confirm: spend {price}" : $"Unlock {price}";
-            SideAction(row, key, text, can, () =>
-            {
-                if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), def.Name + " is yours.");
-                else { _confirm = key; Render(); }
-            });
+            var row = OfferRow(list, "offer:" + id, Art.Token(id), def.Name, $"Setlist tier {ProfileRules.TierOfChampion(id)}" + Short(p, price));
+            SideAction(row, "buy:" + id, $"Unlock for {price} cassettes", can, () => Spend(q => ProfileRules.BuyChampion(q, id), def.Name + " is yours."));
         }
 
         private void BonusOffer(Transform list, Profile p, string kind)
         {
             int price = ProfileConstants.BonusPrices[kind];
             bool can = p.Cassettes >= price;
-            var row = OfferRow(list, "offer:" + kind, Art.Icon(BonusIcon(kind)), BonusName(kind), $"{BonusText(kind)} In reserve: {p.Bonuses[kind]}");
-            SideAction(row, "buy:" + kind, can ? $"Buy {price}" : $"Need {price - p.Cassettes}", can, () => Spend(q => ProfileRules.BuyBonus(q, kind), BonusName(kind) + " is in reserve."));
+            var row = OfferRow(list, "offer:" + kind, Art.Icon(BonusIcon(kind)), BonusName(kind), $"{BonusText(kind)} In reserve: {p.Bonuses[kind]}." + Short(p, price), kind == ProfileConstants.ExtraLife);
+            SideAction(row, "buy:" + kind, $"Buy for {price} cassettes", can, () => Spend(q => ProfileRules.BuyBonus(q, kind), BonusName(kind) + " is in reserve."));
         }
 
         private void PackRow(Transform list, ProfileConstants.CassettePack pack)
@@ -394,7 +407,7 @@ namespace Lullbreakers.Game
         private void BuildChampions()
         {
             if (_detail != null) { BuildChampionDetail(_detail); return; }
-            var sheet = HideoutSheet("Champions", "Champions", "Touch a poster to see the deck.");
+            var sheet = HideoutSheet("Champions", "Champions", "Touch a champion to see the deck they start with. Play starts the run.");
             var list = ScrollArea(sheet, "Gallery");
             var all = GameText.Champions;
             for (int start = 0; start < all.Count; start += GalleryColumns)
@@ -403,6 +416,7 @@ namespace Lullbreakers.Game
                 Ui.Size(row, h: TileHeight);
                 for (int i = start; i < Math.Min(all.Count, start + GalleryColumns); i++) Tile(row, all[i].Id);
             }
+            Note(sheet);
             BackButton(sheet);
         }
 
@@ -416,11 +430,12 @@ namespace Lullbreakers.Game
             Ui.Hard(node.gameObject, 3f, 6f);
             var b = node.gameObject.AddComponent<Button>();
             b.targetGraphic = bg;
-            b.onClick.AddListener(() => { _detail = id; Render(); });
-            var pic = Ui.Picture(node, Art.Champion(id), 280f, 290f, "Cutout");
+            b.onClick.AddListener(() => { _detail = id; _confirm = null; _note = null; Render(); });
+            var pic = Ui.Picture(node, Art.Champion(id), 280f, 270f, "Cutout");
             pic.color = open ? Color.white : new Color(0.25f, 0.25f, 0.27f, 1f);
             Ui.Label(node, Cards.Champions[id].Name, Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(node, open ? Faces[id].Genre : "Locked", Ui.Small, open ? Pal.AccentInkOf(id) : Pal.Ink, TextAnchor.MiddleCenter);
+            Ui.Label(node, Faces[id].Genre, 22, Pal.Ink, TextAnchor.MiddleCenter);
+            Ui.Label(node, open ? "Yours" : "Locked", 22, open ? Pal.AccentInk : Disabled, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         private void BuildChampionDetail(string id)
@@ -428,7 +443,7 @@ namespace Lullbreakers.Game
             var def = Cards.Champions[id];
             var p = _profile;
             bool open = ProfileRules.IsUnlocked(p, id);
-            var sheet = HideoutSheet("ChampionDetail", def.Name, Faces[id].Genre);
+            var sheet = HideoutSheet("ChampionDetail", $"{def.Name}, {Faces[id].Genre}", null);
             var list = ScrollArea(sheet, "Detail");
             var head = Ui.Row(list, "Head", 18, 0);
             Ui.Size(head, h: 330f);
@@ -437,20 +452,30 @@ namespace Lullbreakers.Game
             var info = Ui.Column(head, "Info", 8, 0);
             Ui.Size(info, flexW: 1f);
             Ui.Label(info, Faces[id].Mechanic, Ui.Small, Pal.Ink, TextAnchor.UpperLeft);
-            if (!open) LockBlock(info, p, id);
+            if (open) Ui.Label(info, "Yours: ready to play.", Ui.Small, Pal.AccentInk, TextAnchor.UpperLeft, FontStyle.Bold);
+            else LockBlock(info, p, id);
+            var known = new HashSet<string>(p.SeenCards.Concat(def.StarterDeck));
+            var total = new HashSet<string>(def.StarterDeck.Concat(def.RewardPool));
             Shelf(list, "Starting deck");
-            foreach (var group in def.StarterDeck.GroupBy(c => c)) Ui.Label(list, $"x{group.Count()}  {Cards.ById[group.Key].Name}", Ui.Small, Pal.Ink);
-            var pool = def.RewardPool.Distinct().ToList();
-            int met = pool.Count(c => p.SeenCards.Contains(c));
+            foreach (var group in def.StarterDeck.GroupBy(c => c)) DeckCard(list, group.Key, id, group.Count(), true);
             Shelf(list, "Reward cards");
-            Ui.Label(list, $"{met} of {pool.Count} cards met", Ui.Small, Pal.Ink).name = "met";
-            foreach (string card in pool)
+            Ui.Label(list, $"{total.Count(known.Contains)} of {total.Count} cards met", Ui.Small, Pal.Ink).name = "met";
+            foreach (string card in def.RewardPool) DeckCard(list, card, id, 0, known.Contains(card));
+            Ui.Label(sheet, _note ?? "", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Button(sheet, "back", "Back to the hideout", () => { _detail = null; _confirm = null; _note = null; Render(); }, size: Ui.Body, height: 100f);
+        }
+
+        /// <summary>Une carte à son recto, avec ×N pour le deck de départ ; une carte jamais croisée est grisée et le dit.</summary>
+        private void DeckCard(Transform list, string card, string champion, int count, bool met)
+        {
+            var row = Ui.Row(list, "DeckRow", 10, 0);
+            Ui.Size(row, h: WideCardHeight);
+            if (count > 0)
             {
-                bool seen = p.SeenCards.Contains(card);
-                Ui.Label(list, seen ? Cards.ById[card].Name : Cards.ById[card].Name + "  (Not met yet)", Ui.Small, seen ? Pal.Ink : Disabled);
+                var times = Ui.Label(row, $"\u00d7{count}", Ui.Heading, Pal.AccentInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Ui.Size(times, w: 96f, flexW: 0f);
             }
-            Note(sheet);
-            Ui.Button(sheet, "back", "Back to the posters", () => { _detail = null; _confirm = null; Render(); }, size: Ui.Body, height: 100f);
+            DefCardWidget(row, "deck:" + card, card, null, count > 0 ? WideCard - 120f : WideCard - 24f, WideCardHeight, met ? null : "Not met yet", !met, champion);
         }
 
         private void LockBlock(Transform info, Profile p, string id)
@@ -459,11 +484,12 @@ namespace Lullbreakers.Game
             var box = Ui.Panel(info, "Lock", Pal.Paper2, Pal.Ink, 6f, 12);
             Ui.Label(box, $"Locked. Reach Setlist tier {ProfileRules.TierOfChampion(id)}, or unlock now for {price} cassettes.", 22, Pal.Ink);
             bool can = p.Cassettes >= price;
+            if (!can) Ui.Label(box, $"Need {price - p.Cassettes} more cassettes", 22, Pal.Danger, TextAnchor.UpperLeft, FontStyle.Bold);
             string key = "unlock:" + id;
             var b = Ui.Button(box, key, _confirm == key ? $"Confirm: spend {price} cassettes" : $"Unlock for {price} cassettes", () =>
             {
                 if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), Cards.Champions[id].Name + " is yours.");
-                else { _confirm = key; Render(); }
+                else { _confirm = key; _note = $"Press again to spend {price} cassettes on {Cards.Champions[id].Name}."; Render(); }
             }, primary: can, size: 22, height: 76f);
             b.interactable = can;
             if (!can) b.GetComponentInChildren<Text>().color = Disabled;
