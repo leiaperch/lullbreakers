@@ -283,6 +283,44 @@ namespace Lullbreakers.EditorTools
             finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
         }
 
+        public static void CaptureHock()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("rasp", 400);
+                var run = app.Session.Run;
+                for (int guard = 0; guard < 600 && run.Stage != MapStage.Fence; guard++)
+                {
+                    switch (run.Stage)
+                    {
+                        case MapStage.Crossroad:
+                            int fence = run.Doors.ToList().FindIndex(d => d.Type == StepType.Fence);
+                            run.ChooseDoor(fence >= 0 ? fence : 0);
+                            break;
+                        case MapStage.Combat:
+                            Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats());
+                            run.FinishCombat();
+                            break;
+                        case MapStage.Reward: run.ClaimReward(run.RewardChoices.FirstOrDefault()); break;
+                        case MapStage.Campfire: run.Rest(); run.LeaveCampfire(); break;
+                        default: run.LeaveStep(); break;
+                    }
+                }
+                app.RefreshForTest();
+                Write(app, "hock-manteau");
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.RefreshForTest();
+                Write(app, "hock-stock");
+                Click(app, "buy:0");
+                Write(app, "hock-achat");
+                Debug.Log("[Screenshots] fait " + run.Stage);
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         public static void CaptureSpeech()
         {
             Directory.CreateDirectory(OutDir);

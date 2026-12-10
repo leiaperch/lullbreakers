@@ -89,6 +89,9 @@ namespace Lullbreakers.Game
         /// <summary>Hock, le receleur, qui ouvre son manteau (proto : art/hock_stage).</summary>
         public static Sprite Hock() => Load("places/hock");
 
+        /// <summary>Hock au comptoir : wait, buy, broke ou tear (proto : art/hock_wait|buy|broke|tear).</summary>
+        public static Sprite Hock(string pose) => Load("places/hock_" + pose);
+
         /// <summary>Fond de la halte n (1 : sortie des Outskirts, 2 : sortie des Works).</summary>
         public static Sprite Halt(int number) => Load("places/halte_" + Mathf.Clamp(number, 1, 2));
 

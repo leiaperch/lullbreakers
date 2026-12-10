@@ -303,15 +303,10 @@ namespace Lullbreakers.Game
                 BuildHockCoat(col, run.Shop);
                 return;
             }
-            if (!ReferenceEquals(_hockVisit, run.Shop))
-            {
-                _hockVisit = run.Shop;
-                HockSay("hock_greet_" + _s.Champion);
-            }
+            BeginHockVisit(run.Shop);
             Ui.Label(col, "HOCK, THE FENCE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.AccentInk, TextAnchor.MiddleCenter);
-            Ui.Size(Ui.ArtBox(col, Art.Hock() ?? Place(StepType.Fence), Color.white, Pal.Paper2), h: 250f, flexH: 0f);
-            if (_hockLine.Length > 0) BuildSpeakerBubble(col, "Hock", _hockLine);
+            BuildHockCounter(col);
             var list = Ui.Scroll(col, "Stock", true, 14f);
             Ui.Size(list.parent.parent, flexH: 1f);
             for (int i = 0; i < run.Shop.Count; i++) ShopRow(list, i, run.Shop[i]);
@@ -321,6 +316,37 @@ namespace Lullbreakers.Game
         }
 
         private IReadOnlyList<ShopItem> _hockVisit, _hockCoatDone;
+        private string _hockPose;
+        private float _hockGreetSeconds;
+        private const float HockCounterHeight = 270f, HockCounterWidth = 150f;
+
+        /// <summary>Au premier affichage d'une visite : Hock salue (réplique, durée) et reprend sa pose d'attente.</summary>
+        private void BeginHockVisit(IReadOnlyList<ShopItem> visit)
+        {
+            if (ReferenceEquals(_hockVisit, visit)) return;
+            _hockVisit = visit;
+            _hockPose = null;
+            HockSay("hock_greet_" + _s.Champion);
+        }
+
+        /// <summary>Hock en pied à gauche de sa bulle ; sa pose suit le dernier geste (buy, tear), sinon broke quand rien de ce qui reste n'est payable.</summary>
+        private void BuildHockCounter(Transform col)
+        {
+            var run = _s.Run;
+            var row = Ui.Row(col, "HockCounter", 10f);
+            Ui.Size(row, h: HockCounterHeight, flexH: 0f);
+            var left = run.Shop.Where(i => !i.Sold).ToList();
+            string pose = _hockPose ?? (left.Count > 0 && left.All(i => i.Price > run.Gold) ? "broke" : "wait");
+            var figure = Ui.Node(row, "Hock");
+            Ui.Size(figure, w: HockCounterWidth, h: HockCounterHeight, flexW: 0f, flexH: 0f);
+            var image = figure.gameObject.AddComponent<Image>();
+            image.sprite = Art.Hock(pose) ?? Art.Hock();
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var speech = Ui.Column(row, "HockSpeech", 0f);
+            Ui.Size(speech, flexW: 1f, flexH: 0f);
+            if (_hockLine.Length > 0) BuildSpeakerBubble(speech, "Hock", _hockLine);
+        }
 
         /// <summary>Premier temps de la visite : le manteau s'ouvre, puis l'étal seul après 1,8 s ; le toucher sur Hock ou Skip avance.</summary>
         private void BuildHockCoat(Transform col, IReadOnlyList<ShopItem> visit)
@@ -332,6 +358,17 @@ namespace Lullbreakers.Game
             back.raycastTarget = true;
             var art = Ui.Cover(full, Art.Hock() ?? Place(StepType.Fence), Color.white);
             full.gameObject.AddComponent<HockCoat>().Target = art;
+            BeginHockVisit(visit);
+            if (_hockLine.Length > 0)
+            {
+                var speech = Ui.Column(full, "HockSpeech", 0f);
+                speech.anchorMin = new Vector2(0f, 0f);
+                speech.anchorMax = new Vector2(1f, 0f);
+                speech.pivot = new Vector2(0.5f, 0f);
+                speech.anchoredPosition = new Vector2(0f, 200f);
+                speech.sizeDelta = new Vector2(-40f, 220f);
+                BuildSpeakerBubble(speech, "Hock", _hockLine);
+            }
             var tap = full.gameObject.AddComponent<Button>();
             tap.transition = Selectable.Transition.None;
             tap.targetGraphic = back;
@@ -349,7 +386,7 @@ namespace Lullbreakers.Game
             rt.pivot = new Vector2(0.5f, 0f);
             rt.anchoredPosition = new Vector2(0f, 60f);
             rt.sizeDelta = new Vector2(420f, 110f);
-            col.gameObject.AddComponent<Expire>().Init(HockCoat.OpenSeconds + HockCoat.PauseSeconds, () => EndHockCoat(visit));
+            col.gameObject.AddComponent<Expire>().Init(Mathf.Max(HockCoat.OpenSeconds + HockCoat.PauseSeconds, _hockGreetSeconds), () => EndHockCoat(visit));
         }
 
         private void EndHockCoat(IReadOnlyList<ShopItem> visit)
@@ -404,13 +441,20 @@ namespace Lullbreakers.Game
             if (options.Count == 0) { _hockLine = ""; return; }
             var line = options[_hockTalk.Next(options.Count)];
             _hockLine = line.Text;
-            VoicePlayer.Line(VoiceLines.SpeakerOf(line.Id), line.Id);
+            _hockGreetSeconds = VoicePlayer.Line(VoiceLines.SpeakerOf(line.Id), line.Id);
+        }
+
+        private bool RehearseWithHock(string uid)
+        {
+            bool done = _s.BuyRehearse(uid);
+            if (done) _hockPose = "tear";
+            return done;
         }
 
         private bool BuyFromHock(int index)
         {
             bool bought = _s.Buy(index);
-            if (bought) HockSay("hock_buy");
+            if (bought) { HockSay("hock_buy"); _hockPose = "buy"; }
             return bought;
         }
 
@@ -507,7 +551,7 @@ namespace Lullbreakers.Game
                 case OverlayPiles: PilesOverlay(); break;
                 case OverlayAbandon: AbandonOverlay(); break;
                 case OverlayCut: PickerOverlay("Cut which card?", UniqueDeck(), id => Act(() => _s.Cut(id))); break;
-                case OverlayRehearse: PickerOverlay("Remove which card?", _s.Run.Deck.Select(c => (c.Uid, c.Name)).ToList(), uid => Act(() => _s.BuyRehearse(uid))); break;
+                case OverlayRehearse: PickerOverlay("Remove which card?", _s.Run.Deck.Select(c => (c.Uid, c.Name)).ToList(), uid => Act(() => RehearseWithHock(uid))); break;
             }
         }
 
