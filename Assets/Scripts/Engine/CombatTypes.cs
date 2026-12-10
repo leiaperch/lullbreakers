@@ -119,6 +119,10 @@ namespace Lullbreakers.Engine
         public int Cadence;
         public bool Muffles;
         public bool Dismissable;
+        /// <summary>Heat annoncé pour sa prochaine attaque (Furnace Warden) ; 0 pour les autres.</summary>
+        public int Heat;
+        /// <summary>Nom de la phase en cours d'un boss à phases (The Lull), sinon null.</summary>
+        public string Phase;
         public IntentView Intent;
     }
 

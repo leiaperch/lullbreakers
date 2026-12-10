@@ -192,6 +192,11 @@ namespace Lullbreakers.Engine
             {
                 _accent += Constants.AccentDraw;
                 Emit("fullBar", $"FULL BAR: {_champion.Name} earns an Accent, one more card next turn");
+                foreach (var hot in Alive().Where(x => x.Def.Heats && x.Heat > 0))
+                {
+                    hot.Heat = Math.Max(0, hot.Heat - Enemies.HeatPerFullBar);
+                    Emit("heat", $"{hot.Def.Name} cools down: Heat {hot.Heat}", D(("enemy", hot.Uid), ("heat", hot.Heat)));
+                }
             }
             var bar = MakeBar(fullBar);
             _barEmitted = true;
@@ -200,6 +205,7 @@ namespace Lullbreakers.Engine
             _discard.AddRange(_hand.Where(c => !kept.Contains(c)));
             _hand = kept;
             _kit.EndTurn();
+            WatchPlayer();
             _player.Mute = Math.Max(0, _player.Mute - 1);
             _state = "bar";
             Emit("endTurn", $"Turn {_turn} ends", D(("bar", bar)));
@@ -228,7 +234,15 @@ namespace Lullbreakers.Engine
             {
                 _state = "enemy";
                 _enemyQueue = Alive();
-                foreach (var e in _enemyQueue) e.Brace = 0;
+                foreach (var e in _enemyQueue)
+                {
+                    e.Brace = 0;
+                    if (e.Def.Heats)
+                    {
+                        e.Heat += 1;
+                        Emit("heat", $"{e.Def.Name} heats up: Heat {e.Heat}", D(("enemy", e.Uid), ("heat", e.Heat)));
+                    }
+                }
             }
             else if (_state != "enemy" || _enemyQueue == null)
             {
@@ -350,6 +364,8 @@ namespace Lullbreakers.Engine
                 Uid = e.Uid, Id = e.Def.Id, Name = e.Def.Name, Image = e.Def.Image, Voice = e.Voice, MaxVoice = e.MaxVoice,
                 Brace = e.Brace, Crack = e.Crack, Mute = e.Mute, Cadence = e.Cadence, Muffles = e.Def.Muffles,
                 Dismissable = IsDismissable(e),
+                Heat = e.Def.Heats ? e.Heat + (_state == "enemy" ? 0 : 1) : 0,
+                Phase = e.Def.Phases != null ? e.Def.Phases[e.Phase].Name : null,
                 Intent = new IntentView { Kind = shown.Kind, Text = IntentLabel(e, e.Intent, damage), Target = attacking ? ally : null },
             };
         }
@@ -371,7 +387,18 @@ namespace Lullbreakers.Engine
             {
                 return Enemies.IntentText(new Intent { Kind = IntentKind.AttackLost, Brace = intent.Brace, Ally = _fallenAllyName });
             }
-            return Enemies.IntentText(ShownIntent(e), damage);
+            string text = Enemies.IntentText(ShownIntent(e), damage);
+            return e.Def.WatchCards > 0 ? $"{text} · Watching: {e.Def.WatchCards} cards" : text;
+        }
+
+        /// <summary>Fin du tour du joueur : un ennemi qui compte les cartes gagne Cadence si le joueur en a joué trop peu.</summary>
+        private void WatchPlayer()
+        {
+            foreach (var e in Alive().Where(x => x.Def.WatchCards > 0 && _plays.Count < x.Def.WatchCards))
+            {
+                e.Cadence += e.Def.WatchCadence;
+                Emit("cadence", $"{e.Def.Name} saw fewer than {e.Def.WatchCards} cards: Cadence {e.Def.WatchCadence}", D(("enemy", e.Uid)));
+            }
         }
 
         private Playability Playable(Card card)
@@ -896,7 +923,22 @@ namespace Lullbreakers.Engine
         {
             if (e.Dead) return;
             if (e.Voice <= 0) EnemyDown(e);
-            else CheckEviction(e);
+            else
+            {
+                CheckEviction(e);
+                CheckPhase(e);
+            }
+        }
+
+        /// <summary>Un boss à phases change d'intention dès que sa Voice passe sous le seuil d'une phase.</summary>
+        private void CheckPhase(Enemy e)
+        {
+            if (e.Def.Phases == null || Enemies.PhaseOf(e.Def, e.Voice) == e.Phase) return;
+            e.Phase = Enemies.PhaseOf(e.Def, e.Voice);
+            e.Cursor = 0;
+            e.Planned -= 1;
+            PlanIntent(e);
+            Emit("phase", $"{e.Def.Name}: {e.Def.Phases[e.Phase].Name}", D(("enemy", e.Uid), ("phase", e.Phase)));
         }
 
         private void EnemyDown(Enemy e)
@@ -904,6 +946,15 @@ namespace Lullbreakers.Engine
             e.Dead = true;
             e.Voice = 0;
             Emit("enemyDown", $"{e.Def.Name} falls", D(("target", e.Uid)));
+            if (e.Def.Unison)
+            {
+                var mates = Alive().Where(x => x.Def.Unison).ToList();
+                if (mates.Count == 1)
+                {
+                    mates[0].Cadence += Enemies.SpokespeopleCadence;
+                    Emit("cadence", $"{mates[0].Def.Name} speaks alone: Cadence {Enemies.SpokespeopleCadence}", D(("enemy", mates[0].Uid)));
+                }
+            }
             RefreshDynamicIntents();
         }
 
@@ -921,7 +972,9 @@ namespace Lullbreakers.Engine
 
         private int AttackValue(Enemy e, int baseDamage)
         {
-            int value = (int)Math.Floor((baseDamage + e.Cadence) * (e.Mute > 0 ? Constants.MuteFactor : 1));
+            int heat = e.Def.Heats ? e.Heat + (_state == "enemy" ? 0 : 1) : 0;
+            int value = (int)Math.Floor((baseDamage + e.Cadence + heat) * (e.Mute > 0 ? Constants.MuteFactor : 1));
+            if (e.Def.Unison && Alive().Count(x => x.Def.Unison) >= 2) value *= 2;
             return Math.Max(0, _kit.EnemyHit(e, value));
         }
 
@@ -957,6 +1010,7 @@ namespace Lullbreakers.Engine
             int voice = voiceOverride ?? def.Voice;
             _enemySeq += 1;
             var enemy = new Enemy { Uid = $"e{_enemySeq}", Def = def, Voice = voice, MaxVoice = voice };
+            if (def.Phases != null) enemy.Phase = Enemies.PhaseOf(def, voice);
             _enemies.Add(enemy);
             _totalMaxVoice += voice;
             return enemy;
@@ -970,9 +1024,20 @@ namespace Lullbreakers.Engine
 
         private void PlanIntent(Enemy e)
         {
+            e.Planned += 1;
             if (WantsWhistle(e))
             {
                 e.Intent = Enemies.WhistleIntent;
+            }
+            else if (e.Def.SlagEvery > 0 && e.Planned % e.Def.SlagEvery == 0)
+            {
+                e.Intent = Enemies.SlagIntent;
+            }
+            else if (e.Def.Phases != null)
+            {
+                var loop = e.Def.Phases[e.Phase].Loop;
+                e.Intent = loop[e.Cursor % loop.Count];
+                e.Cursor += 1;
             }
             else
             {
@@ -1021,6 +1086,7 @@ namespace Lullbreakers.Engine
 
         private void Perform(Enemy e, Intent intent)
         {
+            if (intent.Also != null) Perform(e, intent.Also);
             switch (intent.Kind)
             {
                 case IntentKind.Attack: EnemyAttacks(e, intent.Amount, intent.Times); break;
@@ -1028,11 +1094,13 @@ namespace Lullbreakers.Engine
                     EnemyAttacks(e, intent.Amount, 1);
                     e.Brace += intent.Brace;
                     break;
+                case IntentKind.TotalLull:
                 case IntentKind.Lull: _lullNext = Math.Min(Constants.LullMaxPerTurn, _lullNext + intent.Amount); break;
                 case IntentKind.Sweep: _player.Brace = 0; break;
                 case IntentKind.Cadence: Cadence(e, intent); break;
                 case IntentKind.Brace: BraceEnemies(e, intent); break;
                 case IntentKind.Static: AddStatic(e, intent.Amount, "static"); break;
+                case IntentKind.Slag: AddStatic(e, intent.Amount, "static"); break;
                 case IntentKind.Mute: MuteChampion(e, intent.Amount); break;
                 case IntentKind.Whistle: CallRecruit(e); break;
                 case IntentKind.Seize: Seize(); break;

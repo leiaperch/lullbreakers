@@ -39,12 +39,12 @@ namespace Lullbreakers.Engine.Tests
             return null;
         }
 
-        private static MapRun EnterEvent(string id, int gold = 0)
+        private static MapRun EnterEvent(string id, int gold = 0, int maxGold = int.MaxValue)
         {
             for (uint seed = 1; seed < MaxSeeds; seed++)
             {
                 var run = Enter(seed, StepType.Event, gold: gold);
-                if (run != null && run.EventId == id) return run;
+                if (run != null && run.EventId == id && run.Gold <= maxGold) return run;
             }
             throw new InvalidOperationException($"événement {id} introuvable");
         }
@@ -152,19 +152,21 @@ namespace Lullbreakers.Engine.Tests
         [Test]
         public void ControlCanBePaidOrFought()
         {
-            var poor = EnterEvent(EventIds.Control);
+            var poor = EnterEvent(EventIds.Control, maxGold: 39);
             Assert.IsFalse(poor.ChooseEventOption(0), "40 gold needed");
             var paid = EnterEvent(EventIds.Control, 100);
+            int before = paid.Gold;
             Assert.IsTrue(paid.ChooseEventOption(0));
-            Assert.AreEqual(60, paid.Gold);
+            Assert.AreEqual(before - 40, paid.Gold);
             var fight = EnterEvent(EventIds.Control, 100);
+            int goldIn = fight.Gold;
             Assert.IsTrue(fight.ChooseEventOption(1));
             Assert.AreEqual(MapStage.Combat, fight.Stage);
             Assert.AreEqual(2, fight.Combat.Snapshot().Enemies.Count);
             Fight(fight);
             Assert.IsTrue(fight.FinishCombat());
             Assert.AreEqual(MapStage.Crossroad, fight.Stage, "no reward");
-            Assert.AreEqual(100, fight.Gold);
+            Assert.AreEqual(goldIn, fight.Gold);
         }
 
         [Test]

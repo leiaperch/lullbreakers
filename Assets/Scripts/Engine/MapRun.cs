@@ -38,9 +38,9 @@ namespace Lullbreakers.Engine
         /// TODO(pools-quartiers) : les quartiers 2 et 3 n'ont pas de pools de rencontres ; tous réutilisent
         /// les pools du prototype, un lot par type d'étape (ordinaire, élite, boss).
         /// </summary>
-        private const int OrdinaryPool = 0;
-        private const int ElitePool = 1;
-        private const int BossPool = 2;
+        private const Enemies.PoolKind OrdinaryPool = Enemies.PoolKind.Ordinary;
+        private const Enemies.PoolKind ElitePool = Enemies.PoolKind.Elite;
+        private const Enemies.PoolKind BossPool = Enemies.PoolKind.Boss;
 
         private readonly MapConfig _config;
         private readonly uint _seed;
@@ -350,7 +350,11 @@ namespace Lullbreakers.Engine
             StartCombat(BossPool);
         }
 
-        private void StartCombat(int pool) => StartCombat(_encounterRng.Pick(Enemies.EncounterPools[pool]));
+        private void StartCombat(Enemies.PoolKind pool)
+        {
+            var districts = Enemies.DistrictPools;
+            StartCombat(_encounterRng.Pick(districts[Math.Min(_district, districts.Count - 1)][pool]));
+        }
 
         private void StartCombat(IReadOnlyList<string> enemies)
         {

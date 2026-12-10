@@ -19,6 +19,8 @@ namespace Lullbreakers.Engine
         public const string Windup = "windup";
         public const string Idle = "idle";
         public const string AttackLost = "attackLost";
+        public const string TotalLull = "totalLull";
+        public const string Slag = "slag";
     }
 
     /// <summary>L'intention d'un ennemi pour son prochain tour. `To` : "self", "all" ou "others" pour un Brace.</summary>
@@ -31,6 +33,8 @@ namespace Lullbreakers.Engine
         public string To;
         public bool All;
         public string Ally;
+        /// <summary>Effet joué juste avant l'attaque, dans le même tour (Static ou Lull du boss final).</summary>
+        public Intent Also;
 
         public static Intent Of(string kind, int amount = 0, int times = 1, int brace = 0, string to = null, bool all = false)
         {
@@ -52,6 +56,25 @@ namespace Lullbreakers.Engine
         public int EvictionBelow;
         public bool Muffles;
         public bool Boss;
+        /// <summary>Deux ennemis qui parlent à l'unisson : leurs attaques comptent double tant que les deux vivent, le survivant gagne Cadence.</summary>
+        public bool Unison;
+        /// <summary>Nombre de cartes sous lequel l'ennemi gagne `WatchCadence` à la fin du tour du joueur ; 0 = ne regarde pas.</summary>
+        public int WatchCards;
+        public int WatchCadence;
+        /// <summary>Gagne 1 Heat au début de chaque tour ennemi ; ses attaques font +1 par Heat.</summary>
+        public bool Heats;
+        /// <summary>Tous les N tours, Slag remplace l'intention ; 0 = jamais.</summary>
+        public int SlagEvery;
+        /// <summary>Phases d'un boss, de la plus haute Voice à la plus basse ; null = aucune.</summary>
+        public IReadOnlyList<PhaseDef> Phases;
+    }
+
+    /// <summary>Une phase : elle commence quand la Voice tombe sous la phase précédente (`FromVoice` : Voice minimale de la phase).</summary>
+    public sealed class PhaseDef
+    {
+        public string Name;
+        public int FromVoice;
+        public IReadOnlyList<Intent> Loop;
     }
 
     /// <summary>Un ennemi en combat.</summary>
@@ -70,6 +93,9 @@ namespace Lullbreakers.Engine
         public string Target = "player";
         public bool TargetDrawn;
         public bool EvictionDone;
+        public int Heat;
+        public int Phase;
+        public int Planned;
         public bool Dead;
     }
 
@@ -91,6 +117,9 @@ namespace Lullbreakers.Engine
     {
         public static readonly Intent WhistleIntent = Intent.Of(IntentKind.Whistle);
         public static readonly Intent EvictionIntent = Intent.Of(IntentKind.Eviction);
+        public static readonly Intent SlagIntent = Intent.Of(IntentKind.Slag, 2);
+        public const int SpokespeopleCadence = 4;
+        public const int HeatPerFullBar = 2;
 
         private static readonly EnemyDef[] Defs =
         {
@@ -163,10 +192,81 @@ namespace Lullbreakers.Engine
             },
             new EnemyDef
             {
+                Id = "cleanUpA", Name = "Clean-Up Crew", Voice = 35, Image = "cleanup_crew_a_zine_a", Sound = "pressureWash",
+                Loop = new[] { Intent.Of(IntentKind.Sweep), Intent.Of(IntentKind.Attack, 10) },
+            },
+            new EnemyDef
+            {
+                Id = "cleanUpB", Name = "Clean-Up Crew", Voice = 35, Image = "cleanup_crew_b_zine_a", Sound = "pressureWash",
+                Loop = new[] { Intent.Of(IntentKind.Attack, 10), Intent.Of(IntentKind.Sweep) },
+            },
+            new EnemyDef
+            {
+                Id = "quotaForeman", Name = "Quota Foreman", Voice = 85, Image = "quota_foreman_zine_a", Sound = "stopwatch",
+                WatchCards = 3, WatchCadence = 3,
+                Loop = new[] { Intent.Of(IntentKind.Attack, 10) },
+            },
+            new EnemyDef
+            {
+                Id = "assemblyLine", Name = "Assembly Line", Voice = 90, Image = "assembly_line_zine_a", Sound = "conveyor",
+                Loop = new[] { Intent.Of(IntentKind.Attack, 8), Intent.Of(IntentKind.Static, 1), Intent.Of(IntentKind.Sweep) },
+            },
+            new EnemyDef
+            {
+                Id = "spokespeopleA", Name = "Spokesperson", Voice = 70, Image = "spokespeople_a_zine_a", Sound = "unisonVoice", Unison = true,
+                Loop = new[] { Intent.Of(IntentKind.Attack, 6), Intent.Of(IntentKind.Static, 1) },
+            },
+            new EnemyDef
+            {
+                Id = "spokespeopleB", Name = "Spokesperson", Voice = 70, Image = "spokespeople_b_zine_a", Sound = "unisonVoice", Unison = true,
+                Loop = new[] { Intent.Of(IntentKind.Attack, 6), Intent.Of(IntentKind.Static, 1) },
+            },
+            new EnemyDef
+            {
+                Id = "silencer", Name = "The Silencer", Voice = 110, Image = "silencer_zine_a", Sound = "cutOut",
+                Loop = new[] { Intent.Of(IntentKind.Attack, 12), Intent.Of(IntentKind.Attack, 12), Intent.Of(IntentKind.TotalLull, 2) },
+            },
+            new EnemyDef
+            {
+                Id = "furnaceWarden", Name = "The Furnace Warden", Voice = 180, Image = "furnace_warden_zine_a", Sound = "furnace",
+                Boss = true, Heats = true, SlagEvery = 4,
+                Loop = new[] { Intent.Of(IntentKind.Attack, 9), Intent.Of(IntentKind.AttackBrace, 6, brace: 10) },
+            },
+            new EnemyDef
+            {
+                Id = "theLull", Name = "The Lull", Voice = 300, Image = "the_lull_zine_a", Sound = "broadcast", Boss = true,
+                Loop = new[] { Intent.Of(IntentKind.Idle) },
+                Phases = new[]
+                {
+                    new PhaseDef
+                    {
+                        Name = "Announcements", FromVoice = 201,
+                        Loop = new[] { Also(Intent.Of(IntentKind.Attack, 12), Intent.Of(IntentKind.Static, 1)) },
+                    },
+                    new PhaseDef
+                    {
+                        Name = "Silence", FromVoice = 91,
+                        Loop = new[] { Also(Intent.Of(IntentKind.Attack, 18), Intent.Of(IntentKind.Lull, 1)) },
+                    },
+                    new PhaseDef
+                    {
+                        Name = "Switchover", FromVoice = 0,
+                        Loop = new[] { Intent.Of(IntentKind.Attack, 18), Intent.Of(IntentKind.Idle) },
+                    },
+                },
+            },
+            new EnemyDef
+            {
                 Id = "guardCaptain", Name = "Guard Captain", Voice = 55, Image = "guard_captain_zine_a", Sound = "boots",
                 Loop = new[] { Intent.Of(IntentKind.Attack, 18), Intent.Of(IntentKind.Brace, 10, to: "self") },
             },
         };
+
+        private static Intent Also(Intent main, Intent before)
+        {
+            main.Also = before;
+            return main;
+        }
 
         public static readonly IReadOnlyDictionary<string, EnemyDef> ById = Defs.ToDictionary(d => d.Id);
 
@@ -201,12 +301,68 @@ namespace Lullbreakers.Engine
             new[] { new[] { "bailiff" } },
         };
 
+        public enum PoolKind { Ordinary, Elite, Boss }
+
+        /// <summary>Pools par quartier (The Outskirts, The Works, The Core) puis par type de porte, pour la run complète (MapRun).</summary>
+        public static readonly IReadOnlyList<IReadOnlyDictionary<PoolKind, string[][]>> DistrictPools = new[]
+        {
+            new Dictionary<PoolKind, string[][]>
+            {
+                [PoolKind.Ordinary] = new[]
+                {
+                    new[] { "patrolRecruit", "curfewSiren" },
+                    new[] { "leashedHound", "leashedHound" },
+                    new[] { "loudspeakerPost", "patrolRecruit" },
+                    new[] { "curfewSiren", "leashedHound", "leashedHound" },
+                    new[] { "patrolRecruit", "patrolRecruit" },
+                },
+                [PoolKind.Elite] = new[] { new[] { "whistleSergeant", "patrolRecruit" }, new[] { "cleanUpA", "cleanUpB" } },
+                [PoolKind.Boss] = new[] { new[] { "bailiff" } },
+            },
+            new Dictionary<PoolKind, string[][]>
+            {
+                [PoolKind.Ordinary] = new[]
+                {
+                    new[] { "lineOverseer", "stampingPress" },
+                    new[] { "riotSquad", "shiftBell" },
+                    new[] { "stampingPress", "shiftBell", "patrolRecruit" },
+                    new[] { "lineOverseer", "riotSquad" },
+                    new[] { "riotSquad", "leashedHound", "leashedHound" },
+                },
+                [PoolKind.Elite] = new[] { new[] { "quotaForeman" }, new[] { "assemblyLine" } },
+                [PoolKind.Boss] = new[] { new[] { "furnaceWarden" } },
+            },
+            new Dictionary<PoolKind, string[][]>
+            {
+                [PoolKind.Ordinary] = new[]
+                {
+                    new[] { "smileOfficer", "announcer" },
+                    new[] { "guardCaptain", "loudspeakerPost" },
+                    new[] { "soundBaffle", "guardCaptain" },
+                    new[] { "announcer", "smileOfficer", "riotSquad" },
+                    new[] { "guardCaptain", "leashedHound", "leashedHound" },
+                },
+                [PoolKind.Elite] = new[] { new[] { "spokespeopleA", "spokespeopleB" }, new[] { "silencer" } },
+                [PoolKind.Boss] = new[] { new[] { "theLull" } },
+            },
+        };
+
+        /// <summary>Phase d'un boss à `voice` : la première dont la Voice minimale est atteinte.</summary>
+        public static int PhaseOf(EnemyDef def, int voice)
+        {
+            for (int i = 0; i < def.Phases.Count; i++) if (voice >= def.Phases[i].FromVoice) return i;
+            return def.Phases.Count - 1;
+        }
+
         /// <summary>Libellé en anglais d'une intention ; `damage` est la valeur d'attaque déjà modifiée.</summary>
         public static string IntentText(Intent intent, int damage = 0)
         {
+            if (intent.Also != null) return $"{ShortText(intent.Also)} + {IntentText(new Intent { Kind = intent.Kind, Amount = intent.Amount, Times = intent.Times }, damage)}";
             switch (intent.Kind)
             {
                 case IntentKind.Attack: return intent.Times > 1 ? $"Attack {damage}×{intent.Times}" : $"Attack {damage}";
+                case IntentKind.TotalLull: return $"Total Lull: Lull {intent.Amount}";
+                case IntentKind.Slag: return $"Slag: {intent.Amount} Static in your discard";
                 case IntentKind.AttackBrace: return $"Attack {damage} and Brace {intent.Brace}";
                 case IntentKind.Lull: return $"Lull {intent.Amount}";
                 case IntentKind.Whistle: return "Whistle: calls a Patrol Recruit";
@@ -223,6 +379,11 @@ namespace Lullbreakers.Engine
                 case IntentKind.Mute: return $"Mute {intent.Amount} on you";
                 default: return intent.Kind;
             }
+        }
+
+        private static string ShortText(Intent intent)
+        {
+            return intent.Kind == IntentKind.Static ? "Static" : IntentText(intent);
         }
 
         private static string BraceTargetText(string to)

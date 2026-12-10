@@ -252,7 +252,13 @@ namespace Lullbreakers.Game
             string status = string.Join("  ", new[]
             {
                 e.Crack > 0 ? $"Crack {e.Crack}" : null, e.Mute > 0 ? $"Mute {e.Mute}" : null, e.Muffles ? "Muffles" : null,
+                e.Heat > 0 ? $"Heat {e.Heat}" : null, e.Cadence > 0 ? $"Cadence {e.Cadence}" : null,
             }.Where(s => s != null));
+            if (e.Phase != null)
+            {
+                var banner = Fill(poster, "Phase", 6f, 29f + artH - 14f, w - 12f, 14f, Pal.Ink);
+                Txt(banner, "PHASE: " + e.Phase.ToUpperInvariant(), 10.5f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, w - 12f, 14f);
+            }
             if (status.Length > 0) Txt(poster, status, 10f, Zine.Marker, Cream, TextAnchor.LowerLeft, 10f, 80f, w - 20f, 14f);
             var button = poster.gameObject.AddComponent<Button>();
             button.targetGraphic = poster.GetComponent<Graphic>();

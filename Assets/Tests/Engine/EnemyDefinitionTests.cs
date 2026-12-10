@@ -43,11 +43,14 @@ namespace Lullbreakers.Engine.Tests
             string.Join(";", e.Loop.Select(IntentLine)),
         });
 
+        /// <summary>Ennemis ajoutés pour la run complète : absents du JS (cleanUpA/B, quotaForeman, assemblyLine, spokespeopleA/B, silencer, furnaceWarden, theLull).</summary>
+        private const int RunOnlyEnemies = 9;
+
         [Test]
         public void EveryEnemyMatchesTheJsDefinition()
         {
             var expected = Load().enemies;
-            Assert.AreEqual(expected.Length, Enemies.ById.Count, "same number of enemies");
+            Assert.AreEqual(expected.Length + RunOnlyEnemies, Enemies.ById.Count, "same number of enemies");
             foreach (string line in expected)
             {
                 string id = line.Split('|')[0];

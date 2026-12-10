@@ -311,7 +311,7 @@ namespace Lullbreakers.Game
             Ui.Label(col, "HOCK, THE FENCE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.AccentInk, TextAnchor.MiddleCenter);
             Ui.Size(Ui.ArtBox(col, Art.Hock() ?? Place(StepType.Fence), Color.white, Pal.Paper2), h: 250f, flexH: 0f);
-            if (_hockLine.Length > 0) Ui.Label(col, "Hock: " + _hockLine, Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
+            if (_hockLine.Length > 0) BuildHockBubble(col, _hockLine);
             var list = Ui.Scroll(col, "Stock", true, 14f);
             Ui.Size(list.parent.parent, flexH: 1f);
             for (int i = 0; i < run.Shop.Count; i++) ShopRow(list, i, run.Shop[i]);
@@ -358,6 +358,41 @@ namespace Lullbreakers.Game
             _hockCoatDone = visit;
             Render();
         }
+        private const float HockBubbleMaxW = 300f, HockBubblePadX = 12f, HockBubbleFont = 13.6f, HockTail = 11f, HockTailX = 28f, HockBubbleX = 8f;
+
+        /// <summary>Réplique de Hock dans la bulle des combats (ruban déchiré, queue vers le haut, nom en police d'affiche), dans la colonne et sous l'image.</summary>
+        private void BuildHockBubble(Transform col, string text)
+        {
+            var slot = Ui.Node(col, "HockBubble");
+            var nameProbe = Txt(slot, "HOCK:", HockBubbleFont + 1f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 0f, 0f, 10f, 10f);
+            float nameW = nameProbe.preferredWidth / K + 4f;
+            Object.DestroyImmediate(nameProbe.gameObject);
+            var gap = Txt(slot, "\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0", HockBubbleFont, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 0f, 0f, 10f, 10f);
+            float spaceW = gap.preferredWidth / K / 10f;
+            Object.DestroyImmediate(gap.gameObject);
+            string markup = new string('\u00A0', Mathf.CeilToInt(nameW / Mathf.Max(spaceW, 1f))) + text;
+            var wide = Txt(slot, markup, HockBubbleFont, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 0f, 0f, 10f, 10f);
+            float natural = wide.preferredWidth / K;
+            Object.DestroyImmediate(wide.gameObject);
+            float w = Mathf.Min(HockBubbleMaxW, natural + 2f * HockBubblePadX + 4f);
+            var probe = Txt(slot, markup, HockBubbleFont, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, 0f, 0f, w - 2f * HockBubblePadX, 10f);
+            probe.horizontalOverflow = HorizontalWrapMode.Wrap;
+            probe.lineSpacing = 1.1f;
+            float h = probe.preferredHeight / K + 8f;
+            Object.DestroyImmediate(probe.gameObject);
+            const float top = HockTail;
+            Ui.Size(slot, h: (h + top + 6f) * K, flexH: 0f);
+            var tail = Fill(slot, "Tail", HockBubbleX + HockTailX - HockTail / 2f, top - HockTail / 2f + 1f, HockTail, HockTail, Zine.Tape, 45f);
+            tail.GetComponent<Image>().raycastTarget = false;
+            var body = Sheet(slot, "Bubble", HockBubbleX, top, w, h, Zine.Tape, -1.5f, true, true, 2f, 62);
+            var words = Txt(body, markup, HockBubbleFont, Ui.Font, Pal.Ink, TextAnchor.UpperLeft, HockBubblePadX, 3f, w - 2f * HockBubblePadX, h - 4f);
+            words.horizontalOverflow = HorizontalWrapMode.Wrap;
+            words.verticalOverflow = VerticalWrapMode.Overflow;
+            words.lineSpacing = 1.1f;
+            Txt(body, "HOCK:", HockBubbleFont + 1f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, HockBubblePadX, 3f, nameW + 4f, h - 4f);
+            if (!Motion.Reduced) body.gameObject.AddComponent<Pop>();
+        }
+
         private string _hockLine = "";
         private readonly System.Random _hockTalk = new System.Random();
 
