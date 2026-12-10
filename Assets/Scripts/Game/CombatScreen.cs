@@ -26,9 +26,10 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             var row = Ui.Row(parent, "Hud", 12);
             Ui.Size(row, h: 84f, flexH: 0f);
+            int district = run.Stage == MapStage.Halt ? Mathf.Max(0, run.District - 1) : run.District;
             string where = run.Stage == MapStage.Campfire && run.ForcedCampfire
-                ? $"{GameText.District(run.District)}  last fire"
-                : $"{GameText.District(run.District)}  {Mathf.Min(run.Crossroad, run.Config.CrossroadsPerDistrict)}/{run.Config.CrossroadsPerDistrict}";
+                ? $"{GameText.District(district)}  last fire"
+                : $"{GameText.District(district)}  {Mathf.Min(run.Crossroad, run.Config.CrossroadsPerDistrict)}/{run.Config.CrossroadsPerDistrict}";
             var left = Ui.Label(row, $"{where}\nGold {run.Gold}", Ui.Small, onPaper ? Pal.Ink : Pal.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             Ui.Size(left, flexW: 1f);
             if (!withButtons) return;

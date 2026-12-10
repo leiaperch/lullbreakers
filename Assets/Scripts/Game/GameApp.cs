@@ -322,7 +322,7 @@ namespace Lullbreakers.Game
         {
             if (_view != View.Run || _s == null) return "";
             var run = _s.Run;
-            return run.Stage == MapStage.End ? "" : GameText.District(run.District);
+            return run.Stage == MapStage.End ? "" : GameText.District(run.Stage == MapStage.Halt ? Mathf.Max(0, run.District - 1) : run.District);
         }
 
         /// <summary>Ruban collant en haut, aux cotes du proto à 390 px : le nom en lettres découpées, le lieu au feutre, le bouton du son.</summary>
