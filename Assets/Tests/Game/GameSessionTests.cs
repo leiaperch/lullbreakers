@@ -25,11 +25,22 @@ namespace Lullbreakers.Game.Tests
                     case MapStage.Reward: ok = s.ClaimReward(run.RewardChoices.FirstOrDefault()); break;
                     case MapStage.Campfire: ok = run.CampfireDone ? s.LeaveCampfire() : s.Rest(); break;
                     case MapStage.Fence: ok = s.LeaveStep(); break;
+                    case MapStage.Halt: ok = Halt(s); break;
                     default: ok = Event(s); break;
                 }
                 Assert.IsTrue(ok, $"action refusée à l'étape {run.Stage}");
             }
         }
+
+        private static bool Halt(GameSession s)
+        {
+            var run = s.Run;
+            if (run.HaltPhase == HaltPhases.Pick) return s.PickHaltCard(run.RewardChoices[0]);
+            if (run.HaltPhase == HaltPhases.Remove) return s.HaltRemoveCard(run.Deck[0].Uid);
+            return s.ChooseHaltGift(GiftIndex(run));
+        }
+
+        private static int GiftIndex(MapRun run) => run.HaltNumber == 1 ? 0 : 2;
 
         private static bool Combat(GameSession s)
         {

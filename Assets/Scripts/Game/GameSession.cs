@@ -86,6 +86,11 @@ namespace Lullbreakers.Game
                 case "event": return ChooseEventOption(int.Parse(arg));
                 case "pick": return PickEventCard(arg == NoTarget ? null : arg);
                 case "remove": return EventRemoveCard(arg);
+                case "hgift": return ChooseHaltGift(int.Parse(arg));
+                case "hpick": return PickHaltCard(arg);
+                case "hremove": return HaltRemoveCard(arg);
+                case "hback": return BackToHaltGifts();
+                case "hleave": return LeaveHalt();
                 default: return false;
             }
         }
@@ -183,5 +188,10 @@ namespace Lullbreakers.Game
         public bool ChooseEventOption(int index) => Done(_run.ChooseEventOption(index), $"event{ArgSeparator}{index}");
         public bool PickEventCard(string cardId) => Done(_run.PickEventCard(cardId), $"pick{ArgSeparator}{cardId ?? NoTarget}");
         public bool EventRemoveCard(string uid) => Done(_run.EventRemoveCard(uid), $"remove{ArgSeparator}{uid}");
+        public bool ChooseHaltGift(int index) => Done(_run.ChooseHaltGift(index), $"hgift{ArgSeparator}{index}");
+        public bool PickHaltCard(string cardId) => Done(_run.PickHaltCard(cardId), $"hpick{ArgSeparator}{cardId}");
+        public bool HaltRemoveCard(string uid) => Done(_run.HaltRemoveCard(uid), $"hremove{ArgSeparator}{uid}");
+        public bool BackToHaltGifts() => Done(_run.BackToHaltGifts(), "hback");
+        public bool LeaveHalt() => Done(_run.LeaveHalt(), "hleave");
     }
 }

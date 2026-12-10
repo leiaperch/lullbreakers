@@ -79,13 +79,19 @@ namespace Lullbreakers.Engine
         public int SpeakerMaxVoice = 5;
         public int MealHeal = 20;
 
+        // ---- halte entre deux quartiers : décision du 2026-12-10, `[PLACEHOLDER]` ----
+
+        public bool HaltEnabled;
+        /// <summary>Part de la Voice maximale rendue à la halte.</summary>
+        public int HaltHealPercent = 50;
+
         public static MapConfig Default => new MapConfig();
 
         /// <summary>Réglage de la version jouable : les recommandations de la spec (5 carrefours, élite aux carrefours 3 à 4, Full Rest à Voice max x 2) et 100 or au départ (décidé par Léïa le 2026-12-09).</summary>
         public static MapConfig Playable() => new MapConfig
         {
             CrossroadsPerDistrict = 5, EliteWindowFirst = 3, EliteWindowLast = 4, FullRestCostFactor = 2,
-            StartGold = 100,
+            StartGold = 100, HaltEnabled = true,
         };
     }
 }

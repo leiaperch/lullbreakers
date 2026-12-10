@@ -103,10 +103,29 @@ namespace Lullbreakers.Engine.Simulation
                 case MapStage.Combat: return Fight(run, ctx, summary);
                 case MapStage.Reward: Claim(run, ctx, policy, summary); return true;
                 case MapStage.Campfire: Camp(run, policy); return true;
+                case MapStage.Halt: return Halt(run, ctx, policy, summary);
                 case MapStage.Fence: return policy.UseShopAndEvents ? Shop(run, policy) : run.LeaveStep();
                 case MapStage.Event: return policy.UseShopAndEvents ? PlayEvent(run, ctx, policy) : run.LeaveStep();
                 default: return run.LeaveStep();
             }
+        }
+
+        /// <summary>Halte : la meilleure carte rare, sinon un allié, sinon deux retraits de « cover » (ou des premières cartes).</summary>
+        private static bool Halt(MapRun run, SimContext ctx, MapBotPolicy policy, MapRunSummary summary)
+        {
+            var gifts = run.HaltGifts();
+            int index = gifts.ToList().FindIndex(g => g.Enabled);
+            if (index < 0) return run.LeaveHalt();
+            run.ChooseHaltGift(index);
+            if (run.HaltPhase == HaltPhases.Pick)
+            {
+                string pick = Simulator.ChooseReward(run.RewardChoices, ctx, ctx.Rng, true) ?? run.RewardChoices[0];
+                summary.Picks.Add(pick);
+                return run.PickHaltCard(pick);
+            }
+            while (run.Stage == MapStage.Halt && run.HaltPhase == HaltPhases.Remove)
+                if (!run.HaltRemoveCard(CardToRemove(run, policy))) break;
+            return run.Stage != MapStage.Halt || run.LeaveHalt();
         }
 
         private static bool Shop(MapRun run, MapBotPolicy policy)

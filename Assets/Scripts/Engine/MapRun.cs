@@ -14,6 +14,8 @@ namespace Lullbreakers.Engine
         public const string Fence = "fence";
         /// <summary>Événement : un des six événements, avec ses choix (voir MapRunExtras.cs).</summary>
         public const string Event = "event";
+        /// <summary>Halte entre deux quartiers (voir MapRunHalt.cs).</summary>
+        public const string Halt = "halt";
         public const string End = "end";
     }
 
@@ -34,10 +36,7 @@ namespace Lullbreakers.Engine
         public const uint DoorSalt = 0x3a9c11;
         /// <summary>Cartes d'un champion qu'un allié peut proposer : celles du pool de type Ally.</summary>
         private const int AllyChoices = Constants.RewardChoices;
-        /// <summary>
-        /// TODO(pools-quartiers) : les quartiers 2 et 3 n'ont pas de pools de rencontres ; tous réutilisent
-        /// les pools du prototype, un lot par type d'étape (ordinaire, élite, boss).
-        /// </summary>
+        /// <summary>Type d'étape → pool de rencontres du quartier courant (`Enemies.DistrictPools`).</summary>
         private const Enemies.PoolKind OrdinaryPool = Enemies.PoolKind.Ordinary;
         private const Enemies.PoolKind ElitePool = Enemies.PoolKind.Elite;
         private const Enemies.PoolKind BossPool = Enemies.PoolKind.Boss;
@@ -182,6 +181,7 @@ namespace Lullbreakers.Engine
                 _result = "victory";
                 _stage = MapStage.End;
             }
+            else if (_config.HaltEnabled) OpenHalt();
             else BeginDistrict();
         }
 

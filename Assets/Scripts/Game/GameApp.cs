@@ -294,6 +294,7 @@ namespace Lullbreakers.Game
                 case "campfire": BuildCampfire(); break;
                 case "fence": BuildFence(); break;
                 case "event": BuildEvent(); break;
+                case "halt": BuildHalt(); break;
                 default: BuildEnd(); break;
             }
             BuildOverlay();

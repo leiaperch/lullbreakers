@@ -2,50 +2,50 @@
 
 | Champion | Victoires | Quartier 1 franchi | Quartier 2 franchi | Combats contre The Lull | Tours moyens contre The Lull |
 |---|---|---|---|---|---|
-| rasp | 2,7 % | 91,0 % | 33,0 % | 43 | 10,6 |
-| keena | 1,3 % | 92,7 % | 27,0 % | 30 | 8,6 |
-| lathe | 16,7 % | 79,0 % | 37,3 % | 57 | 13,4 |
-| bodge | 6,7 % | 96,3 % | 47,7 % | 41 | 8,2 |
-| rally | 16,0 % | 77,0 % | 34,0 % | 51 | 16,4 |
-| mend | 3,0 % | 93,0 % | 47,0 % | 60 | 14,9 |
-| fray | 0,0 % | 89,3 % | 26,0 % | 23 | 10,4 |
-| tarry | 6,0 % | 64,3 % | 19,0 % | 20 | 17,8 |
-| crank | 0,7 % | 81,3 % | 18,3 % | 8 | 8,0 |
-| pager | 0,7 % | 74,3 % | 13,0 % | 7 | 17,7 |
+| rasp | 7,7 % | 91,0 % | 76,7 % | 125 | 8,0 |
+| keena | 20,3 % | 92,7 % | 76,0 % | 144 | 9,0 |
+| lathe | 32,0 % | 79,0 % | 66,3 % | 107 | 13,7 |
+| bodge | 24,7 % | 96,3 % | 81,0 % | 88 | 6,2 |
+| rally | 22,0 % | 77,0 % | 54,0 % | 78 | 16,9 |
+| mend | 3,7 % | 93,0 % | 66,7 % | 74 | 14,8 |
+| fray | 0,7 % | 89,3 % | 53,3 % | 76 | 10,8 |
+| tarry | 17,7 % | 64,3 % | 37,0 % | 57 | 19,5 |
+| crank | 4,7 % | 81,3 % | 41,3 % | 38 | 8,2 |
+| pager | 4,3 % | 74,3 % | 44,3 % | 48 | 10,8 |
 
-Tous champions : 5,4 % de victoires sur 3000 runs.
+Tous champions : 13,8 % de victoires sur 3000 runs.
 
 ## Morts par ennemi (tous champions)
 
-- Shift Bell+Patrol Recruit+Patrol Recruit : 380
-- Stamping Press : 265
-- Line Overseer+Stamping Press : 247
-- Riot Squad : 230
-- The Lull : 179
+- The Lull : 422
+- Guard Captain+Leashed Hound+Leashed Hound : 272
+- Shift Bell+Patrol Recruit+Patrol Recruit : 186
 - The Bailiff : 176
-- Guard Captain+Leashed Hound+Leashed Hound : 156
-- Patrol Recruit+Patrol Recruit : 154
-- Riot Squad+Leashed Hound : 99
+- Announcer+Smile Officer+Riot Squad : 126
+- Guard Captain : 122
+- Sound Baffle+Guard Captain : 121
+- Line Overseer+Stamping Press : 121
+- Patrol Recruit+Patrol Recruit : 120
+- Guard Captain+Loudspeaker Post : 103
 - Curfew Siren+Leashed Hound+Leashed Hound : 95
-- Sound Baffle+Guard Captain : 83
-- Guard Captain : 82
-- Riot Squad+Shift Bell : 81
-- Shift Bell+Patrol Recruit : 78
-- Announcer+Smile Officer+Riot Squad : 77
-- Line Overseer+Shift Bell : 50
-- Guard Captain+Loudspeaker Post : 46
-- Leashed Hound+Leashed Hound : 45
-- Guard Captain+Leashed Hound : 41
-- Patrol Recruit : 40
-- Smile Officer+Riot Squad : 38
-- Line Overseer : 34
+- Stamping Press : 93
+- Guard Captain+Leashed Hound : 86
+- Riot Squad : 67
+- Leashed Hound+Leashed Hound : 47
+- Smile Officer+Riot Squad : 46
+- Riot Squad+Leashed Hound : 46
+- Shift Bell+Patrol Recruit : 41
+- Riot Squad+Shift Bell : 39
+- Smile Officer+Announcer : 34
 - Patrol Recruit+Curfew Siren : 30
 - Curfew Siren+Leashed Hound : 29
+- Patrol Recruit : 29
+- Line Overseer+Shift Bell : 26
+- Announcer+Smile Officer : 20
 - Loudspeaker Post+Patrol Recruit : 19
-- Leashed Hound : 18
-- The Furnace Warden : 16
+- The Furnace Warden : 18
+- Leashed Hound : 17
 - Curfew Siren : 15
-- Smile Officer+Announcer : 13
-- Smile Officer : 11
-- Announcer+Smile Officer : 11
+- Smile Officer : 13
+- Line Overseer : 7
 - Loudspeaker Post : 1

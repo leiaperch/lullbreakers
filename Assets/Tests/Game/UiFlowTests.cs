@@ -110,6 +110,7 @@ namespace Lullbreakers.Game.Tests
                 case "reward": Assert.IsTrue(Click("claim:") || Click("take") || Click("skip")); break;
                 case "campfire": Assert.IsTrue(Click("continue") || Click("rest")); break;
                 case "fence": PlayFence(ref fence); break;
+                case "halt": Assert.IsTrue(Click("pick:") || Click("remove:") || Click("gift:")); break;
                 case "event": Assert.IsTrue(Click("pick:") || Click("remove:") || Click("event:") || Click("skip")); break;
                 default: Assert.Fail("écran inattendu " + _app.ScreenName); break;
             }
