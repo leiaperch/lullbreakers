@@ -99,7 +99,7 @@ namespace Lullbreakers.Engine.Tests
             var run = new Run(new RunOptions { Seed = RestSeed, Deck = CapDeck, Encounters = Enemies.ClassicEncounters.Select(e => (IReadOnlyList<string>)e).ToList() });
             ReachCampfire(run);
             int before = run.Voice;
-            Assert.LessOrEqual(before + Constants.RestHeal, Constants.MaxVoice, $"precondition: {before} Voice");
+            Assert.LessOrEqual(before + Constants.RestHeal, Constants.VoiceOf("rasp"), $"precondition: {before} Voice");
             Assert.IsTrue(run.Rest());
             Assert.AreEqual(before + Constants.RestHeal, run.Voice);
             Assert.IsFalse(run.Rest(), "one choice only");
@@ -110,9 +110,9 @@ namespace Lullbreakers.Engine.Tests
         {
             var run = new Run(new RunOptions { Seed = CapSeed, Deck = CapDeck, Encounters = Enemies.ClassicEncounters.Select(e => (IReadOnlyList<string>)e).ToList() });
             ReachCampfire(run);
-            Assert.AreEqual(55, run.Voice, "precondition: a Voice that RestHeal would push past the maximum");
+            Assert.AreEqual(64, run.Voice, "precondition: a Voice that RestHeal would push past the maximum");
             Assert.IsTrue(run.Rest());
-            Assert.AreEqual(Constants.MaxVoice, run.Voice);
+            Assert.AreEqual(Constants.VoiceOf("rasp"), run.Voice);
         }
 
         [Test]

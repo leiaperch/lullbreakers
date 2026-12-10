@@ -115,6 +115,7 @@ namespace Lullbreakers.Engine
         {
             int spent = Halved() ? (_heartache + 1) / 2 : _heartache;
             Spend(spent);
+            if (spent > 0) _host.HealPlayer(spent / FrayChampion.ScreamHealDivisor);
             return spent;
         }
 
@@ -155,7 +156,8 @@ namespace Lullbreakers.Engine
 
         private const int SleeveHeartBrace = 5;
         private const int PrizeSpeechDamage = 4;
-        private const int PrizeSpeechPerPoint = 2;
+        private const int PrizeSpeechPerPoint = 3;
+        internal const int ScreamHealDivisor = 2;
         private const int TwinkleDamage = 6;
         private const int OvershareLoss = 3;
         private const int OvershareGain = 2;
@@ -209,7 +211,7 @@ namespace Lullbreakers.Engine
                     fx.Guard(SleeveHeartBrace);
                     fx.GainHeartache(1);
                 }),
-            Card("prizeSpeech", "Prize Speech", 1, CardType.Attack, Rarity.Starter, TargetMode.Always, "Deal 4 damage. Scream: +2 damage per Heartache spent.",
+            Card("prizeSpeech", "Prize Speech", 1, CardType.Attack, Rarity.Starter, TargetMode.Always, "Deal 4 damage. Scream: +3 damage per Heartache spent.",
                 fx => fx.Hit(PrizeSpeechDamage + PrizeSpeechPerPoint * fx.Scream())),
             Card("twinkle", "Twinkle", 1, CardType.Attack, Rarity.Common, TargetMode.Always, "Deal 6 damage.",
                 fx => fx.Hit(TwinkleDamage)),

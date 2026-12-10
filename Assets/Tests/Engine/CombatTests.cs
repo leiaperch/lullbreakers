@@ -150,7 +150,7 @@ namespace Lullbreakers.Engine.Tests
             Assert.AreEqual(1, EnemyNamed(c, "Patrol Recruit").Mute);
             Assert.AreEqual("Attack 7", EnemyNamed(c, "Patrol Recruit").Intent.Text);
             Cycle(c);
-            Assert.AreEqual(60 - 7, c.Snapshot().Player.Voice);
+            Assert.AreEqual(Constants.VoiceOf("rasp") - 7, c.Snapshot().Player.Voice);
             Assert.AreEqual(0, EnemyNamed(c, "Patrol Recruit").Mute);
         }
 
@@ -342,7 +342,7 @@ namespace Lullbreakers.Engine.Tests
             var player = c.Snapshot().Player;
             Assert.AreEqual(2, Feedback(c));
             Assert.AreEqual(0, player.Brace);
-            Assert.AreEqual(60 - 2, player.Voice, "Brace 8 against an Attack 10");
+            Assert.AreEqual(Constants.VoiceOf("rasp") - 2, player.Voice, "Brace 8 against an Attack 10");
         }
 
         [Test]

@@ -61,8 +61,8 @@ namespace Lullbreakers.Engine.Tests
             });
             var events = Cycle(c);
             Assert.IsNull(c.Result);
-            Assert.AreEqual((int)Math.Ceiling(MaxVoice * Constants.ReviveShare), c.Snapshot().Player.Voice);
-            Assert.AreEqual(15, c.Snapshot().Player.Voice);
+            Assert.AreEqual((int)Math.Ceiling(Constants.VoiceOf("rasp") * Constants.ReviveShare), c.Snapshot().Player.Voice);
+            Assert.AreEqual(18, c.Snapshot().Player.Voice);
             Assert.AreEqual(0, Brace(c));
             Assert.AreEqual(0, c.LivesLeft);
             Assert.AreEqual(1, events.Count(e => e.Type == "revive"));
@@ -105,8 +105,17 @@ namespace Lullbreakers.Engine.Tests
             Assert.AreEqual(4, Dealt(c));
             Charge(c, 3);
             Play(c, "prizeSpeech", FirstUid(c));
-            Assert.AreEqual(4 + 4 + 2 * 3, Dealt(c));
+            Assert.AreEqual(4 + 4 + 3 * 3, Dealt(c));
             Assert.AreEqual(0, Heartache(c));
+        }
+
+        [Test]
+        public void FrayScreamHealsOneVoiceForEveryTwoHeartacheSpent()
+        {
+            var c = Make("fray", new[] { "prizeSpeech", "sourCandy", "sourCandy", "sourCandy", "sourCandy" }, voice: 40, maxVoice: 78);
+            Charge(c, 4);
+            Play(c, "prizeSpeech", FirstUid(c));
+            Assert.AreEqual(40 + 4 / 2, c.Snapshot().Player.Voice);
         }
 
         [Test]
@@ -150,7 +159,7 @@ namespace Lullbreakers.Engine.Tests
             Play(c, "moth");
             Charge(c, 2);
             Play(c, "prizeSpeech", FirstUid(c));
-            Assert.AreEqual(4 + 2 * 2 + 2, Dealt(c));
+            Assert.AreEqual(4 + 3 * 2 + 2, Dealt(c));
         }
 
         // ---- Tarry ------------------------------------------------------------------------------------------
