@@ -250,6 +250,39 @@ namespace Lullbreakers.EditorTools
         }
 
         /// <summary>Bulles de réplique en combat (speech-rasp, speech-enemy, speech-ally) et grille du deck (deck.png).</summary>
+        public static void CaptureHalt()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("rasp", 400);
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                var run = app.Session.Run;
+                for (int guard = 0; guard < 600 && run.Stage != MapStage.Halt; guard++)
+                {
+                    switch (run.Stage)
+                    {
+                        case MapStage.Crossroad: run.ChooseDoor(0); break;
+                        case MapStage.Combat:
+                            Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats());
+                            run.FinishCombat();
+                            break;
+                        case MapStage.Reward: run.ClaimReward(run.RewardChoices.FirstOrDefault()); break;
+                        case MapStage.Campfire: run.Rest(); run.LeaveCampfire(); break;
+                        default: run.LeaveStep(); break;
+                    }
+                }
+                app.RefreshForTest();
+                Write(app, "halte");
+                Click(app, "gift:rare");
+                Write(app, "halte-carte");
+                Debug.Log("[Screenshots] fait " + run.HaltVisitor);
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         public static void CaptureSpeech()
         {
             Directory.CreateDirectory(OutDir);

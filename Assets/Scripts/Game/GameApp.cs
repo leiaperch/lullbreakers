@@ -255,6 +255,9 @@ namespace Lullbreakers.Game
         /// <summary>Pour les tests : lance une partie avec une Voix de départ donnée.</summary>
         public void StartForTest(string champion, int voice) => StartRun(champion, voice);
 
+        /// <summary>Redessine l'écran après un changement fait directement sur la run (captures).</summary>
+        public void RefreshForTest() => Render();
+
         // ---- rendu ----------------------------------------------------------
 
         private static void Clear(Transform parent)

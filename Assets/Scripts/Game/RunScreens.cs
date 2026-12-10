@@ -358,7 +358,7 @@ namespace Lullbreakers.Game
             _hockCoatDone = visit;
             Render();
         }
-        private const float HockBubbleMaxW = 300f, HockBubblePadX = 12f, HockBubbleFont = 13.6f, HockTail = 11f, HockTailX = 28f, HockBubbleX = 8f;
+        private const float HockBubbleMaxW = 300f, HockBubblePadX = 12f, HockBubbleFont = 13.6f, HockTail = 11f, HockTailX = 28f, HockBubbleX = 8f, HockNameLift = 5f;
 
         /// <summary>Réplique de Hock ou du visiteur de la halte dans la bulle des combats (ruban déchiré, queue vers le haut, nom en police d'affiche), dans la colonne et sous l'image.</summary>
         private void BuildSpeakerBubble(Transform col, string speaker, string text)
@@ -390,7 +390,7 @@ namespace Lullbreakers.Game
             words.horizontalOverflow = HorizontalWrapMode.Wrap;
             words.verticalOverflow = VerticalWrapMode.Overflow;
             words.lineSpacing = 1.1f;
-            Txt(body, label, HockBubbleFont + 1f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, HockBubblePadX, 3f, nameW + 4f, h - 4f);
+            Txt(body, label, HockBubbleFont + 1f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, HockBubblePadX, 3f - HockNameLift, nameW + 4f, h - 4f);
             if (!Motion.Reduced) body.gameObject.AddComponent<Pop>();
         }
 
