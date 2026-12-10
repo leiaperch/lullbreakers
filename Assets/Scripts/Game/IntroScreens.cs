@@ -109,7 +109,7 @@ namespace Lullbreakers.Game
             }
             SetLoadProgress(1f);
             yield return null;
-            if (_store.IntroSeen) { StopMusic(); _view = View.Menu; Render(); }
+            if (_store.IntroSeen) { StopMusic(); _view = View.Hub; Render(); }
             else { _view = View.Intro; Render(); }
         }
 
@@ -170,7 +170,7 @@ namespace Lullbreakers.Game
         {
             _store.IntroSeen = true;
             StopMusic();
-            _view = View.Menu;
+            _view = View.Hub;
             Render();
         }
 

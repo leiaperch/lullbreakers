@@ -534,9 +534,10 @@ namespace Lullbreakers.Game
             Ui.Label(panel, "Setlist", Ui.Small, Pal.Ink, style: FontStyle.Bold);
             Ui.Label(panel, Setlist(), Ui.Small, Pal.Ink);
             Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Ink);
+            if (run.Result != "practice") AccountGains(panel);
             var gap = Ui.Node(col, "Gap");
             Ui.Size(gap, flexH: 1f);
-            Ui.Button(col, "again", "New run", () => StartRun(_s.Champion), primary: true);
+            Ui.Button(col, "again", "New run", () => BeginRun(_s.Champion), primary: true);
             Ui.Button(col, "menu", "Menu", ToMenu);
         }
 

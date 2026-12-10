@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Lullbreakers.Engine;
@@ -116,11 +117,12 @@ namespace Lullbreakers.Game
             var lead = Txt(root, "Music is banned. Pick who plays anyway: three fights, one track.", 17.6f, Ui.Font, Pal.Ink, TextAnchor.UpperCenter, 30f, 170f - TopPx, 330f, 49f);
             lead.horizontalOverflow = HorizontalWrapMode.Wrap;
             bool saved = !string.IsNullOrEmpty(_store.Load());
-            var helpButton = MenuButton(root, "help", "How to play", saved ? 30f : 136f, 233f - TopPx, 117f, 44f, 14.4f, false, () => { _view = View.Help; Render(); });
-            if (saved) MenuButton(root, "continue", "Continue run", 160f, 233f - TopPx, 200f, 44f, 14.4f, true, ContinueRun);
+            MenuButton(root, "hub", "Hideout", 30f, 233f - TopPx, 80f, 44f, 13.6f, false, ToHub);
+            var helpButton = MenuButton(root, "help", "How to play", 118f, 233f - TopPx, 110f, 44f, 13.6f, false, () => OpenHelp(View.Menu));
+            if (saved) MenuButton(root, "continue", "Continue run", 236f, 233f - TopPx, 124f, 44f, 13.6f, true, ContinueRun);
             var info = GameText.Champions[ChampionIndex(_champion)];
             var face = Faces[info.Id];
-            var panel = Fill(root, "Select", 30f, 277f - TopPx, 330f, 468f, Pal.Accent);
+            var panel = Fill(root, "Select", 30f, 277f - TopPx, 330f, 468f + BringShift, Pal.Accent);
             Ink(panel.gameObject, 2.4f, 0f);
             BuildPosters(root, info.Id);
             helpButton.transform.SetAsLastSibling();
@@ -129,20 +131,66 @@ namespace Lullbreakers.Game
             var bubble = Sheet(root, "Bubble", 36f, 552f - TopPx, 318f, 92f, Cream, 0f, false, false, 0f, 8);
             Ink(bubble.gameObject, 2.4f, 0f);
             Words(bubble, BubbleLine(info.Id), 15.2f, 16f, 8f, 286f);
-            var action = MenuButton(root, "start", "", 36f, 652f - TopPx, 318f, 77f, 16f, true, () => { VoicePlayer.Reply(_champion, _champion + "_pick"); StartRun(_champion); });
+            BuildBring(root);
+            bool locked = !ProfileRules.IsUnlocked(_profile, info.Id);
+            var action = locked
+                ? LockedAction(root, info.Id)
+                : MenuButton(root, "start", "", 36f, 652f - TopPx + BringShift, 318f, 77f, 16f, true, () => { VoicePlayer.Reply(_champion, _champion + "_pick"); BeginRun(_champion); });
             var label = action.GetComponentInChildren<Text>();
-            label.text = $"Play as {Cards.Champions[info.Id].Name}";
+            if (!locked) label.text = $"Play as {Cards.Champions[info.Id].Name}";
             label.fontSize = Mathf.RoundToInt(16f * K);
             label.alignment = TextAnchor.UpperCenter;
             var rt = label.rectTransform;
             rt.offsetMin = new Vector2(0f, 0f);
             rt.offsetMax = new Vector2(0f, -10f * K);
-            var mech = Txt(action.transform, face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 17f, 36f, 285f, 32f);
+            var mech = Txt(action.transform, locked ? LockedHint(info.Id) : face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 17f, 36f, 285f, 32f);
             mech.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Txt(root, $"Runs {_store.Runs}   Wins {_store.Wins}", 11f, Ui.Font, Concrete, TextAnchor.MiddleCenter, 30f, 740f - TopPx, 330f, 16f);
+            Txt(root, $"Runs {_store.Runs}   Wins {_store.Wins}", 11f, Ui.Font, Concrete, TextAnchor.MiddleCenter, 30f, 740f - TopPx + BringShift, 330f, 16f);
         }
 
-        private const float PageHeight = 814f;
+        /// <summary>Hauteur ajoutée sous la bulle pour la ligne « Bring » et sa note de vie.</summary>
+        private const float BringShift = 76f;
+        private const float PageHeight = 814f + BringShift;
+
+        private Button LockedAction(Transform root, string id)
+        {
+            bool can = _profile.Cassettes >= ProfileConstants.ChampionPrice;
+            string key = "unlock:" + id;
+            string text = !can ? $"Locked: Setlist tier {ProfileRules.TierOfChampion(id)}" : _confirm == key ? $"Confirm: spend {ProfileConstants.ChampionPrice} cassettes" : $"Unlock for {ProfileConstants.ChampionPrice} cassettes";
+            var b = MenuButton(root, can ? "unlock" : "locked", text, 36f, 652f - TopPx + BringShift, 318f, 77f, 16f, can, () =>
+            {
+                if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), null);
+                else { _confirm = key; Render(); }
+            });
+            b.interactable = can;
+            return b;
+        }
+
+        private string LockedHint(string id) =>
+            _profile.Cassettes >= ProfileConstants.ChampionPrice ? "Press again to confirm the purchase." : $"Need {ProfileConstants.ChampionPrice - _profile.Cassettes} more cassettes, or reach tier {ProfileRules.TierOfChampion(id)}.";
+
+        /// <summary>La ligne « Bring » : un bouton par bonus de run en réserve, et la vie de réserve qui part avec la run.</summary>
+        private void BuildBring(Transform root)
+        {
+            var p = _profile;
+            var sheet = Sheet(root, "Bring", 36f, 650f - TopPx, 318f, 70f, Cream, 0f, false, false, 0f, 9);
+            Ink(sheet.gameObject, 2.4f, 0f);
+            var owned = ProfileConstants.BonusKinds.Where(k => p.Bonuses[k] > 0).ToList();
+            Txt(sheet, "Bring", 11f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 8f, 3f, 44f, 44f);
+            if (owned.Count == 0) Txt(sheet, "No run bonus in reserve.", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 54f, 3f, 250f, 44f);
+            float x = 54f;
+            foreach (string kind in owned)
+            {
+                string key = kind;
+                bool on = _bring.Contains(kind);
+                var b = MenuButton(sheet, "bring:" + kind, $"{BonusName(kind)}\nx{p.Bonuses[kind]}  {(on ? "ON" : "off")}", x, 3f, 84f, 44f, 10f, on, () => { if (!_bring.Remove(key)) _bring.Add(key); Render(); });
+                x += 88f;
+            }
+            bool bonusLife = _bring.Contains(ProfileConstants.ExtraLife) && p.Bonuses[ProfileConstants.ExtraLife] > 0;
+            string note = p.Lives > 0 ? (bonusLife ? "One reserve life and one bonus life come with you." : "One reserve life comes with you.")
+                : bonusLife ? "No life in reserve, but the bonus life comes with you." : "No life in reserve: the run starts without one.";
+            Txt(sheet, note, 10.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 8f, 50f, 305f, 16f);
+        }
 
         /// <summary>Page du titre plus haute que l'écran (814 px CSS) : le contenu défile sous le bandeau.</summary>
         private static RectTransform MenuScroller(Transform parent)
@@ -289,6 +337,12 @@ namespace Lullbreakers.Game
             face.Cutout.sprite = Art.Champion(id);
             face.Cutout.preserveAspect = true;
             face.Cutout.raycastTarget = false;
+            if (!ProfileRules.IsUnlocked(_profile, id))
+            {
+                face.Cutout.color = new Color(0.22f, 0.22f, 0.24f, 1f);
+                var lockBand = Fill(slot, "Locked", 14f, 6f, W - 28f, 22f, Pal.Ink, -2f);
+                Txt(lockBand, "LOCKED", 14f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W - 28f, 22f);
+            }
             var tagRoot = Box(slot, "Tag", 0f, 0f, W, H);
             face.Tag = tagRoot.gameObject.AddComponent<CanvasGroup>();
             face.Tag.alpha = 0f;

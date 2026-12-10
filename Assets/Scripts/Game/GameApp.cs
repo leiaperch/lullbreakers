@@ -18,7 +18,7 @@ namespace Lullbreakers.Game
         private const float TopbarHeight = 138f;
         private static readonly Color ConcreteTint = new Color(0.62f, 0.62f, 0.62f, 1f);
 
-        private enum View { Loading, Intro, Menu, Help, Run }
+        private enum View { Loading, Intro, Hub, Setlist, Dealer, Champions, Menu, Help, Run }
 
         private ISaveStore _store;
         private RectTransform _safe;
@@ -44,6 +44,10 @@ namespace Lullbreakers.Game
             {
                 if (_view == View.Loading) return "loading";
                 if (_view == View.Intro) return "intro";
+                if (_view == View.Hub) return "hub";
+                if (_view == View.Setlist) return "setlist";
+                if (_view == View.Dealer) return "dealer";
+                if (_view == View.Champions) return "champions";
                 if (_view == View.Menu) return "menu";
                 if (_view == View.Help) return "help";
                 switch (_s.Run.Stage)
@@ -63,6 +67,7 @@ namespace Lullbreakers.Game
             var go = new GameObject("Lullbreakers");
             var app = go.AddComponent<GameApp>();
             app._store = store;
+            app._profile = app.FreshProfile();
             Levels.Apply(store);
             app.Build(withCamera);
             if (withCamera && Application.isPlaying)
@@ -205,16 +210,19 @@ namespace Lullbreakers.Game
                     {
                         _store.Runs += 1;
                         if (_s.Run.Result == "victory") _store.Wins += 1;
+                        SettleAccount();
                     }
                 }
             }
             else _store.Save(_s.Serialize());
         }
 
-        private void StartRun(string champion, int? startVoice = null)
+        private void StartRun(string champion, int? startVoice = null, RunLoadout loadout = null)
         {
             _store.LastChampion = champion;
-            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice);
+            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice, loadout);
+            _gains = default;
+            _doubled = false;
             _s.Heard += OnHeard;
             _recorded = false;
             _view = View.Run;
@@ -247,13 +255,37 @@ namespace Lullbreakers.Game
 
         private void ToMenu()
         {
-            _view = View.Menu;
+            _view = View.Hub;
+            _detail = null;
+            _confirm = null;
+            _note = null;
             _overlayKind = null;
             Render();
         }
 
         /// <summary>Pour les tests : lance une partie avec une Voix de départ donnée.</summary>
         public void StartForTest(string champion, int voice) => StartRun(champion, voice);
+
+        /// <summary>Pour les tests et les captures : ouvre l'écran de sélection sur ce champion, sans animation.</summary>
+        public void SelectForTest(string champion)
+        {
+            _champion = champion;
+            _view = View.Menu;
+            _columnReady = true;
+            _column.Target = ChampionIndex(champion);
+            _column.Goal = _column.Target * PosterColumn.FaceAngle;
+            _column.Angle = _column.Goal;
+            _column.NeedsEntry = false;
+            Render();
+        }
+
+        /// <summary>Ouvre un écran de la planque (hub, setlist, dealer, champions) pour les tests et les captures.</summary>
+        public void ShowForTest(string screen, string champion = null)
+        {
+            _detail = champion;
+            _view = screen == "setlist" ? View.Setlist : screen == "dealer" ? View.Dealer : screen == "champions" ? View.Champions : View.Hub;
+            Render();
+        }
 
         /// <summary>Redessine l'écran après un changement fait directement sur la run (captures).</summary>
         public void RefreshForTest() => Render();
@@ -284,11 +316,16 @@ namespace Lullbreakers.Game
             Clear(_content);
             Clear(_overlay);
             Clear(_top);
+            _profile = FreshProfile();
             if (_view != View.Loading && _view != View.Intro) BuildTopbar();
             switch (ScreenName)
             {
                 case "loading": BuildLoading(); break;
                 case "intro": BuildIntro(); break;
+                case "hub": BuildHub(); break;
+                case "setlist": BuildSetlist(); break;
+                case "dealer": BuildDealer(); break;
+                case "champions": BuildChampions(); break;
                 case "menu": BuildMenu(); break;
                 case "help": BuildHelp(); break;
                 case "map": BuildMap(); break;
@@ -393,7 +430,7 @@ namespace Lullbreakers.Game
             practiceText.font = Ui.Font;
             practiceText.fontStyle = FontStyle.Normal;
             practiceText.color = Pal.Ink;
-            var got = Ui.Button(col, "back", "Got it", () => { _view = View.Menu; Render(); }, primary: true, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
+            var got = Ui.Button(col, "back", "Got it", () => { _view = _helpFrom; Render(); }, primary: true, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
             Ui.Size(got, w: 84f * K, flexW: 0f);
             var text = got.GetComponentInChildren<Text>();
             text.font = Ui.Font;

@@ -70,6 +70,15 @@ namespace Lullbreakers.Game
         public static Sprite Intro(int panel) => Load("intro/" + panel.ToString("00"));
 
         /// <summary>Caisse de matériel d'une pile : "closed" (pioche), "open" (défausse), "burnt" (brûlées).</summary>
+        /// <summary>Décor et objets de la planque : fond, porte, affiches, setlist, caisse.</summary>
+        public static Sprite Planque(string name) => Load("planque/" + name);
+
+        /// <summary>Icône de la famille zine : ad, cassette, champion, gold, life, rare, tier.</summary>
+        public static Sprite Icon(string name) => Load("icons/" + name);
+
+        /// <summary>Jeton rond d'un champion, pour les listes.</summary>
+        public static Sprite Token(string champion) => Load("icons/champions/" + champion);
+
         public static Sprite Case(string kind) => Load("ui/case_" + kind);
 
         private static readonly string[] DistrictFiles = { "faubourg", "usines", "coeur" };

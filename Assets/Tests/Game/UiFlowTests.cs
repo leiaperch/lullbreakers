@@ -192,7 +192,7 @@ namespace Lullbreakers.Game.Tests
             Assert.IsTrue(Click("door:"));
             Assert.IsTrue(Click("menu"));
             Assert.IsTrue(Click("to-menu"));
-            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.AreEqual("hub", _app.ScreenName);
             Assert.IsTrue(Click("continue"));
             Assert.AreNotEqual("menu", _app.ScreenName);
         }
@@ -406,7 +406,7 @@ namespace Lullbreakers.Game.Tests
             Assert.AreEqual(0, store.Wins);
             Assert.AreEqual("", store.LastChampion);
             Assert.AreEqual(0.4f, store.MusicVolume, 0.001f);
-            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.AreEqual("hub", _app.ScreenName);
         }
 
         [Test]
@@ -563,6 +563,33 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void FinishedRunPaysTheAccountOnceAndDoublesOnRequest()
+        {
+            GameServices.UseFakes();
+            ((FakeAdsService)GameServices.Ads).Initialize(null);
+            var store = new MemoryStore();
+            _app = GameApp.Create(store, false);
+            _app.StartForTest(ChampionIds().First(), SafeVoice);
+            int fence = 0;
+            for (int i = 0; i < MaxClicks && _app.ScreenName != "end"; i++) Step(ref fence);
+            Assert.AreEqual("end", _app.ScreenName);
+            long now = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var paid = ProfileRules.Load(store.ProfileJson, now);
+            Assert.GreaterOrEqual(paid.Xp, ProfileConstants.XpPerFight);
+            Assert.AreEqual(1, store.Runs);
+            Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>(false).Any(t => t.name == "gains"), "ligne de gains");
+            int before = paid.Cassettes;
+            if (Buttons("double").Count == 1)
+            {
+                Assert.IsTrue(Click("double"));
+                Assert.AreEqual(before * 2, ProfileRules.Load(store.ProfileJson, now).Cassettes);
+                Assert.AreEqual(0, Buttons("double").Count, "une seule fois par run");
+            }
+            Assert.AreEqual(paid.Xp, ProfileRules.Load(store.ProfileJson, now).Xp, "la run ne paie qu'une fois");
+            GameServices.UseFakes();
+        }
+
+        [Test]
         public void IntroAdvancesByTapAndLeavesToTheMenu()
         {
             var store = new MemoryStore();
@@ -576,7 +603,7 @@ namespace Lullbreakers.Game.Tests
                 Assert.AreEqual("intro", _app.ScreenName, "case " + (i + 1));
                 Assert.IsTrue(Click("intro-next"));
             }
-            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.AreEqual("hub", _app.ScreenName);
             Assert.IsTrue(store.IntroSeen);
         }
 
@@ -587,7 +614,7 @@ namespace Lullbreakers.Game.Tests
             _app = GameApp.Create(store, false);
             _app.ShowIntroPanel(0);
             Assert.IsTrue(Click("skip"));
-            Assert.AreEqual("menu", _app.ScreenName);
+            Assert.AreEqual("hub", _app.ScreenName);
             Assert.IsTrue(store.IntroSeen);
         }
 

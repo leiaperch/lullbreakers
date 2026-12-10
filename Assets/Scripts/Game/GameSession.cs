@@ -25,6 +25,7 @@ namespace Lullbreakers.Game
         private readonly uint _seed;
         private readonly int? _startVoice;
         private readonly RunLoadout _loadout;
+        private readonly HashSet<string> _offered = new HashSet<string>();
         private readonly List<string> _actions = new List<string>();
         private readonly List<string> _log = new List<string>();
         private bool _replaying;
@@ -46,6 +47,8 @@ namespace Lullbreakers.Game
         public string Champion => _champion;
         /// <summary>Ce que la run a emporté du compte (vies, carte rare, or) ; reste le même après une reprise.</summary>
         public RunLoadout Loadout => _loadout;
+        /// <summary>Cartes proposées pendant la run (récompenses, étal de Hock, cadeaux de halte) : elles comptent comme croisées.</summary>
+        public IReadOnlyCollection<string> Offered => _offered;
         public IReadOnlyList<string> Log => _log;
         public int ActionCount => _actions.Count;
 
@@ -129,7 +132,14 @@ namespace Lullbreakers.Game
             if (!ok) return false;
             _actions.Add(token);
             SettleCombat();
+            CollectOffered();
             return true;
+        }
+
+        private void CollectOffered()
+        {
+            foreach (string id in _run.RewardChoices) _offered.Add(id);
+            foreach (var item in _run.Shop) _offered.Add(item.CardId);
         }
 
         private void SettleCombat()
