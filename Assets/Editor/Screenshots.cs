@@ -164,6 +164,29 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Tarry avec quatre étoiles en attente (tarry-ciel.png).</summary>
+        public static void CaptureTarry()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("tarry", 400);
+                Click(app, "door:");
+                var sky = new System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, object>>
+                {
+                    new System.Collections.Generic.Dictionary<string, object> { ["slot"] = 1, ["kind"] = "hit", ["amount"] = 7, ["starlight"] = 2 },
+                    new System.Collections.Generic.Dictionary<string, object> { ["slot"] = 2, ["kind"] = "guard", ["amount"] = 4, ["starlight"] = 0 },
+                    new System.Collections.Generic.Dictionary<string, object> { ["slot"] = 3, ["kind"] = "draw", ["amount"] = 1, ["starlight"] = 0 },
+                };
+                app.PreviewChampion(new System.Collections.Generic.Dictionary<string, object> { ["id"] = "tarry", ["sky"] = sky, ["capacity"] = 4 });
+                Write(app, "tarry-ciel");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         /// <summary>Lathe avec deux cartes en Machine dont une à quatre boucles (lathe-machine.png).</summary>
         public static void CaptureLathe()
         {

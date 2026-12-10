@@ -186,7 +186,7 @@ namespace Lullbreakers.Game
             var panel = KitPanel(parent, new Color32(0x0A, 0x14, 0x40, 255));
             var sky = Entries(c, "sky").OrderBy(s => Int(s, "slot")).ToList();
             int capacity = Mathf.Max(1, Int(c, "capacity"));
-            const float wx = 4f, wy = 5f, ww = 155f, wh = 90f, floorH = 15f, cardTop = 8f, cardH = 44f;
+            const float wx = 4f, wy = 4f, ww = 155f, wh = 72f, floorH = 12f, cardTop = 7f, cardH = 38f;
             var win = Frame(panel, wx, wy, ww, wh, Pal.Ink, new Color32(0x07, 0x10, 0x38, 255), 2f);
             foreach (var d in new[] { new Vector3(14f, 14f, 2.4f), new Vector3(50f, 10f, 2f), new Vector3(104f, 12f, 2.4f), new Vector3(138f, 26f, 2f), new Vector3(30f, 44f, 1.8f), new Vector3(8f, 60f, 1.8f), new Vector3(124f, 54f, 1.8f) })
                 Dot(win, d.x, d.y, d.z, Color.white);
@@ -206,24 +206,30 @@ namespace Lullbreakers.Game
                 float cw = Mathf.Min(colW - 3f, 42f);
                 var hang = Box(win, "Hang", cx - cw / 2f, top, cw, cardH);
                 var card = Frame(hang, 0f, 0f, cw, cardH, Pal.Ink, PaperTone, star.ContainsKey("starlight") && Int(star, "starlight") > 0 ? 3f : 1.8f);
-                var kind = KitText(card, StarKind(Str(star, "kind")), 12f, Pal.Ink, 1f, 3f, cw - 2f, 28f, TextAnchor.UpperCenter);
+                var kind = KitText(card, StarKind(Str(star, "kind")), 12f, Pal.Ink, 1f, 2f, cw - 2f, 16f, TextAnchor.UpperCenter);
                 var amount = Txt(card, Int(star, "amount").ToString(), 16f, Ui.Display, Pal.Ink, TextAnchor.LowerCenter, 0f, cardH - 20f, cw, 18f);
                 var sway = hang.gameObject.AddComponent<KitMotion>();
                 sway.Mode = KitMotion.Kind.Sway; sway.Speed = 3.2f; sway.Amplitude = 3f; sway.Phase = i * 1.6f;
             }
             var floor = Fill(win, "Floor", 0f, wh - floorH - 4f, ww - 4f, floorH, new Color(0f, 0f, 0f, 0.5f));
             Fill(floor, "Dash", 0f, 0f, ww - 4f, 1.4f, AccentHi);
-            KitText(floor, "NEXT TURN", 9f, PaperTone, 0f, 2f, ww - 4f, 12f, TextAnchor.UpperCenter);
-            var tag = Fill(panel, "Plate", 4f, 98f, ww, 22f, PaperTone);
-            string text = $"Night Sky {sky.Count}/{capacity}";
-            if (sky.Count > 0)
+            KitText(floor, "NEXT TURN", 9f, PaperTone, 0f, 1f, ww - 4f, 11f, TextAnchor.UpperCenter);
+            var tag = Fill(panel, "Plate", 4f, 79f, ww, 42f, PaperTone);
+            KitText(tag, $"Night Sky {sky.Count}/{capacity}", 10f, Pal.Ink, 4f, 1f, ww - 8f, 12f).fontStyle = FontStyle.Bold;
+            const int linesMax = 3;
+            for (int i = 0; i < Mathf.Min(sky.Count, linesMax); i++)
             {
-                var near = sky[0];
-                string who = Str(near, "target") != null ? EnemyName(snap, Str(near, "target")) : null;
-                int slot = Int(near, "slot");
-                text += $"  ·  {StarKind(Str(near, "kind"))} {Int(near, "amount")}{(who != null ? " on " + who : "")}, {(slot == 1 ? "next turn" : $"in {slot} turns")}";
+                var star = sky[i];
+                string who = Str(star, "target") != null ? EnemyName(snap, Str(star, "target")) : null;
+                int slot = Int(star, "slot"), light = Int(star, "starlight");
+                string when = slot == 1 ? "next turn" : $"in {slot} turns";
+                string line = $"{StarKind(Str(star, "kind"))} {Int(star, "amount")}{(who != null ? " on " + who : "")}, {when}{(light > 0 ? $", Starlight {light}" : "")}";
+                var t = KitText(tag, line, 9.5f, Pal.Ink, 4f, 12f + i * 10f, ww - 8f, 11f);
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                FitOneLine(t, 7);
             }
-            KitText(tag, text, 10f, Pal.Ink, 4f, 1f, ww - 8f, 20f);
+            if (sky.Count > linesMax) KitText(tag, $"+{sky.Count - linesMax} more", 9f, Pal.Ink, ww - 50f, 1f, 46f, 11f, TextAnchor.UpperRight);
+            else if (sky.Count == 0) KitText(tag, "No star waiting", 9.5f, Pal.Ink, 4f, 12f, ww - 8f, 11f);
         }
 
         // ---- Crank : le sampler ---------------------------------------------------------------------------
