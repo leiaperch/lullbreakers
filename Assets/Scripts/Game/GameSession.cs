@@ -12,7 +12,9 @@ namespace Lullbreakers.Game
     public sealed class GameSession
     {
         public const int LogLimit = 8;
-        private const string SaveVersion = "v1";
+        private const string SaveVersion = "v2";
+        private const string LegacySaveVersion = "v1";
+        private const char LoadoutSeparator = ',';
         private const char FieldSeparator = '|';
         private const char ActionSeparator = ';';
         private const char ArgSeparator = ':';
@@ -22,16 +24,18 @@ namespace Lullbreakers.Game
         private readonly string _champion;
         private readonly uint _seed;
         private readonly int? _startVoice;
+        private readonly RunLoadout _loadout;
         private readonly List<string> _actions = new List<string>();
         private readonly List<string> _log = new List<string>();
         private bool _replaying;
 
-        public GameSession(uint seed, string champion, int? startVoice = null)
+        public GameSession(uint seed, string champion, int? startVoice = null, RunLoadout loadout = null)
         {
             _seed = seed;
             _champion = champion;
             _startVoice = startVoice;
-            _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice);
+            _loadout = loadout ?? RunLoadout.None;
+            _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice, loadout: _loadout);
         }
 
         /// <summary>Levé pour chaque événement de combat, hors reprise d'une sauvegarde ; le son s'y branche.</summary>
@@ -40,23 +44,40 @@ namespace Lullbreakers.Game
         public MapRun Run => _run;
         public uint Seed => _seed;
         public string Champion => _champion;
+        /// <summary>Ce que la run a emporté du compte (vies, carte rare, or) ; reste le même après une reprise.</summary>
+        public RunLoadout Loadout => _loadout;
         public IReadOnlyList<string> Log => _log;
         public int ActionCount => _actions.Count;
 
         // ---- sauvegarde -----------------------------------------------------
 
-        public string Serialize() => string.Join(FieldSeparator.ToString(), SaveVersion, _seed, _champion, _startVoice?.ToString() ?? NoTarget, string.Join(ActionSeparator.ToString(), _actions));
+        public string Serialize() => string.Join(FieldSeparator.ToString(), SaveVersion, _seed, _champion, _startVoice?.ToString() ?? NoTarget, LoadoutText(_loadout), string.Join(ActionSeparator.ToString(), _actions));
+
+        private static string LoadoutText(RunLoadout l) => string.Join(LoadoutSeparator.ToString(), l.Lives, l.ReserveLife, l.BonusLife, l.RareCard ? 1 : 0, l.StartGold);
+
+        private static RunLoadout ParseLoadout(string text)
+        {
+            var fields = text.Split(LoadoutSeparator);
+            if (fields.Length != 5) return null;
+            var n = new int[5];
+            for (int i = 0; i < 5; i++) if (!int.TryParse(fields[i], out n[i]) || n[i] < 0) return null;
+            return new RunLoadout { Lives = n[0], ReserveLife = n[1], BonusLife = n[2], RareCard = n[3] == 1, StartGold = n[4] };
+        }
 
         /// <summary>Reprend une partie sauvegardée ; null si le texte est illisible ou ne se rejoue pas.</summary>
         public static GameSession Restore(string save)
         {
             if (string.IsNullOrEmpty(save)) return null;
             var parts = save.Split(FieldSeparator);
-            if (parts.Length != 5 || parts[0] != SaveVersion || !uint.TryParse(parts[1], out uint seed) || !Cards.Champions.ContainsKey(parts[2])) return null;
+            bool legacy = parts.Length == 5 && parts[0] == LegacySaveVersion;
+            if (!legacy && (parts.Length != 6 || parts[0] != SaveVersion)) return null;
+            if (!uint.TryParse(parts[1], out uint seed) || !Cards.Champions.ContainsKey(parts[2])) return null;
+            var loadout = legacy ? RunLoadout.None : ParseLoadout(parts[4]);
+            if (loadout == null) return null;
             int? voice = parts[3] == NoTarget ? (int?)null : int.Parse(parts[3]);
-            var session = new GameSession(seed, parts[2], voice);
+            var session = new GameSession(seed, parts[2], voice, loadout);
             session._replaying = true;
-            foreach (string action in parts[4].Split(new[] { ActionSeparator }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (string action in parts[parts.Length - 1].Split(new[] { ActionSeparator }, StringSplitOptions.RemoveEmptyEntries))
                 if (!session.Replay(action)) return null;
             session._replaying = false;
             session._log.Clear();

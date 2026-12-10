@@ -14,6 +14,8 @@ namespace Lullbreakers.Game
         /// <summary>Faux par défaut : le son est allumé au premier lancement.</summary>
         bool SoundOff { get; set; }
         string LastChampion { get; set; }
+        /// <summary>Le compte (cassettes, XP, Setlist, champions ouverts) en JSON ; vide tant que rien n'est enregistré.</summary>
+        string ProfileJson { get; set; }
         /// <summary>Volume de la musique, de 0 à 1 (1 par défaut).</summary>
         float MusicVolume { get; set; }
         /// <summary>Volume des effets, de 0 à 1 (1 par défaut).</summary>
@@ -33,6 +35,7 @@ namespace Lullbreakers.Game
         private const string IntroKey = "lullbreakers.intro";
         private const string SoundKey = "lullbreakers.soundoff";
         private const string LastChampionKey = "lullbreakers.last";
+        private const string ProfileKey = "lullbreakers.profile.v1";
         private const string MusicKey = "lullbreakers.music";
         private const string EffectsKey = "lullbreakers.effects";
         private const string VoiceKey = "lullbreakers.voice";
@@ -47,6 +50,7 @@ namespace Lullbreakers.Game
         public bool IntroSeen { get => PlayerPrefs.GetInt(IntroKey, 0) == 1; set => PlayerPrefs.SetInt(IntroKey, value ? 1 : 0); }
         public bool SoundOff { get => PlayerPrefs.GetInt(SoundKey, 0) == 1; set => PlayerPrefs.SetInt(SoundKey, value ? 1 : 0); }
         public string LastChampion { get => PlayerPrefs.GetString(LastChampionKey, ""); set => PlayerPrefs.SetString(LastChampionKey, value); }
+        public string ProfileJson { get => PlayerPrefs.GetString(ProfileKey, ""); set => PlayerPrefs.SetString(ProfileKey, value); }
         public float MusicVolume { get => PlayerPrefs.GetFloat(MusicKey, 1f); set => PlayerPrefs.SetFloat(MusicKey, Mathf.Clamp01(value)); }
         public float EffectsVolume { get => PlayerPrefs.GetFloat(EffectsKey, 1f); set => PlayerPrefs.SetFloat(EffectsKey, Mathf.Clamp01(value)); }
         public float VoiceVolume { get => PlayerPrefs.GetFloat(VoiceKey, 1f); set => PlayerPrefs.SetFloat(VoiceKey, Mathf.Clamp01(value)); }
@@ -65,6 +69,7 @@ namespace Lullbreakers.Game
         public bool IntroSeen { get; set; }
         public bool SoundOff { get; set; }
         public string LastChampion { get; set; } = "";
+        public string ProfileJson { get; set; } = "";
         private float _music = 1f, _effects = 1f, _voice = 1f;
         public float MusicVolume { get => _music; set => _music = Mathf.Clamp01(value); }
         public float EffectsVolume { get => _effects; set => _effects = Mathf.Clamp01(value); }

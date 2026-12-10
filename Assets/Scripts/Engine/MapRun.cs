@@ -34,6 +34,7 @@ namespace Lullbreakers.Engine
     {
         /// <summary>Appliqué à la graine : le tirage des portes laisse intact celui des récompenses et des combats.</summary>
         public const uint DoorSalt = 0x3a9c11;
+        public const uint RareSalt = 0x7a4e11;
         /// <summary>Cartes d'un champion qu'un allié peut proposer : celles du pool de type Ally.</summary>
         private const int AllyChoices = Constants.RewardChoices;
         /// <summary>Type d'étape → pool de rencontres du quartier courant (`Enemies.DistrictPools`).</summary>
@@ -65,14 +66,17 @@ namespace Lullbreakers.Engine
         private bool _campfireDone;
         private Combat _combat;
         private int _combats;
+        private int _combatsWon;
+        private int _lives;
         private List<string> _rewardChoices = new List<string>();
         private int _gold;
         private int _voice;
         private int _maxVoice;
         private string _result;
 
-        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null)
+        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null)
         {
+            loadout ??= RunLoadout.None;
             _config = config ?? MapConfig.Default;
             _seed = seed;
             _champion = Cards.ChampionOf(champion);
@@ -83,7 +87,13 @@ namespace Lullbreakers.Engine
             int full = Constants.VoiceOf(_champion.Id);
             _maxVoice = Math.Max(full, startVoice ?? 0);
             _voice = startVoice ?? full;
-            _gold = _config.StartGold;
+            _gold = _config.StartGold + loadout.StartGold;
+            _lives = loadout.Lives;
+            if (loadout.RareCard)
+            {
+                var rares = RarePool();
+                if (rares.Count > 0) _deck.Add(Entry(new Rng(seed ^ RareSalt).Pick(rares)));
+            }
             _district = 0;
             BeginDistrict();
         }
@@ -99,6 +109,10 @@ namespace Lullbreakers.Engine
         public StepType StepType => _stepType;
         public Combat Combat => _combat;
         public int CombatsPlayed => _combats;
+        /// <summary>Combats gagnés jusqu'ici.</summary>
+        public int CombatsWon => _combatsWon;
+        /// <summary>Vies pas encore utilisées, mises à jour à la fin de chaque combat.</summary>
+        public int LivesLeft => _lives;
         public int Voice => _voice;
         public int MaxVoice => _maxVoice;
         public int Gold => _gold;
@@ -146,6 +160,8 @@ namespace Lullbreakers.Engine
         {
             if (_stage != MapStage.Combat || _combat.Result == null) return false;
             _voice = _combat.Voice;
+            _lives = _combat.LivesLeft;
+            if (_combat.Result != "lost") _combatsWon += 1;
             if (Practice)
             {
                 _result = _combat.Result == "lost" ? "defeat" : "practice";
@@ -371,6 +387,7 @@ namespace Lullbreakers.Engine
                 Enemies = enemies.Select(id => new EnemySpec(id)).ToList(),
                 Voice = _voice,
                 MaxVoice = _maxVoice,
+                Lives = _lives,
                 OnTrack = item => _track.Add(new TrackEvent { Kind = item.Kind, Bar = item.Bar, Sound = item.Sound, Coverage = item.Coverage, Fight = fight }),
             });
             _stage = MapStage.Combat;

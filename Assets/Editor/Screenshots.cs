@@ -30,6 +30,7 @@ namespace Lullbreakers.EditorTools
             public bool IntroSeen { get; set; }
             public bool SoundOff { get; set; }
             public string LastChampion { get; set; } = "";
+            public string ProfileJson { get; set; } = "";
             public float MusicVolume { get; set; } = 1f;
             public float EffectsVolume { get; set; } = 1f;
             public float VoiceVolume { get; set; } = 1f;
