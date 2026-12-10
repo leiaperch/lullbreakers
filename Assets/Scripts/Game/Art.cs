@@ -82,6 +82,9 @@ namespace Lullbreakers.Game
             }
         }
 
+        /// <summary>Hock, le receleur, qui ouvre son manteau (proto : art/hock_stage).</summary>
+        public static Sprite Hock() => Load("places/hock");
+
         public static Sprite Door(int district, StepType type) => Place(district, DoorKind(type));
 
         public static Sprite Background(int district) => Place(district, "fond");

@@ -38,6 +38,7 @@ namespace Lullbreakers.Engine.Tests
                     played.Rewards.Add(run.Rewards.ToArray());
                     run.PickReward(run.Rewards[0]);
                 }
+                else if (run.Stage == RunStage.Shop) run.LeaveShop();
                 else
                 {
                     run.Rehearse(run.Deck[0].Uid);
@@ -57,6 +58,7 @@ namespace Lullbreakers.Engine.Tests
                     TestHelpers.PlayOutFight(run.Combat);
                     run.FinishCombat();
                 }
+                else if (run.Stage == RunStage.Shop) run.LeaveShop();
                 else run.PickReward(null);
             }
         }
@@ -70,10 +72,10 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void RunFollowsCombatRewardCombatRewardCampfireCombatEnd()
+        public void RunFollowsCombatRewardCombatRewardShopCampfireCombatEnd()
         {
             var p = ScriptedRun(11);
-            CollectionAssert.AreEqual(new[] { "combat", "reward", "combat", "reward", "campfire", "combat", "end" }, p.Stages);
+            CollectionAssert.AreEqual(new[] { "combat", "reward", "combat", "reward", "shop", "campfire", "combat", "end" }, p.Stages);
             Assert.AreEqual("victory", p.Run.Result);
             Assert.AreEqual(Hits.Length + 2 - 1, p.Run.Deck.Count);
         }

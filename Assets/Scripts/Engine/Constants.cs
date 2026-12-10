@@ -32,6 +32,18 @@ namespace Lullbreakers.Engine
         /// <summary>Part de la Voice max avec laquelle une vie en plus relève le champion, arrondie au-dessus.</summary>
         public const double ReviveShare = 0.25;
         public const int RewardChoices = 3;
+        public const int StartGold = 40;
+        public const int GoldPerFight = 30;
+        public const int ShopStockSize = 5;
+        public const double ShopAllyChance = 0.5;
+        public const int ShopAllyPrice = 120;
+        public const int ShopPiecePrice = 50;
+        /// <summary>Taille du deck en dessous de laquelle Hock refuse de racheter une carte (plancher à 6, comme Bodge).</summary>
+        public const int ShopPieceMinDeck = 6;
+        public static readonly IReadOnlyDictionary<Rarity, int> ShopPrices = new Dictionary<Rarity, int>
+        {
+            { Rarity.Common, 40 }, { Rarity.Uncommon, 70 }, { Rarity.Rare, 110 },
+        };
 
         public const int LogLimit = 80;
 

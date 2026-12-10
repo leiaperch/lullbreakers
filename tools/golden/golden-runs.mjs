@@ -26,6 +26,9 @@ const BOT_SEED_OFFSET = 1000;
 const EARLY_END_ONE_IN = 6;
 const REWARD_SKIP_ONE_IN = 4;
 const REST_ONE_IN = 2;
+const BUY_ONE_IN = 2;
+const PIECE_ONE_IN = 4;
+const PIECE_MIN_DECK = 7;
 const SAFE_VOICE = 300;
 const DEFAULT_VOICE = 60;
 
@@ -79,6 +82,18 @@ function playReward(run, botRng, lines) {
   lines.push(`pick ${cardId ?? '-'} -> ${run.pickReward(cardId)}`);
 }
 
+function playShop(run, botRng, lines) {
+  lines.push(`shop gold ${run.gold} stock ${run.shopStock.map((s) => `${s.id}:${s.price}${s.ally ? ':ally' : ''}`).join(',')}`);
+  for (const item of run.shopStock) {
+    if (botRng.int(BUY_ONE_IN) === 0) lines.push(`buy ${item.id} -> ${run.buy(item.id)} gold ${run.gold}`);
+  }
+  if (run.deck.length >= PIECE_MIN_DECK && botRng.int(PIECE_ONE_IN) === 0) {
+    const uid = run.deck[botRng.int(run.deck.length)].uid;
+    lines.push(`piece ${uid} -> ${run.sellPiece(uid)} gold ${run.gold} deck ${run.deck.length}`);
+  }
+  lines.push(`leaveShop -> ${run.leaveShop()}`);
+}
+
 function playCampfire(run, botRng, lines) {
   if (botRng.int(REST_ONE_IN) === 0) {
     lines.push(`rest -> ${run.rest()} v${run.voice}`);
@@ -101,6 +116,7 @@ function runScenario(championId, index) {
   while (run.stage !== 'end' && finished) {
     if (run.stage === 'combat') finished = playFight(run, mode, botRng, lines);
     else if (run.stage === 'reward') playReward(run, botRng, lines);
+    else if (run.stage === 'shop') playShop(run, botRng, lines);
     else playCampfire(run, botRng, lines);
   }
   const result = finished ? run.result : 'unfinished';

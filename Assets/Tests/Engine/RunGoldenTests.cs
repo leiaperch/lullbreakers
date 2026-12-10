@@ -36,6 +36,9 @@ namespace Lullbreakers.Engine.Tests
         private const int MaxTurns = 60;
         private const int EarlyEndOneIn = 6;
         private const int RewardSkipOneIn = 4;
+        private const int BuyOneIn = 2;
+        private const int PieceOneIn = 4;
+        private const int PieceMinDeck = 7;
         private const int RestOneIn = 2;
         private const int MinScenarios = 72;
 
@@ -92,6 +95,7 @@ namespace Lullbreakers.Engine.Tests
             {
                 if (run.Stage == RunStage.Combat) finished = PlayFight(run, scenario.mode, botRng, lines);
                 else if (run.Stage == RunStage.Reward) PlayReward(run, botRng, lines);
+                else if (run.Stage == RunStage.Shop) PlayShop(run, botRng, lines);
                 else PlayCampfire(run, botRng, lines);
             }
             result = finished ? run.Result : "unfinished";
@@ -120,6 +124,21 @@ namespace Lullbreakers.Engine.Tests
             string cardId = null;
             if (botRng.Int(count + RewardSkipOneIn) < count) cardId = run.Rewards[botRng.Int(count)];
             lines.Add($"pick {cardId ?? "-"} -> {Bool(run.PickReward(cardId))}");
+        }
+
+        private static void PlayShop(Run run, Rng botRng, List<string> lines)
+        {
+            lines.Add($"shop gold {run.Gold} stock {string.Join(",", run.ShopStock.Select(s => $"{s.Id}:{s.Price}{(s.Ally ? ":ally" : "")}"))}");
+            foreach (var item in run.ShopStock)
+            {
+                if (botRng.Int(BuyOneIn) == 0) lines.Add($"buy {item.Id} -> {Bool(run.Buy(item.Id))} gold {run.Gold}");
+            }
+            if (run.Deck.Count >= PieceMinDeck && botRng.Int(PieceOneIn) == 0)
+            {
+                string uid = run.Deck[botRng.Int(run.Deck.Count)].Uid;
+                lines.Add($"piece {uid} -> {Bool(run.SellPiece(uid))} gold {run.Gold} deck {run.Deck.Count}");
+            }
+            lines.Add($"leaveShop -> {Bool(run.LeaveShop())}");
         }
 
         private static void PlayCampfire(Run run, Rng botRng, List<string> lines)

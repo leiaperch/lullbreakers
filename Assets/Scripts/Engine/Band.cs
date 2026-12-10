@@ -90,6 +90,10 @@ namespace Lullbreakers.Engine
             ["rally"] = ("rally_", new Dictionary<string, string> { ["tamsin"] = "tamsin", ["hollis"] = "hollis" }),
             ["bodge"] = ("bodge_", new Dictionary<string, string> { ["rattle"] = "rattle", ["oldGasket"] = "gasket" }),
             ["mend"] = ("mend_", new Dictionary<string, string> { ["ottilie"] = "ottilie", ["brask"] = "brask" }),
+            ["fray"] = ("fray_", new Dictionary<string, string> { ["kitDrummer"] = "kit", ["moth"] = "moth" }),
+            ["tarry"] = ("tarry_", new Dictionary<string, string> { ["ebbe"] = "ebbe", ["wenna"] = "wenna" }),
+            ["crank"] = ("crank_", new Dictionary<string, string> { ["nib"] = "nib", ["hobbDriver"] = "hobb" }),
+            ["pager"] = ("pager_", new Dictionary<string, string> { ["shunt"] = "shunt", ["lag"] = "lag" }),
         };
 
         public static string Layer(string champion, string type, bool loud = false) =>
@@ -132,7 +136,9 @@ namespace Lullbreakers.Engine
         public static string Drop(string champion) => $"{champion}_drop";
 
         /// <summary>Champions dont le fill, la montée et la chute portent leur batterie : la couche Attack de base s'efface pendant.</summary>
-        public static bool OneShotDrums(string champion) => champion == "keena" || champion == "lathe" || champion == "rally" || champion == "mend";
+        public static bool OneShotDrums(string champion) => Array.IndexOf(DrumOneShotChampions, champion) >= 0;
+
+        private static readonly string[] DrumOneShotChampions = { "keena", "lathe", "rally", "mend", "fray", "tarry", "crank", "pager" };
     }
 
     /// <summary>Couches du groupe pendant un tour du joueur et leur gain.</summary>

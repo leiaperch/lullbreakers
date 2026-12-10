@@ -298,9 +298,15 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             var col = NewScreen("Fence", Place(StepType.Fence));
             Hud(col);
-            Ui.Label(col, "THE FENCE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (!ReferenceEquals(_hockVisit, run.Shop))
+            {
+                _hockVisit = run.Shop;
+                HockSay("hock_greet_" + _s.Champion);
+            }
+            Ui.Label(col, "HOCK, THE FENCE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, $"You have {run.Gold} gold.", Ui.Body, Pal.AccentInk, TextAnchor.MiddleCenter);
-            Ui.Size(Ui.ArtBox(col, Place(StepType.Fence), Color.white, Pal.Paper2), h: 250f, flexH: 0f);
+            Ui.Size(Ui.ArtBox(col, Art.Hock() ?? Place(StepType.Fence), Color.white, Pal.Paper2), h: 250f, flexH: 0f);
+            if (_hockLine.Length > 0) Ui.Label(col, "Hock: " + _hockLine, Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
             var list = Ui.Scroll(col, "Stock", true, 14f);
             Ui.Size(list.parent.parent, flexH: 1f);
             for (int i = 0; i < run.Shop.Count; i++) ShopRow(list, i, run.Shop[i]);
@@ -309,12 +315,30 @@ namespace Lullbreakers.Game
             Ui.Button(col, "leave", "Leave", () => Act(_s.LeaveStep), primary: true);
         }
 
+        private IReadOnlyList<ShopItem> _hockVisit;
+        private string _hockLine = "";
+        private readonly System.Random _hockTalk = new System.Random();
+
+        /// <summary>Hock dit une réplique de son groupe, en texte seul comme les autres voix ; sans variante pour ce champion, la ligne reste vide.</summary>
+        private void HockSay(string group)
+        {
+            var options = VoiceLines.Variants(group, _s.Champion);
+            _hockLine = options.Count == 0 ? "" : options[_hockTalk.Next(options.Count)].Text;
+        }
+
+        private bool BuyFromHock(int index)
+        {
+            bool bought = _s.Buy(index);
+            if (bought) HockSay("hock_buy");
+            return bought;
+        }
+
         private void ShopRow(Transform parent, int index, ShopItem item)
         {
             bool afford = _s.Run.Gold >= item.Price && !item.Sold;
             string footer = item.Sold ? "SOLD" : $"{item.Price} gold" + (afford ? "" : "  (not enough)");
             int i = index;
-            DefCardWidget(parent, "buy:" + index, item.CardId, afford ? (System.Action)(() => Act(() => _s.Buy(i))) : null, WideCard, 280f, footer);
+            DefCardWidget(parent, "buy:" + index, item.CardId, afford ? (System.Action)(() => Act(() => BuyFromHock(i))) : null, WideCard, 280f, footer);
         }
 
         // ---- événement ------------------------------------------------------

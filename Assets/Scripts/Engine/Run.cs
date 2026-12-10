@@ -8,6 +8,7 @@ namespace Lullbreakers.Engine
     {
         public const string Combat = "combat";
         public const string Reward = "reward";
+        public const string Shop = "shop";
         public const string Campfire = "campfire";
         public const string End = "end";
     }
@@ -29,6 +30,17 @@ namespace Lullbreakers.Engine
         public int StartVoice = Constants.StartVoice;
         /// <summary>FightCount listes d'ids d'ennemis qui remplacent le tirage.</summary>
         public IReadOnlyList<IReadOnlyList<string>> Encounters;
+        /// <summary>Relèvements restants pour toute la run, reportés d'un combat à l'autre.</summary>
+        public int Lives;
+    }
+
+    /// <summary>Une carte à l'étal de Hock.</summary>
+    public sealed class HockItem
+    {
+        public string Id;
+        public int Price;
+        public bool Ally;
+        public bool Sold;
     }
 
     /// <summary>
@@ -40,6 +52,8 @@ namespace Lullbreakers.Engine
         public const int FightCount = 3;
         /// <summary>Appliqué à la graine : le tirage des rencontres laisse intact celui des récompenses.</summary>
         public const uint EncounterSalt = 0x5eed51;
+        /// <summary>Appliqué à la graine : l'étal de Hock laisse intacts les tirages de combats et de récompenses.</summary>
+        public const uint ShopSalt = 0x40c4b7;
 
         private struct Step
         {
@@ -53,6 +67,7 @@ namespace Lullbreakers.Engine
             new Step { Kind = RunStage.Reward },
             new Step { Kind = RunStage.Combat, Fight = 1 },
             new Step { Kind = RunStage.Reward },
+            new Step { Kind = RunStage.Shop },
             new Step { Kind = RunStage.Campfire },
             new Step { Kind = RunStage.Combat, Fight = 2 },
             new Step { Kind = RunStage.End },
@@ -72,12 +87,17 @@ namespace Lullbreakers.Engine
         private readonly List<TrackEvent> _track = new List<TrackEvent>();
         private string _result;
         private bool _campfireDone;
+        private int _gold = Constants.StartGold;
+        private int _lives;
+        private List<HockItem> _stock = new List<HockItem>();
+        private bool _pieceSold;
 
         public Run(RunOptions options)
         {
             _champion = Cards.ChampionOf(options.Champion);
             _seed = options.Seed;
             _voice = options.StartVoice;
+            _lives = options.Lives;
             _rng = new Rng(_seed);
             var encounterRng = new Rng(_seed ^ EncounterSalt);
             if (options.Encounters != null) CheckEncounters(options.Encounters);
@@ -103,6 +123,13 @@ namespace Lullbreakers.Engine
         public IReadOnlyList<string> SmashedIds => _smashedIds.ToList();
         public IReadOnlyList<TrackEvent> Track => _track;
         public bool CampfireDone => _campfireDone;
+        public int Gold => _gold;
+        public int Lives => _lives;
+        public bool PieceSold => _pieceSold;
+        /// <summary>Vrai quand le deck est au plancher : Hock ne reprend plus de carte.</summary>
+        public bool PieceFloor => _deck.Count <= Constants.ShopPieceMinDeck;
+        public int PiecePrice => Constants.ShopPiecePrice;
+        public IReadOnlyList<HockItem> ShopStock => _stock.Select(s => new HockItem { Id = s.Id, Price = s.Price, Ally = s.Ally, Sold = s.Sold }).ToList();
         public int BarCount => _track.Count(item => item.Kind == "bar");
 
         /// <summary>À appeler une fois le combat gagné ou perdu : reporte la Voix et passe à l'étape suivante.</summary>
@@ -110,10 +137,12 @@ namespace Lullbreakers.Engine
         {
             if (Stage != RunStage.Combat || _combat.Result == null) return false;
             _voice = _combat.Voice;
+            _lives = _combat.LivesLeft;
             if (_combat.Result == "lost") Finish("defeat");
             else
             {
                 RemoveSmashed(_combat.Smashed);
+                _gold += Constants.GoldPerFight;
                 Advance();
             }
             return true;
@@ -127,6 +156,35 @@ namespace Lullbreakers.Engine
                 if (!_rewards.Contains(cardId)) return false;
                 _deck.Add(Entry(cardId));
             }
+            Advance();
+            return true;
+        }
+
+        /// <summary>Achète une carte de l'étal : refusé si elle n'y est pas, déjà vendue ou trop chère.</summary>
+        public bool Buy(string cardId)
+        {
+            var item = _stock.FirstOrDefault(s => s.Id == cardId);
+            if (Stage != RunStage.Shop || item == null || item.Sold || _gold < item.Price) return false;
+            _gold -= item.Price;
+            item.Sold = true;
+            _deck.Add(Entry(cardId));
+            return true;
+        }
+
+        /// <summary>La pièce de Hock retire une carte du deck pour de bon, une fois par visite ; refusée sous le plancher du deck.</summary>
+        public bool SellPiece(string uid)
+        {
+            if (Stage != RunStage.Shop || _pieceSold || _gold < Constants.ShopPiecePrice) return false;
+            if (PieceFloor || _deck.All(c => c.Uid != uid)) return false;
+            _deck = _deck.Where(c => c.Uid != uid).ToList();
+            _gold -= Constants.ShopPiecePrice;
+            _pieceSold = true;
+            return true;
+        }
+
+        public bool LeaveShop()
+        {
+            if (Stage != RunStage.Shop) return false;
             Advance();
             return true;
         }
@@ -170,6 +228,27 @@ namespace Lullbreakers.Engine
             return chosen;
         }
 
+        /// <summary>Cinq cartes sans allié, tirées comme les récompenses, puis un allié une fois sur deux.</summary>
+        private List<HockItem> DrawStock()
+        {
+            var rng = new Rng(_seed ^ ShopSalt);
+            var pool = _champion.RewardPool;
+            var cards = pool.Where(id => Cards.ById[id].Type != CardType.Ally).ToList();
+            var chosen = new List<string>();
+            int size = Math.Min(Constants.ShopStockSize, cards.Count);
+            while (chosen.Count < size)
+            {
+                var rarity = rng.Weighted(Constants.RarityWeights);
+                var options = cards.Where(id => Cards.ById[id].Rarity == rarity && !chosen.Contains(id)).ToList();
+                if (options.Count > 0) chosen.Add(rng.Pick(options));
+            }
+            var items = chosen.Select(id => new HockItem { Id = id, Price = Constants.ShopPrices[Cards.ById[id].Rarity] }).ToList();
+            var allies = pool.Where(id => Cards.ById[id].Type == CardType.Ally).ToList();
+            if (rng.Next() < Constants.ShopAllyChance && allies.Count > 0)
+                items.Add(new HockItem { Id = rng.Pick(allies), Price = Constants.ShopAllyPrice, Ally = true });
+            return items;
+        }
+
         private static void CheckEncounters(IReadOnlyList<IReadOnlyList<string>> encounters)
         {
             bool valid = encounters.Count == FightCount
@@ -207,6 +286,7 @@ namespace Lullbreakers.Engine
             {
                 case RunStage.Combat: StartCombat(step.Fight.Value); break;
                 case RunStage.Reward: _rewards = DrawRewards(); break;
+                case RunStage.Shop: _stock = DrawStock(); _pieceSold = false; break;
                 case RunStage.Campfire: _campfireDone = false; break;
                 case RunStage.End: _result = "victory"; break;
             }
@@ -221,6 +301,7 @@ namespace Lullbreakers.Engine
                 Deck = _deck.Select(c => new DeckCard(c.Id, c.Uid)).ToList(),
                 RunDeckSize = _deck.Count,
                 SmashedBefore = _smashedIds.ToList(),
+                Lives = _lives,
                 Enemies = _encounters[fight].Select(id => new EnemySpec(id)).ToList(),
                 Voice = _voice,
                 MaxVoice = Constants.MaxVoice,

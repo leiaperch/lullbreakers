@@ -294,12 +294,12 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Applique un Remix une fois par copie ; Pitch Down monte le chiffre de PitchFactor, arrondi au-dessus.</summary>
-        private void Remix(string uid, string remix)
+        private void Remix(string uid, string remix, string source = CrankChampion.RemixByCard)
         {
             if (!_payloads.TryGetValue(uid, out var p) || p.Remixes.Contains(remix)) return;
             p.Remixes.Add(remix);
             if (remix == CrankChampion.RemixPitch) p.Amount = (int)Math.Ceiling(p.Amount * CrankChampion.PitchFactor);
-            _host.Emit("remix", $"{CrankChampion.Name} remixes {p.From}: {remix}", new Dictionary<string, object> { { "uid", uid }, { "remix", remix } });
+            _host.Emit("remix", $"{CrankChampion.Name} remixes {p.From}: {remix}", new Dictionary<string, object> { { "uid", uid }, { "remix", remix }, { "source", source } });
         }
 
         /// <summary>Nib règle une copie au hasard qui n'est pas encore en Pitch Down.</summary>
@@ -308,7 +308,7 @@ namespace Lullbreakers.Engine
             var options = Candidates(CrankChampion.RemixPitch);
             if (options.Count == 0) return;
             _host.Emit("allyAct", "Nib tunes a sample down");
-            Remix(_host.Rng.Pick(options).Uid, CrankChampion.RemixPitch);
+            Remix(_host.Rng.Pick(options).Uid, CrankChampion.RemixPitch, CrankChampion.RemixByNib);
         }
     }
 
@@ -319,6 +319,8 @@ namespace Lullbreakers.Engine
         internal const string RemixPitch = "pitchDown";
         internal const string RemixSpread = "spread";
         internal const string RemixLoop = "loop";
+        internal const string RemixByCard = "card";
+        internal const string RemixByNib = "nib";
         internal const string Hobb = "hobbDriver";
         internal const string Nib = "nib";
         internal const string WallOfSirens = "wallOfSirens";

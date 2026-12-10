@@ -124,6 +124,7 @@ namespace Lullbreakers.Engine
             _seq += 1;
             _sky.Add(new Star { Seq = _seq, Slot = slot, Effect = effect, Starlight = 0 });
             _host.Emit("starSet", $"A star is set in slot {slot}", new Dictionary<string, object> { { "slot", slot }, { "kind", effect.Kind } });
+            if (_sky.Count >= Capacity()) _host.Emit("skyFull", null);
         }
 
         /// <summary>La plus petite case, la plus ancienne à égalité.</summary>
@@ -158,14 +159,15 @@ namespace Lullbreakers.Engine
         public void Rewind()
         {
             foreach (var s in _sky) s.Slot -= 1;
-            _host.Emit("skyShift", "Rewind: the stars move closer", new Dictionary<string, object> { { "dir", "rewind" } });
+            _host.Emit("skyShift", "Rewind: the stars move closer", new Dictionary<string, object> { { "dir", "rewind" }, { "moved", _sky.Count } });
             DropDue();
         }
 
         public void SlowDown()
         {
+            int moved = _sky.Count(s => s.Slot < TarryChampion.MaxSlot);
             foreach (var s in _sky) s.Slot = Math.Min(TarryChampion.MaxSlot, s.Slot + 1);
-            _host.Emit("skyShift", "Slow Down: the stars move away", new Dictionary<string, object> { { "dir", "slow" } });
+            _host.Emit("skyShift", "Slow Down: the stars move away", new Dictionary<string, object> { { "dir", "slow" }, { "moved", moved } });
         }
 
         public void FallNearest()

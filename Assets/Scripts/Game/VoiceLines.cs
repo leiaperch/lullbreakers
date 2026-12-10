@@ -24,7 +24,16 @@ namespace Lullbreakers.Game
         public const int LowVoice = 15, ChoirLineMin = 5, RallyChantMinCrowd = 5, BodgeChainAt = 4;
         public const double ChoirRepeatSeconds = 20.0;
 
-        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "rally" };
+        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "rally", "fray", "tarry", "crank", "pager" };
+
+        /// <summary>Niveau minimal d'un Unplug de Pager, Starlight minimale d'une chute de Tarry, Heartache du Cri et de la jauge pleine de Fray.</summary>
+        public const int PagerUnplugMinLevel = 2, TarryFallMin = 6, FrayFullAt = 10, FrayScreamMin = 5;
+
+        private static readonly Dictionary<string, string> FrayCards = new Dictionary<string, string> { { "catharsis", "fray_catharsis" }, { "kitDrummer", "fray_kit" }, { "moth", "fray_moth" } };
+        private static readonly Dictionary<string, string> TarryCards = new Dictionary<string, string> { { "ebbe", "tarry_ebbe" }, { "wenna", "tarry_wenna" } };
+        private static readonly Dictionary<string, string> CrankCards = new Dictionary<string, string> { { "sampled", "crank_sampled" }, { "nib", "crank_nib" }, { "hobbDriver", "crank_hobb" } };
+        private static readonly Dictionary<string, string> PagerCards = new Dictionary<string, string> { { "shunt", "pager_shunt" }, { "lag", "pager_lag" } };
+        private static readonly string[] PagerEnemyEffects = { "lowPass", "bitcrush", "gate" };
 
         private static readonly Dictionary<string, string> EnemySpeaker = new Dictionary<string, string>
         {
@@ -51,6 +60,7 @@ namespace Lullbreakers.Game
         {
             { "rasp", "Rasp" }, { "keena", "Keena" }, { "lathe", "Lathe" }, { "bodge", "Bodge" }, { "rally", "Rally" }, { "nightjar", "Nightjar" },
             { "recruit", "Patrol Recruit" }, { "siren", "Curfew Siren" }, { "sergeant", "Whistle Sergeant" }, { "bailiff", "The Bailiff" },
+            { "hock", "Hock" }, { "fray", "Fray" }, { "tarry", "Tarry" }, { "crank", "Crank" }, { "pager", "Pager" },
         };
 
         public static string SpeakerOf(string id) => id.Substring(0, id.IndexOf('_'));
@@ -131,6 +141,42 @@ namespace Lullbreakers.Game
                     if (e.Type == "play") return card == "rattle" ? "bodge_rattle" : card == "oldGasket" ? "bodge_gasket" : c.Played == BodgeChainAt ? "bodge_chain" : null;
                     if (e.Type == "smash") return Dat<bool>(e, "floor") ? "bodge_floor" : "bodge_smash";
                     return e.Type == "scrap" && c.ScrapSaidTurn != c.Turn ? "bodge_scrap" : null;
+                case "fray":
+                    switch (e.Type)
+                    {
+                        case "play": return Pick(FrayCards, card);
+                        case "heartache":
+                            int gained = Dat<int>(e, "gained"), heartache = Dat<int>(e, "heartache");
+                            return gained > 0 && heartache - gained < FrayFullAt && heartache >= FrayFullAt ? "fray_full" : null;
+                        case "scream": return Dat<int>(e, "spent") >= FrayScreamMin ? "fray_scream" : null;
+                        default: return null;
+                    }
+                case "tarry":
+                    switch (e.Type)
+                    {
+                        case "play": return Pick(TarryCards, card);
+                        case "starFall": return Dat<int>(e, "starlight") >= TarryFallMin ? "tarry_fall" : null;
+                        case "skyShift": return Dat<int>(e, "moved") > 0 ? (Dat<string>(e, "dir") == "rewind" ? "tarry_rewind" : Dat<string>(e, "dir") == "slow" ? "tarry_slow" : null) : null;
+                        case "skyFull": return "tarry_skyfull";
+                        default: return null;
+                    }
+                case "crank":
+                    switch (e.Type)
+                    {
+                        case "play": return Pick(CrankCards, card);
+                        case "sample": return "crank_sample";
+                        case "remix": return Dat<string>(e, "source") == "nib" ? null : "crank_remix";
+                        default: return null;
+                    }
+                case "pager":
+                    switch (e.Type)
+                    {
+                        case "play": return Pick(PagerCards, card);
+                        case "plug": return Array.IndexOf(PagerEnemyEffects, Dat<string>(e, "effect")) >= 0 ? "pager_plug" : null;
+                        case "unplug": return Dat<int>(e, "level") >= PagerUnplugMinLevel ? "pager_unplug" : null;
+                        case "rackFull": return "pager_rackfull";
+                        default: return null;
+                    }
                 default:
                     switch (e.Type)
                     {
@@ -144,6 +190,8 @@ namespace Lullbreakers.Game
             }
         }
 
+        private static string Pick(Dictionary<string, string> groups, string card) => card != null && groups.TryGetValue(card, out string group) ? group : null;
+
         /// <summary>Réplique de la suite, dite quand la première s'efface.</summary>
         public static string FollowUp(string group, SpeechContext c)
         {
@@ -151,7 +199,9 @@ namespace Lullbreakers.Game
             if (group == "rasp_nightjar") return "nightjar_play";
             if (group == "sergeant_whistle") return "recruit_called";
             if (group.EndsWith("_vs_sergeant", StringComparison.Ordinal)) return "sergeant_start";
-            return group.EndsWith("_vs_bailiff", StringComparison.Ordinal) ? $"bailiff_start_{group.Substring(0, group.IndexOf('_'))}" : null;
+            if (!group.EndsWith("_vs_bailiff", StringComparison.Ordinal)) return null;
+            string next = $"bailiff_start_{group.Substring(0, group.IndexOf('_'))}";
+            return Rules.ContainsKey(next) ? next : null;
         }
 
         /// <summary>Variantes jouables d'un groupe pour ce champion.</summary>

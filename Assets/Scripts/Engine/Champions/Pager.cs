@@ -151,6 +151,7 @@ namespace Lullbreakers.Engine
             var entry = new Entry { Uid = $"r{_counter}", Effect = effect, TargetUid = targetUid, Level = 1 };
             _rack.Add(entry);
             Announce("plug", entry);
+            if (Entries().Count >= PagerChampion.RackSize) _host.Emit("rackFull", null);
         }
 
         private void Remove(Entry entry) => _rack = _rack.Where(e => e != entry).ToList();
@@ -159,7 +160,7 @@ namespace Lullbreakers.Engine
         {
             Remove(entry);
             _host.Emit("unplug", $"{PagerChampion.Name} unplugs {PagerChampion.EffectNames[entry.Effect]} (level {entry.Level})",
-                new Dictionary<string, object> { { "effect", entry.Effect } });
+                new Dictionary<string, object> { { "effect", entry.Effect }, { "level", entry.Level } });
             return entry.Level;
         }
 

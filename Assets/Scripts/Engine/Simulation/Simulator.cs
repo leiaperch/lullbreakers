@@ -155,6 +155,7 @@ namespace Lullbreakers.Engine.Simulation
                     if (pick != null) summary.Picks.Add(pick);
                     run.PickReward(pick);
                 }
+                else if (run.Stage == RunStage.Shop) run.LeaveShop();
                 else if (run.Stage == RunStage.Campfire) Campfire(run, ctx);
             }
             summary.Win = run.Result == "victory";
