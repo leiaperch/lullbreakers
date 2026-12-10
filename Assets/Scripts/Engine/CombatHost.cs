@@ -47,6 +47,9 @@ namespace Lullbreakers.Engine
             public List<string> SmashedBefore() => new List<string>(_c._smashedBefore);
             public void CrowdHit(int amount, bool all) => _c.CrowdHit(amount, all);
             public void Dismiss(Enemy e) => _c.Dismiss(e);
+            public void HealPlayer(int amount) => _c.HealPlayer(amount);
+            public void LoseVoice(int amount) => _c.LoseVoice(amount);
+            public int AttackValue(Enemy e, int baseDamage) => _c.AttackValue(e, baseDamage);
         }
     }
 }

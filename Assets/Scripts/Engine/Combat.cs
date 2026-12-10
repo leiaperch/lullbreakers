@@ -33,6 +33,8 @@ namespace Lullbreakers.Engine
             { ChoiceKinds.DrawTop, "Choose a card to put in your hand" },
             { ChoiceKinds.DrawPile, "Choose a card to put on top of your draw pile" },
             { ChoiceKinds.SmashHand, "Choose a card to smash" },
+            { ChoiceKinds.Remix, "Choose a Sampled card to remix" },
+            { ChoiceKinds.Rack, "Choose a plugged effect" },
         };
 
         private static readonly CardType[] SeizeSpared = { CardType.Anthem, CardType.Ally, CardType.Status };
@@ -99,6 +101,7 @@ namespace Lullbreakers.Engine
         private int _totalMaxVoice;
         private readonly List<GameEvent> _opening;
         private int _createdSeq;
+        private int _lives;
         private readonly int _runDeckSize;
         private readonly List<string> _smashedBefore;
         private readonly HashSet<string> _deckUids;
@@ -109,6 +112,7 @@ namespace Lullbreakers.Engine
         {
             _rng = options.Rng;
             _onTrack = options.OnTrack;
+            _lives = options.Lives;
             _runDeckSize = options.RunDeckSize ?? options.Deck.Count;
             _smashedBefore = new List<string>(options.SmashedBefore);
             _champion = Cards.ChampionOf(options.Champion);
@@ -130,6 +134,7 @@ namespace Lullbreakers.Engine
         /// <summary>"won" ou "lost" une fois le combat fini, sinon null.</summary>
         public string Result => _state == "won" || _state == "lost" ? _state : null;
         public int Voice => _player.Voice;
+        public int LivesLeft => _lives;
         public IReadOnlyList<GameEvent> OpeningEvents => _opening;
         /// <summary>Uids des cartes du deck cassées dans ce combat.</summary>
         public IReadOnlyList<string> Smashed => _smashed.Select(c => c.Uid).ToList();
@@ -191,8 +196,9 @@ namespace Lullbreakers.Engine
             var bar = MakeBar(fullBar);
             _barEmitted = true;
             _onTrack(new TrackEvent { Kind = "bar", Bar = bar });
-            _discard.AddRange(_hand);
-            _hand = new List<Card>();
+            var kept = _hand.Where(_kit.KeepsInHand).ToList();
+            _discard.AddRange(_hand.Where(c => !kept.Contains(c)));
+            _hand = kept;
             _kit.EndTurn();
             _player.Mute = Math.Max(0, _player.Mute - 1);
             _state = "bar";
@@ -313,7 +319,14 @@ namespace Lullbreakers.Engine
 
         private CardView CardViewOf(Card card)
         {
-            var def = Cards.ById[card.Id];
+            if (!Cards.ById.TryGetValue(card.Id, out var def))
+            {
+                return new CardView
+                {
+                    Uid = card.Uid, Id = card.Id, Name = card.Label ?? card.Id, Type = CardType.Trick, Rarity = Rarity.Token, Text = card.Detail ?? "",
+                    Playable = false, Reason = "",
+                };
+            }
             var check = _hand.Contains(card) ? Playable(card) : new Playability { Ok = false, Reason = "" };
             return new CardView
             {
@@ -780,7 +793,7 @@ namespace Lullbreakers.Engine
                 ReturnBurnedCard(_burned.Find(c => c.Uid == uid));
                 return;
             }
-            if (kind == ChoiceKinds.Machine) return;
+            if (kind == ChoiceKinds.Machine || kind == ChoiceKinds.Remix || kind == ChoiceKinds.Rack) return;
             if (kind == ChoiceKinds.DrawTop || kind == ChoiceKinds.DrawPile)
             {
                 TakeFromDrawPile(kind, uid);
@@ -860,9 +873,10 @@ namespace Lullbreakers.Engine
         /// </summary>
         private (int Amount, int Absorbed) Strike(Enemy e, int baseDamage, bool playerCard, double muffle)
         {
+            int raw = baseDamage > 0 ? baseDamage + _kit.DamageBonus(e, playerCard) : baseDamage;
             double crack = e.Crack > 0 ? Constants.CrackFactor : 1;
             double mute = playerCard && _player.Mute > 0 ? Constants.MuteFactor : 1;
-            int amount = (int)Math.Floor(baseDamage * crack * mute * muffle);
+            int amount = (int)Math.Floor(raw * crack * mute * muffle);
             int absorbed = Math.Min(e.Brace, amount);
             e.Brace -= absorbed;
             e.Voice -= amount - absorbed;
@@ -907,7 +921,21 @@ namespace Lullbreakers.Engine
 
         private int AttackValue(Enemy e, int baseDamage)
         {
-            return (int)Math.Floor((baseDamage + e.Cadence) * (e.Mute > 0 ? Constants.MuteFactor : 1));
+            int value = (int)Math.Floor((baseDamage + e.Cadence) * (e.Mute > 0 ? Constants.MuteFactor : 1));
+            return Math.Max(0, _kit.EnemyHit(e, value));
+        }
+
+        private void HealPlayer(int amount)
+        {
+            int healed = Math.Min(amount, _player.MaxVoice - _player.Voice);
+            _player.Voice += healed;
+            Emit("heal", $"{_champion.Name} recovers {healed} Voice", D(("amount", healed)));
+        }
+
+        private void LoseVoice(int amount)
+        {
+            _player.Voice = Math.Max(0, _player.Voice - amount);
+            Emit("selfDamage", $"{_champion.Name} loses {amount} Voice", D(("amount", amount)));
         }
 
         private int HitPlayer(int amount)
@@ -1157,6 +1185,11 @@ namespace Lullbreakers.Engine
                 Emit("victory", "Victory: the city falls silent, then loud", D(("bar", bar)));
                 return true;
             }
+            if (_player.Voice <= 0 && _lives > 0)
+            {
+                Revive();
+                return false;
+            }
             if (_player.Voice <= 0)
             {
                 _state = "lost";
@@ -1164,6 +1197,15 @@ namespace Lullbreakers.Engine
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Une vie relève le champion là où il est tombé : un quart de sa Voice max (ReviveShare), sans Brace.</summary>
+        private void Revive()
+        {
+            _lives -= 1;
+            _player.Voice = (int)Math.Ceiling(_player.MaxVoice * Constants.ReviveShare);
+            _player.Brace = 0;
+            Emit("revive", $"{_champion.Name} gets back up with {_player.Voice} Voice", D(("lives", _lives)));
         }
 
         private void Emit(string type, string text, Dictionary<string, object> data = null)

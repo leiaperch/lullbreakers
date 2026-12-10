@@ -74,6 +74,8 @@ namespace Lullbreakers.Engine
         public int? RunDeckSize;
         /// <summary>Ids des cartes cassées dans les combats précédents, lus par les kits.</summary>
         public IReadOnlyList<string> SmashedBefore = new string[0];
+        /// <summary>Vies en plus pour ce combat : chacune relève le champion à ReviveShare de sa Voice max.</summary>
+        public int Lives;
     }
 
     // ---- vues en lecture seule ----------------------------------------------

@@ -15,6 +15,9 @@ namespace Lullbreakers.Engine
         public string Uid;
         public string Id;
         public bool Temp;
+        /// <summary>Pour un élément de choix qui n'est pas une carte du registre (une entrée du Rack de Pager) : son nom et son détail affichés.</summary>
+        public string Label;
+        public string Detail;
     }
 
     /// <summary>Définition d'une carte. `Play` reçoit l'API d'effets construite par Combat.</summary>

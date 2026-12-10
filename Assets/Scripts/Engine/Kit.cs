@@ -38,6 +38,9 @@ namespace Lullbreakers.Engine
         List<string> SmashedBefore();
         void CrowdHit(int amount, bool all);
         void Dismiss(Enemy e);
+        void HealPlayer(int amount);
+        void LoseVoice(int amount);
+        int AttackValue(Enemy e, int baseDamage);
     }
 
     /// <summary>
@@ -75,6 +78,12 @@ namespace Lullbreakers.Engine
         /// <summary>Fin du tour du joueur, après EndTurn et avant les ennemis ; peut finir le combat.</summary>
         void BeforeEnemies() { }
         void BeforePlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target) { }
+        /// <summary>Vrai garde la carte en main à la fin du tour au lieu de la défausser.</summary>
+        bool KeepsInHand(Card card) => false;
+        /// <summary>Dégâts ajoutés à un coup de 1 ou plus avant Crack et Mute ; `playerCard` est faux pour un allié ou un Requiem.</summary>
+        int DamageBonus(Enemy enemy, bool playerCard) => 0;
+        /// <summary>La valeur d'un coup d'ennemi (aussi celle de son intention affichée), après Cadence et Mute.</summary>
+        int EnemyHit(Enemy enemy, int value) => value;
     }
 
     public sealed class ChampionDef

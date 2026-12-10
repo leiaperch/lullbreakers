@@ -29,6 +29,8 @@ namespace Lullbreakers.Engine
         public const int BailiffEvictionBelow = 60;
 
         public const int RestHeal = 18;
+        /// <summary>Part de la Voice max avec laquelle une vie en plus relève le champion, arrondie au-dessus.</summary>
+        public const double ReviveShare = 0.25;
         public const int RewardChoices = 3;
 
         public const int LogLimit = 80;
@@ -63,5 +65,7 @@ namespace Lullbreakers.Engine
         public const string DrawTop = "drawTop";
         public const string DrawPile = "drawPile";
         public const string SmashHand = "smashHand";
+        public const string Remix = "remix";
+        public const string Rack = "rack";
     }
 }
