@@ -7,6 +7,10 @@ namespace Lullbreakers.Engine
     {
         public const int StartVoice = 60;
         public const int MaxVoice = 60;
+        private static readonly Dictionary<string, int> ChampionVoice = new Dictionary<string, int> { { "mend", 78 }, { "pager", 69 } };
+
+        /// <summary>Voice de départ et maximale d'un champion : sa valeur propre, sinon <see cref="MaxVoice"/>.</summary>
+        public static int VoiceOf(string champion) => ChampionVoice.TryGetValue(champion, out int voice) ? voice : MaxVoice;
         public const int BeatsPerTurn = 4;
         public const int HandSize = 5;
         public const int FullBarMinSpend = 4;

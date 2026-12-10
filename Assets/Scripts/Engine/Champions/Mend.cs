@@ -223,7 +223,7 @@ namespace Lullbreakers.Engine
         private const int GutturalsBrace = 4;
         private const int ArmWrestleDamage = 8;
         private const int ArmWrestleBonus = 4;
-        private const int DropBase = 6;
+        private const int DropBase = 8;
         private const int ChugDamage = 3;
         private const int SewnPatchBrace = 2;
         private const int PinchHarmonicDamage = 5;
@@ -304,7 +304,7 @@ namespace Lullbreakers.Engine
             Card("sideBet", "Side Bet", 0, CardType.Trick, Rarity.Common, TargetMode.Never,
                 "If you play a Breakdown this turn, draw 2 more cards next turn.",
                 fx => fx.PlaceBet(), MendVoice.Clean),
-            Card("drop", "Drop", 1, CardType.Attack, Rarity.Common, TargetMode.Always, "Breakdown: deal 6 damage times your Chain.",
+            Card("drop", "Drop", 1, CardType.Attack, Rarity.Common, TargetMode.Always, "Breakdown: deal 8 damage times your Chain.",
                 fx => fx.Breakdown(DropBase, false), breakdownBase: DropBase),
             Card("chug", "Chug", 0, CardType.Attack, Rarity.Common, TargetMode.Always, "Deal 3 damage.",
                 fx => fx.Hit(ChugDamage), MendVoice.Scream),

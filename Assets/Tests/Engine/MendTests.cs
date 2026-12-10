@@ -217,15 +217,15 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void DropDeals6TimesTheChainAndALoneDropHitsOnce()
+        public void DropDeals8TimesTheChainAndALoneDropHitsOnce()
         {
             var alone = Mend(Deck("drop"));
             var result = Play(alone, "drop");
-            Assert.AreEqual(6, Dealt(alone));
+            Assert.AreEqual(8, Dealt(alone));
             Assert.AreEqual(new[] { (0, 1) }, Types(result.Events, "breakdown").Select(e => (e.Get<int>("chain"), e.Get<int>("multiplier"))).ToArray());
             var chained = Mend(Deck("sewnPatch", "chug", "sewnPatch", "drop"));
             PlayAll(chained, "sewnPatch", "chug", "sewnPatch");
-            Assert.AreEqual(new[] { 18 }, DamageOf(Play(chained, "drop").Events));
+            Assert.AreEqual(new[] { 24 }, DamageOf(Play(chained, "drop").Events));
         }
 
         [Test]
@@ -461,12 +461,12 @@ namespace Lullbreakers.Engine.Tests
             var none = Mend(Deck("drop"));
             var result = Play(none, "drop");
             Assert.AreEqual(new[] { (0, 1) }, Types(result.Events, "breakdown").Select(e => (e.Get<int>("chain"), e.Get<int>("multiplier"))).ToArray());
-            Assert.AreEqual(6, Dealt(none));
+            Assert.AreEqual(8, Dealt(none));
             var c = Mend(Deck("sewnPatch", "chug", "sewnPatch", "drop", "chug"));
             PlayAll(c, "sewnPatch", "chug", "sewnPatch");
             var hit = Play(c, "drop");
             Assert.AreEqual(new[] { (3, 3) }, Types(hit.Events, "breakdown").Select(e => (e.Get<int>("chain"), e.Get<int>("multiplier"))).ToArray());
-            Assert.AreEqual(new[] { 18 }, DamageOf(hit.Events));
+            Assert.AreEqual(new[] { 24 }, DamageOf(hit.Events));
             Assert.AreEqual(0, Chain(c));
             Assert.IsNull(LastVoice(c));
             Play(c, "chug");
@@ -520,7 +520,7 @@ namespace Lullbreakers.Engine.Tests
             var c = Mend(Deck("openCouncil", "sewnPatch", "chug", "cover", "cover", "drop"));
             PlayAll(c, "openCouncil", "sewnPatch", "chug");
             Cycle(c);
-            Assert.AreEqual(new[] { 12 }, DamageOf(Play(c, "drop").Events));
+            Assert.AreEqual(new[] { 16 }, DamageOf(Play(c, "drop").Events));
             Assert.AreEqual(0, Chain(c));
             Assert.IsNull(LastVoice(c));
             Cycle(c);
@@ -612,8 +612,8 @@ namespace Lullbreakers.Engine.Tests
             var c = Mend(Deck("brask", "drop"), TwoHounds);
             Play(c, "brask");
             var result = Play(c, "drop", FirstUid(c));
-            Assert.AreEqual(new[] { 6, 6, 6 }, DamageOf(result.Events));
-            Assert.AreEqual(new[] { 12, 6 }, c.Snapshot().Enemies.Select(e => Big - e.Voice).ToArray());
+            Assert.AreEqual(new[] { 8, 6, 6 }, DamageOf(result.Events));
+            Assert.AreEqual(new[] { 14, 6 }, c.Snapshot().Enemies.Select(e => Big - e.Voice).ToArray());
         }
 
         [Test]
@@ -633,7 +633,7 @@ namespace Lullbreakers.Engine.Tests
             Assert.AreEqual((3, 1), (Chain(c), Signs(c)));
             var result = Play(c, "drop");
             Assert.AreEqual(new[] { (3, 6) }, Types(result.Events, "breakdown").Select(e => (e.Get<int>("chain"), e.Get<int>("multiplier"))).ToArray());
-            Assert.AreEqual(new[] { 36 }, DamageOf(result.Events));
+            Assert.AreEqual(new[] { 48 }, DamageOf(result.Events));
             Assert.AreEqual(0, Signs(c));
         }
 
@@ -643,7 +643,7 @@ namespace Lullbreakers.Engine.Tests
             var c = Mend(Deck("allClansSign", "chug", "allClansSign", "drop", "drop"));
             PlayAll(c, "allClansSign", "chug", "allClansSign");
             Assert.AreEqual((3, 2), (Chain(c), Signs(c)));
-            Assert.AreEqual(new[] { 72 }, DamageOf(Play(c, "drop").Events));
+            Assert.AreEqual(new[] { 96 }, DamageOf(Play(c, "drop").Events));
             Assert.AreEqual(0, Signs(c));
         }
 
@@ -655,7 +655,7 @@ namespace Lullbreakers.Engine.Tests
             Cycle(c);
             Assert.AreEqual(0, Signs(c));
             Play(c, "drop");
-            Assert.AreEqual(6, Dealt(c));
+            Assert.AreEqual(8, Dealt(c));
         }
 
         [Test]
@@ -730,8 +730,8 @@ namespace Lullbreakers.Engine.Tests
             {
                 Assert.AreEqual(("breakdown", chain, multiplier, damage, all), (p.Kind, p.Chain, p.Multiplier, p.Damage, p.All));
             }
-            Check(MendChampion.PreviewChain(ViewAt(), "drop"), 0, 1, 6, false);
-            Check(MendChampion.PreviewChain(ViewAt(4, "clean"), "drop"), 4, 4, 24, false);
+            Check(MendChampion.PreviewChain(ViewAt(), "drop"), 0, 1, 8, false);
+            Check(MendChampion.PreviewChain(ViewAt(4, "clean"), "drop"), 4, 4, 32, false);
             Check(MendChampion.PreviewChain(ViewAt(4, "clean", signs: 2), "unison"), 4, 16, 96, false);
             Check(MendChampion.PreviewChain(ViewAt(4, "clean"), "slam"), 4, 4, 16, true);
         }

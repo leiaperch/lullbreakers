@@ -27,7 +27,8 @@ namespace Lullbreakers.Engine
         public string Champion = "rasp";
         /// <summary>Remplace le deck de départ du champion.</summary>
         public IReadOnlyList<string> Deck;
-        public int StartVoice = Constants.StartVoice;
+        /// <summary>Null prend la Voice du champion (<see cref="Constants.VoiceOf"/>).</summary>
+        public int? StartVoice;
         /// <summary>FightCount listes d'ids d'ennemis qui remplacent le tirage.</summary>
         public IReadOnlyList<IReadOnlyList<string>> Encounters;
         /// <summary>Relèvements restants pour toute la run, reportés d'un combat à l'autre.</summary>
@@ -81,6 +82,7 @@ namespace Lullbreakers.Engine
         private int _deckSeq;
         private readonly List<string> _smashedIds = new List<string>();
         private int _voice;
+        private readonly int _maxVoice;
         private int _index;
         private Combat _combat;
         private List<string> _rewards = new List<string>();
@@ -96,7 +98,8 @@ namespace Lullbreakers.Engine
         {
             _champion = Cards.ChampionOf(options.Champion);
             _seed = options.Seed;
-            _voice = options.StartVoice;
+            _maxVoice = Constants.VoiceOf(_champion.Id);
+            _voice = options.StartVoice ?? _maxVoice;
             _lives = options.Lives;
             _rng = new Rng(_seed);
             var encounterRng = new Rng(_seed ^ EncounterSalt);
@@ -115,7 +118,7 @@ namespace Lullbreakers.Engine
         public int? Fight => Plan[_index].Fight;
         public Combat Combat => _combat;
         public int Voice => _voice;
-        public int MaxVoice => Constants.MaxVoice;
+        public int MaxVoice => _maxVoice;
         public string Result => _result;
         public IReadOnlyList<string> Rewards => _rewards;
         public IReadOnlyList<DeckEntry> Deck => _deck.Select(c => new DeckEntry { Uid = c.Uid, Id = c.Id, Name = Cards.ById[c.Id].Name }).ToList();
@@ -192,7 +195,7 @@ namespace Lullbreakers.Engine
         public bool Rest()
         {
             if (Stage != RunStage.Campfire || _campfireDone) return false;
-            _voice = Math.Min(Constants.MaxVoice, _voice + Constants.RestHeal);
+            _voice = Math.Min(_maxVoice, _voice + Constants.RestHeal);
             _campfireDone = true;
             return true;
         }
@@ -304,7 +307,7 @@ namespace Lullbreakers.Engine
                 Lives = _lives,
                 Enemies = _encounters[fight].Select(id => new EnemySpec(id)).ToList(),
                 Voice = _voice,
-                MaxVoice = Constants.MaxVoice,
+                MaxVoice = _maxVoice,
                 OnTrack = item => _track.Add(WithFight(item, fight)),
             });
         }

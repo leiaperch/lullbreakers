@@ -80,8 +80,9 @@ namespace Lullbreakers.Engine
             _doorRng = new Rng(seed ^ DoorSalt);
             _encounterRng = new Rng(seed ^ Run.EncounterSalt);
             _deck = (deck ?? _champion.StarterDeck).Select(Entry).ToList();
-            _maxVoice = Math.Max(Constants.MaxVoice, startVoice ?? 0);
-            _voice = startVoice ?? Constants.StartVoice;
+            int full = Constants.VoiceOf(_champion.Id);
+            _maxVoice = Math.Max(full, startVoice ?? 0);
+            _voice = startVoice ?? full;
             _gold = _config.StartGold;
             _district = 0;
             BeginDistrict();

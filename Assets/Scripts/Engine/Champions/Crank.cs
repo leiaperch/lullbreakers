@@ -329,7 +329,7 @@ namespace Lullbreakers.Engine
 
         internal const double PitchFactor = 1.5;
         /// <summary>Part de l'attaque copiée que porte une carte Sampled, arrondie au-dessus.</summary>
-        internal const double SampleAttackShare = 0.5;
+        internal const double SampleAttackShare = 0.75;
         internal const int SampleKeep = 3;
         internal const int SampleKeepTools = 5;
         internal const int StaticCrack = 1;
@@ -356,7 +356,7 @@ namespace Lullbreakers.Engine
         private const int SirensDamage = 4;
         private const int SirensPerCopy = 4;
 
-        private const string SampledText = "Replays a sampled enemy intent; a copied attack deals half its damage, rounded up. Burn.";
+        private const string SampledText = "Replays a sampled enemy intent; a copied attack deals three quarters of its damage, rounded up. Burn.";
 
         private static CardDef Card(
             string id, string name, int cost, CardType type, Rarity rarity, TargetMode target, string text,

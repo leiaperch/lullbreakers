@@ -24,7 +24,7 @@ const CHAMPIONS = { ...SHOWN_CHAMPIONS, ...BENCH_CHAMPIONS };
 
 const OUT_DIR = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden');
 const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally'];
-const BENCH_IDS = Object.keys(BENCH_CHAMPIONS);
+const BENCH_IDS = Object.keys(CHAMPIONS).filter((id) => !CHAMPION_IDS.includes(id));
 const SCENARIO_COUNT = 40;
 const ENEMY_PARTNERS = [null, 'leashedHound', 'soundBaffle'];
 const ENEMY_VOICE = 200;

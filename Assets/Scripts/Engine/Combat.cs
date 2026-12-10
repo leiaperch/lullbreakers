@@ -117,7 +117,8 @@ namespace Lullbreakers.Engine
             _smashedBefore = new List<string>(options.SmashedBefore);
             _champion = Cards.ChampionOf(options.Champion);
             _kit = _champion.CreateKit(new Host(this));
-            _player = new PlayerState { Voice = options.Voice, MaxVoice = options.MaxVoice };
+            int full = Constants.VoiceOf(options.Champion);
+            _player = new PlayerState { Voice = options.Voice ?? full, MaxVoice = options.MaxVoice ?? full };
             var cards = options.Deck
                 .Select((entry, i) => new Card { Uid = entry.Uid ?? $"d{i}", Id = entry.Id })
                 .ToList();

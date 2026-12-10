@@ -300,7 +300,7 @@ namespace Lullbreakers.Engine
         internal const int LowPassCutPerLevel = 1;
         internal const int BitcrushBonusPerLevel = 2;
         internal const int BoostBonusPerLevel = 2;
-        internal const int CompressorBracePerLevel = 2;
+        internal const int CompressorBracePerLevel = 3;
         internal const int OverclockDamage = 3;
         internal static readonly int[] GateThresholds = { 3, 5 };
         internal static readonly int[] StereoPenalty = { 2, 1 };

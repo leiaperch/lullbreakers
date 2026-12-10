@@ -7,52 +7,53 @@
 | lathe | 32,0 % | 79,0 % | 66,3 % | 107 | 13,7 |
 | bodge | 24,7 % | 96,3 % | 81,0 % | 88 | 6,2 |
 | rally | 22,0 % | 77,0 % | 54,0 % | 78 | 16,9 |
-| mend | 3,7 % | 93,0 % | 66,7 % | 74 | 14,8 |
+| mend | 25,0 % | 99,7 % | 93,0 % | 172 | 16,5 |
 | fray | 0,7 % | 89,3 % | 53,3 % | 76 | 10,8 |
 | tarry | 17,7 % | 64,3 % | 37,0 % | 57 | 19,5 |
-| crank | 4,7 % | 81,3 % | 41,3 % | 38 | 8,2 |
-| pager | 4,3 % | 74,3 % | 44,3 % | 48 | 10,8 |
+| crank | 21,7 % | 96,0 % | 70,3 % | 95 | 8,0 |
+| pager | 21,0 % | 90,0 % | 66,0 % | 100 | 13,0 |
 
-Tous champions : 13,8 % de victoires sur 3000 runs.
+Tous champions : 19,3 % de victoires sur 3000 runs.
 
 ## Morts par ennemi (tous champions)
 
-- The Lull : 422
-- Guard Captain+Leashed Hound+Leashed Hound : 272
-- Shift Bell+Patrol Recruit+Patrol Recruit : 186
-- The Bailiff : 176
-- Announcer+Smile Officer+Riot Squad : 126
-- Guard Captain : 122
-- Sound Baffle+Guard Captain : 121
-- Line Overseer+Stamping Press : 121
-- Patrol Recruit+Patrol Recruit : 120
-- Guard Captain+Loudspeaker Post : 103
-- Curfew Siren+Leashed Hound+Leashed Hound : 95
-- Stamping Press : 93
-- Guard Captain+Leashed Hound : 86
-- Riot Squad : 67
-- Leashed Hound+Leashed Hound : 47
-- Smile Officer+Riot Squad : 46
-- Riot Squad+Leashed Hound : 46
-- Shift Bell+Patrol Recruit : 41
-- Riot Squad+Shift Bell : 39
+- The Lull : 464
+- Guard Captain+Leashed Hound+Leashed Hound : 287
+- Shift Bell+Patrol Recruit+Patrol Recruit : 164
+- Guard Captain : 127
+- Announcer+Smile Officer+Riot Squad : 124
+- The Bailiff : 123
+- Patrol Recruit+Patrol Recruit : 110
+- Sound Baffle+Guard Captain : 109
+- Guard Captain+Loudspeaker Post : 100
+- Line Overseer+Stamping Press : 96
+- Guard Captain+Leashed Hound : 88
+- Curfew Siren+Leashed Hound+Leashed Hound : 87
+- Stamping Press : 73
+- Smile Officer+Riot Squad : 54
+- Riot Squad : 54
+- Leashed Hound+Leashed Hound : 46
+- Riot Squad+Leashed Hound : 43
 - Smile Officer+Announcer : 34
-- Patrol Recruit+Curfew Siren : 30
-- Curfew Siren+Leashed Hound : 29
-- Patrol Recruit : 29
+- Shift Bell+Patrol Recruit : 30
+- Riot Squad+Shift Bell : 28
 - Line Overseer+Shift Bell : 26
-- Announcer+Smile Officer : 20
-- Loudspeaker Post+Patrol Recruit : 19
-- The Furnace Warden : 18
-- Leashed Hound : 17
-- Curfew Siren : 15
+- Curfew Siren+Leashed Hound : 25
+- Patrol Recruit+Curfew Siren : 24
+- Announcer+Smile Officer : 19
+- Patrol Recruit : 19
+- The Furnace Warden : 15
+- Loudspeaker Post+Patrol Recruit : 14
 - Smile Officer : 13
-- Line Overseer : 7
-- Loudspeaker Post : 1
+- Curfew Siren : 7
+- Leashed Hound : 7
+- Line Overseer : 5
+- Loudspeaker Post : 5
+- Announcer+Riot Squad : 2
 
 ## Les 3 rencontres les plus meurtrières, champions en difficulté
 
 - fray : The Lull (74 morts, quartier 3) ; Shift Bell+Patrol Recruit+Patrol Recruit (31 morts, quartier 2) ; Line Overseer+Stamping Press (23 morts, quartier 2)
-- mend : The Lull (63 morts, quartier 3) ; Guard Captain+Leashed Hound+Leashed Hound (27 morts, quartier 3) ; Announcer+Smile Officer+Riot Squad (25 morts, quartier 3)
-- pager : The Lull (35 morts, quartier 3) ; The Bailiff (29 morts, quartier 1) ; Guard Captain+Leashed Hound+Leashed Hound (26 morts, quartier 3)
-- crank : Guard Captain+Leashed Hound+Leashed Hound (32 morts, quartier 3) ; Patrol Recruit+Patrol Recruit (30 morts, quartier 2) ; Shift Bell+Patrol Recruit+Patrol Recruit (30 morts, quartier 2)
+- mend : The Lull (97 morts, quartier 3) ; Guard Captain+Leashed Hound+Leashed Hound (30 morts, quartier 3) ; Guard Captain (17 morts, quartier 3)
+- pager : The Lull (37 morts, quartier 3) ; Guard Captain+Leashed Hound+Leashed Hound (32 morts, quartier 3) ; Shift Bell+Patrol Recruit+Patrol Recruit (23 morts, quartier 2)
+- crank : Guard Captain+Leashed Hound+Leashed Hound (38 morts, quartier 3) ; The Lull (30 morts, quartier 3) ; Patrol Recruit+Patrol Recruit (23 morts, quartier 2)

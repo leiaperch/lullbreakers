@@ -65,8 +65,9 @@ namespace Lullbreakers.Engine
         public Rng Rng;
         public IReadOnlyList<DeckCard> Deck;
         public IReadOnlyList<EnemySpec> Enemies;
-        public int Voice = Constants.StartVoice;
-        public int MaxVoice = Constants.MaxVoice;
+        /// <summary>Null prend la Voice du champion (<see cref="Constants.VoiceOf"/>).</summary>
+        public int? Voice;
+        public int? MaxVoice;
         public bool ShuffleDeck = true;
         public Action<TrackEvent> OnTrack = _ => { };
         public string Champion = "rasp";
