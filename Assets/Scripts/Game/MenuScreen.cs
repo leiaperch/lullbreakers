@@ -300,25 +300,31 @@ namespace Lullbreakers.Game
             return face;
         }
 
-        /// <summary>Moitié de l'affiche de la ville : le texte est masqué par le bord dentelé.</summary>
+        /// <summary>
+        /// Moitié de l'affiche de la ville : le papier est le polygone dentelé lui-même (aucun masque de pochoir, qui laissait
+        /// un bord carré sur certains appareils) ; le texte est rogné par un rectangle à la hauteur de la déchirure.
+        /// </summary>
         private RectTransform Half(Transform slot, string id, bool right)
         {
-            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH;
+            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH, SeamX = 0.46f;
             var half = Ui.Node(slot, right ? "Right" : "Left");
             half.anchorMin = half.anchorMax = new Vector2(0.5f, 0.5f);
             half.sizeDelta = new Vector2(W * K, H * K);
             half.anchoredPosition = Vector2.zero;
             var shape = half.gameObject.AddComponent<TearGraphic>();
             shape.Right = right;
+            shape.color = new Color32(0xB8, 0xB4, 0xAA, 255);
             shape.raycastTarget = false;
-            half.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var content = Ui.Node(half, "Content");
+            Ui.Stretch(content);
+            var clip = content.gameObject.AddComponent<RectMask2D>();
+            clip.padding = right ? new Vector4(SeamX * W * K, 0f, 0f, 0f) : new Vector4(0f, 0f, (1f - SeamX) * W * K, 0f);
             var info = Faces[id];
-            Fill(half, "Paper", 0f, 0f, W, H, new Color32(0xB8, 0xB4, 0xAA, 255));
-            Txt(half, "OFFICE OF QUIET / " + info.Notice, 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, 7f, W - 6f, 10f);
-            Fill(half, "Rule", 5f, 19f, W - 10f, 1.5f, Pal.Ink);
-            var slogan = Txt(half, (info.Lines[0] + " " + info.Lines[1]).ToUpperInvariant(), 14f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 8f, 40f, W - 14f, 100f);
+            Txt(content, "OFFICE OF QUIET / " + info.Notice, 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, 7f, W - 6f, 10f);
+            Fill(content, "Rule", 5f, 19f, W - 10f, 1.5f, Pal.Ink);
+            var slogan = Txt(content, (info.Lines[0] + " " + info.Lines[1]).ToUpperInvariant(), 14f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 8f, 40f, W - 14f, 100f);
             slogan.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Txt(half, "NOISE IS A CRIME. REPORT IT.", 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, H - 20f, W - 6f, 10f);
+            Txt(content, "NOISE IS A CRIME. REPORT IT.", 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, H - 20f, W - 6f, 10f);
             return half;
         }
     }

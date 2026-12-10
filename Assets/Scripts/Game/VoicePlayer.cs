@@ -32,7 +32,7 @@ namespace Lullbreakers.Game
             var clip = Playable(speaker, id);
             if (clip == null) return 0f;
             var me = Instance();
-            me.Start(me._line, clip);
+            me.Begin(me._line, clip);
             return clip.length;
         }
 
@@ -44,7 +44,7 @@ namespace Lullbreakers.Game
             StopMenu();
             var clip = Playable(SloganFolder, id);
             if (clip == null) return 0f;
-            Instance().Start(Instance()._announcement, clip);
+            Instance().Begin(Instance()._announcement, clip);
             return clip.length;
         }
 
@@ -62,7 +62,7 @@ namespace Lullbreakers.Game
                 me._releaseAt = Time.unscaledTime + AnnouncementWaitCap;
                 return;
             }
-            me.Start(me._reply, clip);
+            me.Begin(me._reply, clip);
         }
 
         public static void StopMenu()
@@ -102,7 +102,7 @@ namespace Lullbreakers.Game
             return source;
         }
 
-        private void Start(AudioSource source, AudioClip clip)
+        private void Begin(AudioSource source, AudioClip clip)
         {
             source.Stop();
             source.clip = clip;
@@ -117,7 +117,7 @@ namespace Lullbreakers.Game
             _announcement.Stop();
             var clip = _waiting;
             _waiting = null;
-            Start(_reply, clip);
+            Begin(_reply, clip);
         }
     }
 }
