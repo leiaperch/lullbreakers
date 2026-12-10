@@ -49,3 +49,10 @@ Tous champions : 13,8 % de victoires sur 3000 runs.
 - Smile Officer : 13
 - Line Overseer : 7
 - Loudspeaker Post : 1
+
+## Les 3 rencontres les plus meurtrières, champions en difficulté
+
+- fray : The Lull (74 morts, quartier 3) ; Shift Bell+Patrol Recruit+Patrol Recruit (31 morts, quartier 2) ; Line Overseer+Stamping Press (23 morts, quartier 2)
+- mend : The Lull (63 morts, quartier 3) ; Guard Captain+Leashed Hound+Leashed Hound (27 morts, quartier 3) ; Announcer+Smile Officer+Riot Squad (25 morts, quartier 3)
+- pager : The Lull (35 morts, quartier 3) ; The Bailiff (29 morts, quartier 1) ; Guard Captain+Leashed Hound+Leashed Hound (26 morts, quartier 3)
+- crank : Guard Captain+Leashed Hound+Leashed Hound (32 morts, quartier 3) ; Patrol Recruit+Patrol Recruit (30 morts, quartier 2) ; Shift Bell+Patrol Recruit+Patrol Recruit (30 morts, quartier 2)
