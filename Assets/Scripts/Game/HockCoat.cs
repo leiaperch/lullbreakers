@@ -8,12 +8,14 @@ namespace Lullbreakers.Game
     {
         public const float OpenSeconds = 0.8f, PauseSeconds = 1f, StartWidth = 0.55f, StartLight = 0.25f;
 
+        /// <summary>Image animée ; sans elle, la première image enfant.</summary>
+        public Image Target;
         private Image _image;
         private float _t;
 
         private void Start()
         {
-            _image = GetComponentInChildren<Image>();
+            _image = Target != null ? Target : GetComponentInChildren<Image>();
             Apply(0f);
         }
 

@@ -136,6 +136,7 @@ namespace Lullbreakers.Game
             }
             else
             {
+                _arriveAtOnce = _s.NeedsEntry;
                 _s.NeedsEntry = false;
                 _s.Angle = _s.Goal;
                 if (_s.PendingReveal) StartReveal();
@@ -203,9 +204,16 @@ namespace Lullbreakers.Game
         }
 
         private bool _entry;
+        private bool _arriveAtOnce;
 
         private void Update()
         {
+            if (_arriveAtOnce)
+            {
+                _arriveAtOnce = false;
+                _onArrive?.Invoke(_s.Target);
+                return;
+            }
             if (_tweening)
             {
                 float t = (Time.unscaledTime - _t0) / _duration;

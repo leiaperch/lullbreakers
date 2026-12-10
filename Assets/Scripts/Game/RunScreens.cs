@@ -325,16 +325,30 @@ namespace Lullbreakers.Game
         /// <summary>Premier temps de la visite : le manteau s'ouvre, puis l'étal seul après 1,8 s ; le toucher sur Hock ou Skip avance.</summary>
         private void BuildHockCoat(Transform col, IReadOnlyList<ShopItem> visit)
         {
-            Ui.Label(col, "HOCK", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(col, "A fence works the corner. The coat opens.", Ui.Body, Pal.Ink, TextAnchor.MiddleCenter);
-            var art = Ui.ArtBox(col, Art.Hock() ?? Place(StepType.Fence), Color.white, Pal.Paper2);
-            Ui.Size(art, h: 250f, flexH: 0f);
-            art.gameObject.AddComponent<HockCoat>();
-            var tap = art.gameObject.AddComponent<Button>();
+            var full = Ui.Node(_overlay, "HockCoat");
+            Ui.Stretch(full);
+            var back = full.gameObject.AddComponent<Image>();
+            back.color = Pal.Ink;
+            back.raycastTarget = true;
+            var art = Ui.Cover(full, Art.Hock() ?? Place(StepType.Fence), Color.white);
+            full.gameObject.AddComponent<HockCoat>().Target = art;
+            var tap = full.gameObject.AddComponent<Button>();
             tap.transition = Selectable.Transition.None;
-            art.GetComponent<Image>().raycastTarget = true;
+            tap.targetGraphic = back;
             tap.onClick.AddListener(() => EndHockCoat(visit));
-            Ui.Button(col, "skip-intro", "Skip", () => EndHockCoat(visit), primary: true);
+            var title = Ui.Label(full, "HOCK", Ui.Title, Color.white, TextAnchor.UpperCenter, FontStyle.Bold);
+            title.rectTransform.anchorMin = new Vector2(0f, 1f);
+            title.rectTransform.anchorMax = new Vector2(1f, 1f);
+            title.rectTransform.pivot = new Vector2(0.5f, 1f);
+            title.rectTransform.anchoredPosition = new Vector2(0f, -40f);
+            title.rectTransform.sizeDelta = new Vector2(0f, 90f);
+            var skip = Ui.Button(full, "skip-intro", "Skip", () => EndHockCoat(visit), primary: true);
+            var rt = (RectTransform)skip.transform;
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 60f);
+            rt.sizeDelta = new Vector2(420f, 110f);
             col.gameObject.AddComponent<Expire>().Init(HockCoat.OpenSeconds + HockCoat.PauseSeconds, () => EndHockCoat(visit));
         }
 
