@@ -325,9 +325,9 @@ namespace Lullbreakers.Engine
                 {
                     new[] { "lineOverseer", "stampingPress" },
                     new[] { "riotSquad", "shiftBell" },
-                    new[] { "stampingPress", "shiftBell", "patrolRecruit" },
-                    new[] { "lineOverseer", "riotSquad" },
-                    new[] { "riotSquad", "leashedHound", "leashedHound" },
+                    new[] { "shiftBell", "patrolRecruit", "patrolRecruit" },
+                    new[] { "lineOverseer", "shiftBell" },
+                    new[] { "riotSquad", "leashedHound" },
                 },
                 [PoolKind.Elite] = new[] { new[] { "quotaForeman" }, new[] { "assemblyLine" } },
                 [PoolKind.Boss] = new[] { new[] { "furnaceWarden" } },
