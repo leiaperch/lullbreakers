@@ -71,7 +71,7 @@ namespace Lullbreakers.Engine.Tests
             int Count(string id) => def.StarterDeck.Count(x => x == id);
             Assert.AreEqual(new[] { 2, 1, 2, 2, 1, 1, 1 }, new[] { "hit", "cover", "press", "conveyor", "stamp", "sheetMetal", "rivet" }.Select(Count).ToArray());
             Assert.AreEqual(10, def.StarterDeck.Count);
-            Assert.AreEqual(LatheIds, def.Cards.Select(d => d.Id).ToArray());
+            Assert.AreEqual(LatheIds.Concat(new[] { "mentorsMetronome" }).ToArray(), def.Cards.Select(d => d.Id).ToArray());
             Assert.AreEqual(22, def.RewardPool.Count);
             Assert.IsFalse(def.RewardPool.Contains("press") || def.RewardPool.Contains("conveyor"));
             int Rarities(Rarity r) => def.RewardPool.Count(id => Lullbreakers.Engine.Cards.ById[id].Rarity == r);

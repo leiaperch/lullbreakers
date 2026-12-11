@@ -150,6 +150,8 @@ namespace Lullbreakers.Engine
     {
         public const string Name = "Bodge";
 
+        private const int CarStereoScraps = 3;
+
         private const int IceboxBase = 2;
         private const int IceboxPerCard = 2;
         private const int HoodDrumDamage = 3;
@@ -286,6 +288,9 @@ namespace Lullbreakers.Engine
             Card(BodgeKit.ScrapId, "Scrap", 0, CardType.Attack, Rarity.Token, TargetMode.Always,
                 "Deal 3 damage. Burn.",
                 fx => fx.Hit(ScrapDamage + fx.ScrapBonus), burn: true),
+            Card("carStereoTape", "Car Stereo Tape", 0, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Create 3 Scrap. Smash.",
+                fx => fx.AddScraps(CarStereoScraps), smash: true).AsStory(),
         };
         public static readonly ChampionDef Def = new ChampionDef
         {
@@ -295,7 +300,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "cover", "icebox", "icebox", "spareParts", "ductTape", "hoodDrum", "junkWall", "safetyPin", "downstrokes" },
             // Les 22 cartes de Bodge hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new BodgeKit(host),

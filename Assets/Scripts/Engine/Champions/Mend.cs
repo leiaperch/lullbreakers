@@ -51,6 +51,9 @@ namespace Lullbreakers.Engine
 
         private readonly ICombatHost _host;
         private int _chain;
+        /// <summary>Boss d'histoire (Médiateur) : changements entre voix Clean et Scream ce tour, et la dernière des deux entendue.</summary>
+        private int _voiceChanges;
+        private string _lastSpecific;
         private string _lastVoice;
         private bool _breakdownThisTurn;
         private int _bets;
@@ -79,7 +82,7 @@ namespace Lullbreakers.Engine
             { "keeps", _host.AnthemCount(MendChampion.OpenCouncil) > 0 },
             { "feud", Feud() },
             { "signs", _signs },
-        };
+        }.WithMediator(_host.MediatorActive(), _voiceChanges);
 
         public int BeatBonus() => 0;
 
@@ -89,6 +92,7 @@ namespace Lullbreakers.Engine
         public void StartTurn()
         {
             _breakdownThisTurn = false;
+            _voiceChanges = 0;
             _bets = 0;
             _signs = 0;
             if (_host.AllyId() != MendChampion.Ottilie || _chain > 0) return;
@@ -109,7 +113,8 @@ namespace Lullbreakers.Engine
             _bets = 0;
             _signs = 0;
             _breakdownThisTurn = false;
-            if (_host.AnthemCount(MendChampion.OpenCouncil) > 0) return;
+            bool kept = _host.MediatorActive() || _host.AnthemCount(MendChampion.OpenCouncil) > 0;
+            if (kept && !MediatorBreaks()) return;
             if (_chain > 0) _host.Emit("chain", "Chain resets", ChainData(0, null, "reset"));
             ClearChain();
         }
@@ -175,6 +180,7 @@ namespace Lullbreakers.Engine
         private void HearVoice(string voice)
         {
             string kind = MendChampion.VoiceKind(_lastVoice, voice, Feud());
+            CountVoiceChange(voice);
             _lastVoice = voice;
             if (kind == "up") Raise(1);
             else SetChain(1, kind);
@@ -200,6 +206,17 @@ namespace Lullbreakers.Engine
         {
             _chain = 0;
             _lastVoice = null;
+            _lastSpecific = null;
+        }
+
+        /// <summary>Le Médiateur casse une Chain que Mend n'a pas portée sur assez de changements de voix ce tour.</summary>
+        private bool MediatorBreaks() => _chain > 0 && _host.MediatorBreaksChain(_voiceChanges);
+
+        private void CountVoiceChange(string voice)
+        {
+            if (voice == MendVoice.Any) return;
+            if (_lastSpecific != null && voice != _lastSpecific) _voiceChanges += 1;
+            _lastSpecific = voice;
         }
     }
 
@@ -355,6 +372,9 @@ namespace Lullbreakers.Engine
             Card(Brask, "Brask, Scream of the Rust Clan", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Whenever you play a Breakdown, deal 6 damage to all enemies.",
                 fx => { }, allyVoice: 16, image: "brask_zine_a"),
+            Card("twoVoices", "Two Voices", 0, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Counts as both voices: the Chain gains 2.",
+                fx => fx.RaiseChain(1), MendVoice.Any, chainBonus: 1).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -365,7 +385,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "handshake", "handshake", "warCry", "warCry", "chug", "sewnPatch", "drop" },
             // Les 22 cartes de Mend hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new MendKit(host),

@@ -32,10 +32,10 @@ namespace Lullbreakers.Engine.Tests
 
         // ---- Cartes et listes -------------------------------------------------------------------------------
 
-        [TestCase("fray", 24, 22)]
-        [TestCase("tarry", 24, 22)]
-        [TestCase("crank", 25, 22)]
-        [TestCase("pager", 24, 22)]
+        [TestCase("fray", 25, 22)]
+        [TestCase("tarry", 25, 22)]
+        [TestCase("crank", 26, 22)]
+        [TestCase("pager", 25, 22)]
         public void BenchChampionsAreRegisteredWithTheirCards(string id, int cards, int rewardPool)
         {
             var def = Cards.ChampionOf(id);

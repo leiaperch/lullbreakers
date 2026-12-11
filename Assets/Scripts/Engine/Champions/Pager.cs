@@ -16,6 +16,7 @@ namespace Lullbreakers.Engine
         void PullThePlug(Action<int> then);
         void HotSwap(FxTarget target);
         int UnplugAll();
+        int UnplugFilters();
     }
 
     public sealed class PagerFx : Fx
@@ -40,6 +41,7 @@ namespace Lullbreakers.Engine
         public void PullThePlug(Action<int> then) => _kit.PullThePlug(then);
         public void HotSwap() => _kit.HotSwap(_target);
         public int UnplugAll() => _kit.UnplugAll();
+        public int UnplugFilters() => _kit.UnplugFilters();
     }
 
     /// <summary>Le kit de Pager : le Rack, ses niveaux, Tweak, Stereo, Compressor et les alliés qui le branchent.</summary>
@@ -166,6 +168,19 @@ namespace Lullbreakers.Engine
 
         public int UnplugAll() => Entries().Sum(Unplug);
 
+        /// <summary>Débranche les effets visés sur un ennemi (ni Boost, Stereo ni Compressor) ; renvoie les niveaux débranchés.</summary>
+        public int UnplugFilters() => Entries().Where(e => e.TargetUid != null).Sum(Unplug);
+
+        /// <summary>Boss d'histoire (Jammer) : l'effet le plus récemment branché quitte le Rack ; null si le Rack est vide.</summary>
+        public (string Name, int Level)? UnplugNewest()
+        {
+            var entries = Entries();
+            if (entries.Count == 0) return null;
+            var entry = entries[entries.Count - 1];
+            Remove(entry);
+            return (PagerChampion.EffectNames[entry.Effect], entry.Level);
+        }
+
         /// <summary>Un niveau de plus ; Overclock se déclenche une fois par exemplaire, seulement quand le niveau a vraiment monté.</summary>
         private bool Tweak(Entry entry)
         {
@@ -289,6 +304,8 @@ namespace Lullbreakers.Engine
     public static class PagerChampion
     {
         public const string Name = "Pager";
+
+        private const int JailbreakDamagePerLevel = 6;
         internal const string SelfTarget = "self";
         internal const string Overclock = "overclock";
         internal const string Shunt = "shunt";
@@ -428,6 +445,13 @@ namespace Lullbreakers.Engine
                     int levels = fx.UnplugAll();
                     if (levels > 0) fx.HitAll(DeadAirDamagePerLevel * levels);
                 }, burn: true),
+            Card("jailbreak", "Jailbreak", 1, CardType.Attack, Rarity.Rare, TargetMode.Always,
+                "Unplug every filter on enemies. Deal 6 damage per level unplugged.",
+                fx =>
+                {
+                    int levels = fx.UnplugFilters();
+                    if (levels > 0) fx.Hit(JailbreakDamagePerLevel * levels);
+                }).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -438,7 +462,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "cover", "ping", "ping", "lowPass", "lowPass", "bitcrush", "compressor" },
             // Les 22 cartes de Pager hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new PagerKit(host),

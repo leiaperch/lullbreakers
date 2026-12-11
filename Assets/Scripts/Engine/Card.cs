@@ -38,6 +38,8 @@ namespace Lullbreakers.Engine
         public bool Unplayable;
         public bool Burn;
         public bool Smash;
+        /// <summary>Carte d'histoire : elle n'entre dans le pool d'un champion que si son affiche de run d'histoire est gagnée.</summary>
+        public bool Story;
         /// <summary>La carte peut ouvrir un choix en jouant ; Faster! ne la rejoue pas.</summary>
         public bool Choice;
         public bool Taunt;

@@ -124,6 +124,8 @@ namespace Lullbreakers.Engine
     {
         public const string Name = "Keena";
 
+        private const int HerNamePerChoir = 3;
+
         private const int LastRitesHit = 5;
         private const int LastRitesRequiem = 9;
         private const int WakeBrace = 4;
@@ -272,6 +274,12 @@ namespace Lullbreakers.Engine
             Card("nuala", "Nuala, Mother's Ghost", 3, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Whenever a Requiem triggers, deal 3 damage to a random enemy.",
                 fx => { }, allyVoice: 15, image: "nuala_zine_b"),
+            Card("herNameAgain", "Her Name Again", 2, CardType.Attack, Rarity.Rare, TargetMode.Never,
+                "Deal 3 damage per Choir to all enemies. Burn.",
+                fx =>
+                {
+                    if (fx.Choir > 0) fx.HitAll(HerNamePerChoir * fx.Choir);
+                }, burn: true).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -282,7 +290,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "cover", "lastRites", "wake", "dirge", "keen", "tapeWrap", "candleJar" },
             // Les 22 cartes de Keena hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new KeenaKit(host),

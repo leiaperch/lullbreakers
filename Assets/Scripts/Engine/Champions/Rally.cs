@@ -118,13 +118,17 @@ namespace Lullbreakers.Engine
         private int Room() => Constants.CrowdMax - _crowd - _fallen;
 
         /// <summary>Ce qui ne tient pas dans les places libres est perdu.</summary>
-        internal void GainCrowd(int n)
+        internal int GainCrowd(int n)
         {
             int gained = Math.Min(n, Room());
-            if (gained <= 0) return;
+            if (gained <= 0) return 0;
             _crowd += gained;
             _host.Emit("crowd", $"Crowd +{gained} ({_crowd})", new Dictionary<string, object> { { "delta", gained }, { "crowd", _crowd }, { "fallen", _fallen } });
+            return gained;
         }
+
+        /// <summary>Boss d'histoire (Riot Line) : `n` personnes rejoignent la Foule ; renvoie combien tiennent.</summary>
+        public int JoinCrowd(int n) => GainCrowd(n);
 
         /// <summary>Relève au plus les tombés ; seuls ceux vraiment relevés comptent comme Lifts.</summary>
         internal void Lift(int n)
@@ -159,6 +163,8 @@ namespace Lullbreakers.Engine
     public static class RallyChampion
     {
         public const string Name = "Rally";
+
+        private const int LayDownArmsBracePerCrowd = 2;
         internal const string Singalong = "singalong";
         internal const string HoldTheLine = "holdTheLine";
         internal const string BannedInTheCity = "bannedInTheCity";
@@ -300,6 +306,13 @@ namespace Lullbreakers.Engine
             Card(Hollis, "Hollis, Turned Guard", 3, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Enemies attack this ally first. At the start of your turn, gain 1 Crowd.",
                 fx => { }, allyVoice: 18, image: "hollis_zine_b", taunt: true),
+            Card("layDownArms", "Lay Down Arms", 1, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Lift everyone who fell. Gain 2 Brace per Crowd. Burn.",
+                fx =>
+                {
+                    fx.LiftAll();
+                    if (fx.Crowd > 0) fx.Guard(LayDownArmsBracePerCrowd * fx.Crowd);
+                }, burn: true).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -310,7 +323,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "doorsAtSeven", "doorsAtSeven", "handUp", "handUp", "gangVocals", "youOkay", "flyer" },
             // Les 22 cartes de Rally hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new RallyKit(host),

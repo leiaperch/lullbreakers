@@ -41,6 +41,20 @@ namespace Lullbreakers.Engine
         void HealPlayer(int amount);
         void LoseVoice(int amount);
         int AttackValue(Enemy e, int baseDamage);
+        /// <summary>Comme Strike, avec un plafond de dégâts après modificateurs et avant le Brace (Limiter) ; `Capped` dit qu'il a coupé.</summary>
+        (int Amount, int Absorbed, bool Capped) StrikeCapped(Enemy e, int baseDamage, bool playerCard, double muffle, int ceiling);
+        int Turn();
+        List<Card> LastHandInDiscard();
+        void TakeFromDiscard(Card card);
+        /// <summary>La carte revient en main, ou en défausse quand la main est pleine ; renvoie "hand" ou "discard".</summary>
+        string GiveToHand(Card card);
+        /// <summary>Une carte hors de toute pile brûle pour ce combat, son Requiem compris.</summary>
+        void BurnAway(Card card, string text);
+        int GoLoudCap();
+        double StarFactor();
+        bool IntentHidden(Enemy e);
+        bool MediatorActive();
+        bool MediatorBreaksChain(int changes);
     }
 
     /// <summary>
@@ -84,6 +98,14 @@ namespace Lullbreakers.Engine
         int DamageBonus(Enemy enemy, bool playerCard) => 0;
         /// <summary>La valeur d'un coup d'ennemi (aussi celle de son intention affichée), après Cadence et Mute.</summary>
         int EnemyHit(Enemy enemy, int value) => value;
+        /// <summary>Boss d'histoire (Noise Gate) : la Feedback au-dessus de `max` est perdue ; renvoie combien.</summary>
+        int CapFeedback(int max) => 0;
+        /// <summary>Boss d'histoire (Smelter) : la plus ancienne carte de la Machine en sort, sans défausse ; null si elle est vide.</summary>
+        Card TakeOldestFromMachine() => null;
+        /// <summary>Boss d'histoire (Riot Line) : `n` personnes rejoignent la Foule ; renvoie combien tiennent.</summary>
+        int JoinCrowd(int n) => 0;
+        /// <summary>Boss d'histoire (Jammer) : l'effet le plus récemment branché quitte le Rack ; null si le Rack est vide.</summary>
+        (string Name, int Level)? UnplugNewest() => null;
     }
 
     public sealed class ChampionDef

@@ -117,7 +117,10 @@ namespace Lullbreakers.Engine
             record.Release = feedback;
             var touched = new List<Enemy>();
             var release = new Tally();
-            for (int r = 0; r < releases; r++) Volley(perRelease, release, touched, true);
+            int cap = _host.GoLoudCap();
+            var limit = new Limit { Cap = cap };
+            for (int r = 0; r < releases; r++) Volley(perRelease, release, touched, true, limit);
+            if (limit.Capped) _host.Emit("limiter", $"The Limiter caps Go Loud at {cap} damage");
             _feedback = 0;
             _host.Emit("goLoud", release.Total > 0
                 ? $"{RaspChampion.Name} goes loud: {release.Total} damage to all enemies"
@@ -136,6 +139,21 @@ namespace Lullbreakers.Engine
             foreach (var e in touched) _host.SettleEnemy(e);
         }
 
+        private sealed class Limit
+        {
+            public int Cap;
+            public bool Capped;
+            public readonly Dictionary<Enemy, int> Used = new Dictionary<Enemy, int>();
+        }
+
+        /// <summary>Boss d'histoire (Noise Gate) : la Feedback au-dessus de `max` est perdue ; renvoie combien.</summary>
+        public int CapFeedback(int max)
+        {
+            int lost = System.Math.Max(0, _feedback - max);
+            _feedback -= lost;
+            return lost;
+        }
+
         private sealed class Tally
         {
             public int Total;
@@ -143,12 +161,18 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Frappe chaque ennemi encore debout, ajoute les dégâts au `tally` et laisse les morts à l'appelant.</summary>
-        private void Volley(int baseDamage, Tally tally, List<Enemy> touched, bool playerCard)
+        private void Volley(int baseDamage, Tally tally, List<Enemy> touched, bool playerCard, Limit limit = null)
         {
             double muffle = _host.MuffleFactor();
             foreach (var e in _host.Alive().Where(x => x.Voice > 0).ToList())
             {
-                var (amount, _) = _host.Strike(e, baseDamage, playerCard, muffle);
+                int ceiling = limit == null ? int.MaxValue : limit.Cap - (limit.Used.TryGetValue(e, out var used) ? used : 0);
+                var (amount, _, capped) = _host.StrikeCapped(e, baseDamage, playerCard, muffle, ceiling);
+                if (limit != null)
+                {
+                    limit.Used[e] = (limit.Used.TryGetValue(e, out var before) ? before : 0) + amount;
+                    limit.Capped |= capped;
+                }
                 if (!touched.Contains(e)) touched.Add(e);
                 if (amount <= 0) continue;
                 tally.Total += amount;
@@ -163,12 +187,12 @@ namespace Lullbreakers.Engine
 
         private static CardDef Card(
             string id, string name, int cost, CardType type, Rarity rarity, TargetMode target, string text,
-            System.Action<RaspFx> play, int? loudCost = null, bool burn = false, int? allyVoice = null, string image = null)
+            System.Action<RaspFx> play, int? loudCost = null, bool burn = false, int? allyVoice = null, string image = null, bool story = false)
         {
             return new CardDef
             {
                 Id = id, Name = name, Cost = cost, LoudCost = loudCost, Type = type, Rarity = rarity, Target = target, Text = text,
-                Burn = burn, AllyVoice = allyVoice, Image = image,
+                Burn = burn, AllyVoice = allyVoice, Image = image, Story = story,
                 Play = fx => play((RaspFx)fx),
             };
         }
@@ -303,6 +327,9 @@ namespace Lullbreakers.Engine
             Card("nightjar", "Nightjar, Night DJ", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "At the start of your turn, gain 2 Feedback.",
                 fx => { }, allyVoice: 12, image: "nightjar_zine_a"),
+            Card("pirateSignal", "Pirate Signal", 1, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Fill your Feedback to 10. Burn.",
+                fx => fx.GainFeedback(System.Math.Max(0, Constants.FeedbackMax - fx.Feedback)), burn: true, story: true),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -313,7 +340,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "cover", "hum", "hum", "kickThePedal", "dropD", "fuzz", "dustDay" },
             // Les 22 cartes de Rasp hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new RaspKit(host),

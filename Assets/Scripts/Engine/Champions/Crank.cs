@@ -185,6 +185,11 @@ namespace Lullbreakers.Engine
         private string Sample(Enemy enemy)
         {
             if (enemy == null || enemy.Dead) return null;
+            if (_host.IntentHidden(enemy))
+            {
+                _host.Emit("sampleEmpty", $"{CrankChampion.Name} cannot sample {enemy.Def.Name}: its intent is hidden", new Dictionary<string, object> { { "enemy", enemy.Uid }, { "hidden", true } });
+                return null;
+            }
             var charge = ChargeOf(enemy);
             if (charge == null)
             {
@@ -481,6 +486,9 @@ namespace Lullbreakers.Engine
             Card(Hobb, "Hobb, Deserted Driver", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Your Sampled cards hit all enemies.", fx => { }, allyVoice: 14, image: "hobb_zine_b"),
             Card(SampledId, "Sampled", 0, CardType.Trick, Rarity.Token, TargetMode.Always, SampledText, PlaySampled, burn: true),
+            Card("sirenBank", "Siren Bank", 1, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Sample every enemy's intent. Burn.",
+                fx => fx.SampleAll(), burn: true).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -491,7 +499,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "cover", "needleDrop", "needleDrop", "crankDropD", "crankDropD", "sirenTap", "hoodieUp" },
             // Les 22 cartes de Crank hors départ qu'une récompense peut proposer (le jeton Sampled reste dehors).
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new CrankKit(host),

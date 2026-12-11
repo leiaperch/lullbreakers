@@ -21,6 +21,7 @@ namespace Lullbreakers.Engine
         public const string AttackLost = "attackLost";
         public const string TotalLull = "totalLull";
         public const string Slag = "slag";
+        public const string Hidden = "hidden";
     }
 
     /// <summary>L'intention d'un ennemi pour son prochain tour. `To` : "self", "all" ou "others" pour un Brace.</summary>
@@ -67,6 +68,8 @@ namespace Lullbreakers.Engine
         public int SlagEvery;
         /// <summary>Phases d'un boss, de la plus haute Voice à la plus basse ; null = aucune.</summary>
         public IReadOnlyList<PhaseDef> Phases;
+        /// <summary>Cible qui reste à côté de son boss : on la frappe, elle n'agit jamais et part avec lui.</summary>
+        public bool SecondTarget;
     }
 
     /// <summary>Une phase : elle commence quand la Voice tombe sous la phase précédente (`FromVoice` : Voice minimale de la phase).</summary>
@@ -268,7 +271,60 @@ namespace Lullbreakers.Engine
             return main;
         }
 
-        public static readonly IReadOnlyDictionary<string, EnemyDef> ById = Defs.ToDictionary(d => d.Id);
+        private static readonly (string Champion, string Id, string Name)[] StoryBossList =
+        {
+            ("rasp", "soundEngineer", "The Sound Engineer"), ("keena", "exhumer", "The Exhumer"), ("lathe", "smelter", "The Smelter"),
+            ("bodge", "repoMan", "The Repo Man"), ("rally", "riotLine", "The Riot Line"), ("mend", "mediator", "The Mediator"),
+            ("fray", "mascot", "The Mascot"), ("tarry", "curfewWarden", "The Curfew Warden"), ("crank", "paradeMarshal", "The Parade Marshal"),
+            ("pager", "jammer", "The Jammer"),
+        };
+
+        private const string RallyId = "rally";
+
+        private static EnemyDef StoryBoss((string Champion, string Id, string Name) b) => new EnemyDef
+        {
+            Id = b.Id, Name = b.Name, Voice = StoryConstants.BossVoice, Image = $"stories/{b.Champion}_boss", Sound = "stamp", Boss = true,
+            Loop = new[] { Intent.Of(IntentKind.Attack, 16), Intent.Of(IntentKind.Attack, 16), Intent.Of(IntentKind.Seize) },
+        };
+
+        private static EnemyDef SecondTarget(string id, string name, int voice) => new EnemyDef
+        {
+            Id = id, Name = name, Voice = voice, Image = null, Sound = "stamp", SecondTarget = true,
+            Loop = new[] { Intent.Of(IntentKind.Idle) },
+        };
+
+        private static readonly EnemyDef[] StoryDefs = StoryBossList.Where(b => b.Champion != RallyId).Select(StoryBoss).Concat(new[]
+        {
+            new EnemyDef
+            {
+                Id = "riotGuard", Name = "Riot Guard", Voice = StoryConstants.RiotGuardVoice, Image = "stories/rally_boss", Sound = "shields", Boss = true,
+                Loop = new[]
+                {
+                    Intent.Of(IntentKind.Attack, StoryConstants.RiotGuardAttack),
+                    Intent.Of(IntentKind.Brace, StoryConstants.RiotGuardBrace, to: "self"),
+                },
+            },
+            SecondTarget("soundConsole", "Mixing Console", StoryConstants.SoundConsoleVoice),
+            SecondTarget("repoTruck", "Repo Truck", StoryConstants.RepoTruckVoice),
+        }).ToArray();
+
+        public static readonly IReadOnlyDictionary<string, EnemyDef> ById = Defs.Concat(StoryDefs).ToDictionary(d => d.Id);
+
+        /// <summary>Id de l'ennemi boss de la run d'histoire de chaque champion.</summary>
+        public static readonly IReadOnlyDictionary<string, string> StoryBosses = StoryBossList.ToDictionary(b => b.Champion, b => b.Id);
+
+        /// <summary>Seconde cible qui tient à côté du boss de chaque champion.</summary>
+        public static readonly IReadOnlyDictionary<string, string[]> SecondTargets = new Dictionary<string, string[]>
+        {
+            ["rasp"] = new[] { "soundConsole" }, ["bodge"] = new[] { "repoTruck" },
+        };
+
+        /// <summary>Les ennemis du combat de boss de chaque champion : le boss seul, avec sa seconde cible, ou les trois gardes de la Riot Line.</summary>
+        public static readonly IReadOnlyDictionary<string, string[]> StoryEncounters = StoryBossList.ToDictionary(
+            b => b.Champion,
+            b => b.Champion == RallyId
+                ? Enumerable.Repeat("riotGuard", StoryConstants.RiotGuardCount).ToArray()
+                : new[] { b.Id }.Concat(SecondTargets.TryGetValue(b.Champion, out var seconds) ? seconds : new string[0]).ToArray());
 
         /// <summary>Les trois combats fixes du premier prototype, gardés pour les tests.</summary>
         public static readonly IReadOnlyList<string[]> ClassicEncounters = new[]
@@ -377,6 +433,7 @@ namespace Lullbreakers.Engine
                 case IntentKind.AttackLost:
                     return $"Attack lost: {intent.Ally ?? "the ally"} is down{(intent.Brace > 0 ? $" and Brace {intent.Brace}" : "")}";
                 case IntentKind.Mute: return $"Mute {intent.Amount} on you";
+                case IntentKind.Hidden: return "???";
                 default: return intent.Kind;
             }
         }

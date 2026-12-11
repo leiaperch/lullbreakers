@@ -555,6 +555,8 @@ namespace Lullbreakers.Engine.Simulation
 
             public int RackCount => _count;
 
+            public int UnplugFilters() => 0;
+
             public bool IsPlugged(FxTarget target) => _plugged;
 
             public void Hit(FxTarget fxTarget, int n)

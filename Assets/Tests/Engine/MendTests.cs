@@ -85,7 +85,7 @@ namespace Lullbreakers.Engine.Tests
                 new[] { 2, 1, 2, 2, 1, 1, 1 },
                 new[] { "hit", "cover", "handshake", "warCry", "chug", "sewnPatch", "drop" }.Select(Count).ToArray());
             Assert.AreEqual(10, def.StarterDeck.Count);
-            Assert.AreEqual(MendIds, def.Cards.Select(d => d.Id).ToArray());
+            Assert.AreEqual(MendIds.Concat(new[] { "twoVoices" }).ToArray(), def.Cards.Select(d => d.Id).ToArray());
             Assert.AreEqual(22, def.RewardPool.Count);
             foreach (var id in new[] { "handshake", "warCry" }) Assert.IsFalse(def.RewardPool.Contains(id));
             Assert.IsTrue(def.RewardPool.Contains("drop"));

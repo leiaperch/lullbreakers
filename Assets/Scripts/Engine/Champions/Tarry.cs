@@ -194,16 +194,19 @@ namespace Lullbreakers.Engine
             if (_host.AllyId() == TarryChampion.Wenna) WennaSpeaks();
         }
 
+        /// <summary>Effet d'une étoile qui tombe ; le boss Curfew Warden le réduit de moitié un tour sur deux (Lights Out).</summary>
+        private int Total(int amount, int power) => (int)Math.Floor((amount + power) * _host.StarFactor());
+
         private void Resolve(StarEffect effect, int power)
         {
             int amount = effect.Amount;
             switch (effect.Kind)
             {
-                case "hit": StrikeOne(effect, amount + power, (e, n) => _host.DamageEnemy(e, n, true)); break;
+                case "hit": StrikeOne(effect, Total(amount, power), (e, n) => _host.DamageEnemy(e, n, true)); break;
                 case "hitAll":
-                    foreach (var e in _host.Alive()) _host.DamageEnemy(e, amount + power, true);
+                    foreach (var e in _host.Alive()) _host.DamageEnemy(e, Total(amount, power), true);
                     break;
-                case "guard": _host.GainBrace(amount + power); break;
+                case "guard": _host.GainBrace(Total(amount, power)); break;
                 case "draw": DrawCards(amount); break;
                 case "crack": StrikeOne(effect, amount, ApplyCrack); break;
             }
@@ -381,6 +384,9 @@ namespace Lullbreakers.Engine
             Card(Afterglow, "Afterglow", 2, CardType.Anthem, Rarity.Rare, TargetMode.Never, "Whenever a star falls, gain 3 Brace.", fx => { }),
             Card(Wenna, "Wenna, First Awake", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Whenever a star falls, deal 3 damage to all enemies.", fx => { }, allyVoice: 14, image: "wenna_zine_a"),
+            Card("wakeCall", "Wake Call", 1, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Every star falls now. Burn.",
+                fx => fx.FallAll(), burn: true).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -391,7 +397,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "cover", "distantHum", "distantHum", "nightParka", "nightParka", "tapeDelay", "spareBatteries" },
             // Les 22 cartes de Tarry hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new TarryKit(host),

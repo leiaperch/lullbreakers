@@ -124,6 +124,10 @@ namespace Lullbreakers.Engine
         public int Heat;
         /// <summary>Nom de la phase en cours d'un boss à phases (The Lull), sinon null.</summary>
         public string Phase;
+        /// <summary>Seconde cible d'un boss d'histoire (console, camion) : ciblable, sans intention d'attaque.</summary>
+        public bool SecondTarget;
+        /// <summary>Règle du boss contre ce champion, ou null.</summary>
+        public RuleView Rule;
         public IntentView Intent;
     }
 

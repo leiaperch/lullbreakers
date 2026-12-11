@@ -43,6 +43,7 @@ namespace Lullbreakers.Engine
         }
 
         public void RunMachine() => _kit.RunMachine();
+        public void ReplayMachine() => _kit.ReplayMachine();
         public int EmptyMachine() => _kit.EmptyMachine();
         public void DiscardFromMachine(Action then) => _kit.DiscardFromMachine(then);
         public void LookAtTop() => _host.OpenChoice(ChoiceKinds.DrawTop, null, null);
@@ -155,6 +156,18 @@ namespace Lullbreakers.Engine
         }
 
         internal void RunMachine() => Pass(true);
+
+        /// <summary>Chaque carte de la Machine rejoue une fois, sans perdre de Loop.</summary>
+        internal void ReplayMachine() => Pass(false);
+
+        /// <summary>Boss d'histoire (Smelter) : la plus ancienne carte de la Machine en sort, sans défausse ; null si elle est vide.</summary>
+        public Card TakeOldestFromMachine()
+        {
+            if (_machine.Count == 0) return null;
+            var card = _machine[0].Card;
+            _machine.RemoveAt(0);
+            return card;
+        }
 
         internal int EmptyMachine()
         {
@@ -339,6 +352,9 @@ namespace Lullbreakers.Engine
             Card("dorsey", "Dorsey, Turned Foreman", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Your Machine gains 1 slot. Cards replaying from the Machine deal 5 more damage.",
                 fx => { }, allyVoice: 14, image: "dorsey_zine_a"),
+            Card("mentorsMetronome", "Mentor's Metronome", 1, CardType.Trick, Rarity.Rare, TargetMode.Never,
+                "Every card in the Machine plays once more now. Burn.",
+                fx => fx.ReplayMachine(), burn: true).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -349,7 +365,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "press", "press", "conveyor", "conveyor", "stamp", "sheetMetal", "rivet" },
             // Les 22 cartes de Lathe hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new LatheKit(host),

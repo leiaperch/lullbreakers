@@ -100,7 +100,7 @@ namespace Lullbreakers.Engine.Tests
                 new[] { 2, 1, 2, 2, 1, 1, 1 },
                 new[] { "hit", "cover", "doorsAtSeven", "handUp", "gangVocals", "youOkay", "flyer" }.Select(Count).ToArray());
             Assert.AreEqual(10, def.StarterDeck.Count);
-            Assert.AreEqual(RallyIds, def.Cards.Select(d => d.Id).ToArray());
+            Assert.AreEqual(RallyIds.Concat(new[] { "layDownArms" }).ToArray(), def.Cards.Select(d => d.Id).ToArray());
             Assert.AreEqual(22, def.RewardPool.Count);
             foreach (var id in new[] { "doorsAtSeven", "handUp" }) Assert.IsFalse(def.RewardPool.Contains(id));
             int Rarities(Rarity r) => def.RewardPool.Count(id => Def(id).Rarity == r);

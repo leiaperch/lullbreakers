@@ -50,6 +50,17 @@ namespace Lullbreakers.Engine
             public void HealPlayer(int amount) => _c.HealPlayer(amount);
             public void LoseVoice(int amount) => _c.LoseVoice(amount);
             public int AttackValue(Enemy e, int baseDamage) => _c.AttackValue(e, baseDamage);
+            public (int Amount, int Absorbed, bool Capped) StrikeCapped(Enemy e, int baseDamage, bool playerCard, double muffle, int ceiling) => _c.StrikeCapped(e, baseDamage, playerCard, muffle, ceiling);
+            public int Turn() => _c._turn;
+            public List<Card> LastHandInDiscard() => _c._lastHand.FindAll(c => _c._discard.Contains(c));
+            public void TakeFromDiscard(Card card) => _c._discard = _c._discard.FindAll(c => c != card);
+            public string GiveToHand(Card card) => _c.GiveToHand(card);
+            public void BurnAway(Card card, string text) => _c.BurnAway(card, text);
+            public int GoLoudCap() => _c._story.GoLoudCap();
+            public double StarFactor() => _c._story.StarFactor();
+            public bool IntentHidden(Enemy e) => _c._story.IntentHidden(e);
+            public bool MediatorActive() => _c._story.MediatorActive();
+            public bool MediatorBreaksChain(int changes) => _c._story.MediatorBreaksChain(changes);
         }
     }
 }

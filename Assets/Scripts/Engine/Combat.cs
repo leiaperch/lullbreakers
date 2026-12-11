@@ -70,6 +70,7 @@ namespace Lullbreakers.Engine
         private int _turn;
         private readonly ChampionDef _champion;
         private readonly IKit _kit;
+        private readonly StoryBossRules _story;
         private readonly PlayerState _player;
         private List<Card> _hand = new List<Card>();
         private List<Card> _drawPile = new List<Card>();
@@ -117,6 +118,7 @@ namespace Lullbreakers.Engine
             _smashedBefore = new List<string>(options.SmashedBefore);
             _champion = Cards.ChampionOf(options.Champion);
             _kit = _champion.CreateKit(new Host(this));
+            _story = new StoryBossRules(new Host(this), _kit, options.Champion);
             int full = Constants.VoiceOf(options.Champion);
             _player = new PlayerState { Voice = options.Voice ?? full, MaxVoice = options.MaxVoice ?? full };
             var cards = options.Deck
@@ -359,7 +361,8 @@ namespace Lullbreakers.Engine
             bool attacking = IsAttack(e);
             int damage = attacking ? AttackValue(e, e.Intent.Amount) : 0;
             string ally = e.Target == "ally" && _ally != null ? Cards.ById[_ally.Card.Id].Name : null;
-            var shown = ShownIntent(e);
+            bool hidden = _story.IntentHidden(e);
+            var shown = hidden ? HiddenIntent : ShownIntent(e);
             return new EnemyView
             {
                 Uid = e.Uid, Id = e.Def.Id, Name = e.Def.Name, Image = e.Def.Image, Voice = e.Voice, MaxVoice = e.MaxVoice,
@@ -367,9 +370,17 @@ namespace Lullbreakers.Engine
                 Dismissable = IsDismissable(e),
                 Heat = e.Def.Heats ? e.Heat + (_state == "enemy" ? 0 : 1) : 0,
                 Phase = e.Def.Phases != null ? e.Def.Phases[e.Phase].Name : null,
-                Intent = new IntentView { Kind = shown.Kind, Text = IntentLabel(e, e.Intent, damage), Target = attacking ? ally : null },
+                SecondTarget = e.Def.SecondTarget,
+                Rule = _story.View(e),
+                Intent = new IntentView
+                {
+                    Kind = shown.Kind, Text = hidden ? Enemies.IntentText(HiddenIntent) : IntentLabel(e, e.Intent, damage),
+                    Target = attacking && !hidden ? ally : null,
+                },
             };
         }
+
+        private static readonly Intent HiddenIntent = Intent.Of(IntentKind.Hidden);
 
         /// <summary>L'intention telle qu'affichée : un Brace visé sur "les autres" est inactif quand aucun autre ennemi ne reste.</summary>
         private Intent ShownIntent(Enemy e)
@@ -433,6 +444,7 @@ namespace Lullbreakers.Engine
             _beats = Constants.BeatsPerTurn - _lullNow + _bonusBeats + _nextBeats;
             _nextBeats = 0;
             Emit("turn", $"Turn {_turn}: {_beats} Beats");
+            _story.StartTurn();
             _kit.StartTurn();
             if (CheckEnd()) return;
             int count = Constants.HandSize + _accent + _extraDraw;
@@ -654,6 +666,25 @@ namespace Lullbreakers.Engine
                 Requiem(c);
             }
             return burning.Count;
+        }
+
+        /// <summary>Une carte revient en main, ou en défausse quand la main est pleine ; renvoie laquelle.</summary>
+        private string GiveToHand(Card card)
+        {
+            if (_hand.Count >= Constants.MaxHand)
+            {
+                _discard.Add(card);
+                return "discard";
+            }
+            _hand.Add(card);
+            return "hand";
+        }
+
+        /// <summary>Une carte hors de toute pile brûle pour ce combat, son Requiem compris.</summary>
+        private void BurnAway(Card card, string text)
+        {
+            BurnCard(card, text);
+            Requiem(card);
         }
 
         /// <summary>Une carte de la défausse passe en main ; faux (et elle reste) quand la main est pleine ou que la carte n'y est pas.</summary>
@@ -901,14 +932,22 @@ namespace Lullbreakers.Engine
         /// </summary>
         private (int Amount, int Absorbed) Strike(Enemy e, int baseDamage, bool playerCard, double muffle)
         {
+            var (amount, absorbed, _) = StrikeCapped(e, baseDamage, playerCard, muffle, int.MaxValue);
+            return (amount, absorbed);
+        }
+
+        /// <summary>Comme Strike ; `ceiling` (le Limiter) plafonne les dégâts après les modificateurs et avant le Brace.</summary>
+        private (int Amount, int Absorbed, bool Capped) StrikeCapped(Enemy e, int baseDamage, bool playerCard, double muffle, int ceiling)
+        {
             int raw = baseDamage > 0 ? baseDamage + _kit.DamageBonus(e, playerCard) : baseDamage;
             double crack = e.Crack > 0 ? Constants.CrackFactor : 1;
             double mute = playerCard && _player.Mute > 0 ? Constants.MuteFactor : 1;
-            int amount = (int)Math.Floor(raw * crack * mute * muffle);
+            int full = (int)Math.Floor(raw * crack * mute * muffle);
+            int amount = Math.Min(full, ceiling);
             int absorbed = Math.Min(e.Brace, amount);
             e.Brace -= absorbed;
             e.Voice -= amount - absorbed;
-            return (amount, absorbed);
+            return (amount, absorbed, full > amount);
         }
 
         private void DamageEnemy(Enemy e, int baseDamage, bool playerCard, double? muffle = null)
@@ -947,6 +986,7 @@ namespace Lullbreakers.Engine
             e.Dead = true;
             e.Voice = 0;
             Emit("enemyDown", $"{e.Def.Name} falls", D(("target", e.Uid)));
+            _story.OnDown(e);
             if (e.Def.Unison)
             {
                 var mates = Alive().Where(x => x.Def.Unison).ToList();
@@ -1072,9 +1112,11 @@ namespace Lullbreakers.Engine
 
         private void ActEnemy(Enemy e)
         {
+            if (e.Def.SecondTarget) return;
             var intent = e.Intent;
             string label = IntentLabel(e, intent, AttackValue(e, intent.Amount));
             string shownKind = ShownIntent(e).Kind;
+            _story.BeforeAct(e);
             Perform(e, intent);
             if (e.Dead) return;
             e.Crack = Math.Max(0, e.Crack - 1);

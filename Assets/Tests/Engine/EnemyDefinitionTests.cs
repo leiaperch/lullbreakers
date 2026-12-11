@@ -43,8 +43,8 @@ namespace Lullbreakers.Engine.Tests
             string.Join(";", e.Loop.Select(IntentLine)),
         });
 
-        /// <summary>Ennemis ajoutés pour la run complète : absents du JS (cleanUpA/B, quotaForeman, assemblyLine, spokespeopleA/B, silencer, furnaceWarden, theLull).</summary>
-        private const int RunOnlyEnemies = 9;
+        /// <summary>Ennemis ajoutés pour la run complète : absents du JS (cleanUpA/B, quotaForeman, assemblyLine, spokespeopleA/B, silencer, furnaceWarden, theLull) et les douze ennemis d'histoire (dix boss dont le garde de Rally, console et camion).</summary>
+        private const int RunOnlyEnemies = 21;
 
         [Test]
         public void EveryEnemyMatchesTheJsDefinition()

@@ -10,6 +10,8 @@ namespace Lullbreakers.Engine
         public const string Reward = "reward";
         public const string Shop = "shop";
         public const string Campfire = "campfire";
+        /// <summary>Scène BD d'une run d'histoire (deux réponses, un effet chacune).</summary>
+        public const string Scene = "scene";
         public const string End = "end";
     }
 
@@ -33,6 +35,10 @@ namespace Lullbreakers.Engine
         public IReadOnlyList<IReadOnlyList<string>> Encounters;
         /// <summary>Relèvements restants pour toute la run, reportés d'un combat à l'autre.</summary>
         public int Lives;
+        /// <summary>La run d'histoire : 4 combats, 2 scènes BD, le boss d'histoire du champion à la fin.</summary>
+        public bool Story;
+        /// <summary>La carte d'histoire du champion peut sortir en récompense et à l'étal.</summary>
+        public bool StoryCard;
     }
 
     /// <summary>Une carte à l'étal de Hock.</summary>
@@ -60,6 +66,9 @@ namespace Lullbreakers.Engine
         {
             public string Kind;
             public int? Fight;
+            public int? Scene;
+            /// <summary>Récompense offerte par le choix « card » d'une scène.</summary>
+            public bool Bonus;
         }
 
         private static readonly Step[] Plan =
@@ -74,6 +83,26 @@ namespace Lullbreakers.Engine
             new Step { Kind = RunStage.End },
         };
 
+        private static readonly Step[] StoryPlan =
+        {
+            new Step { Kind = RunStage.Combat, Fight = 0 },
+            new Step { Kind = RunStage.Reward },
+            new Step { Kind = RunStage.Scene, Scene = 1 },
+            new Step { Kind = RunStage.Reward, Bonus = true },
+            new Step { Kind = RunStage.Combat, Fight = 1 },
+            new Step { Kind = RunStage.Reward },
+            new Step { Kind = RunStage.Shop },
+            new Step { Kind = RunStage.Combat, Fight = 2 },
+            new Step { Kind = RunStage.Reward },
+            new Step { Kind = RunStage.Scene, Scene = 2 },
+            new Step { Kind = RunStage.Reward, Bonus = true },
+            new Step { Kind = RunStage.Combat, Fight = 3 },
+            new Step { Kind = RunStage.End },
+        };
+
+        private readonly Step[] _plan;
+        private readonly bool _story;
+        private readonly bool _storyCard;
         private readonly uint _seed;
         private readonly ChampionDef _champion;
         private readonly Rng _rng;
@@ -97,25 +126,32 @@ namespace Lullbreakers.Engine
         public Run(RunOptions options)
         {
             _champion = Cards.ChampionOf(options.Champion);
+            _story = options.Story;
+            _storyCard = options.StoryCard;
+            _plan = _story ? StoryPlan : Plan;
             _seed = options.Seed;
             _maxVoice = Constants.VoiceOf(_champion.Id);
             _voice = options.StartVoice ?? _maxVoice;
             _lives = options.Lives;
             _rng = new Rng(_seed);
             var encounterRng = new Rng(_seed ^ EncounterSalt);
-            if (options.Encounters != null) CheckEncounters(options.Encounters);
+            int fightCount = _story ? StoryConstants.FightCount : FightCount;
+            if (options.Encounters != null) CheckEncounters(options.Encounters, fightCount);
             _encounters = options.Encounters != null
                 ? options.Encounters.Select(ids => ids.ToArray()).ToList()
-                : Enemies.EncounterPools.Select(pool => encounterRng.Pick(pool).ToArray()).ToList();
+                : DrawEncounters(encounterRng);
             _deck = (options.Deck ?? _champion.StarterDeck).Select(Entry).ToList();
             EnterStage();
         }
 
         public uint Seed => _seed;
         public string Champion => _champion.Id;
-        public string Stage => Plan[_index].Kind;
+        public string Stage => _plan[_index].Kind;
+        public bool Story => _story;
+        /// <summary>1 ou 2 pendant une scène d'histoire, sinon null.</summary>
+        public int? Scene => _plan[_index].Scene;
         public IReadOnlyList<string[]> Encounters => _encounters.Select(ids => ids.ToArray()).ToList();
-        public int? Fight => Plan[_index].Fight;
+        public int? Fight => _plan[_index].Fight;
         public Combat Combat => _combat;
         public int Voice => _voice;
         public int MaxVoice => _maxVoice;
@@ -162,6 +198,52 @@ namespace Lullbreakers.Engine
             Advance();
             return true;
         }
+
+        /// <summary>Ce qu'une run d'histoire gagnée débloque (l'affiche du champion et sa carte d'histoire) ; null sinon.</summary>
+        public (string Poster, string StoryCard)? StoryRewards() =>
+            _story && Stage == RunStage.End && _result == "victory" ? (_champion.Id, StoryConstants.CardIds[_champion.Id]) : ((string, string)?)null;
+
+        /// <summary>Applique le choix d'une scène (un des SceneEffects) et passe à la suite ; faux, sans rien changer, pour tout autre effet.</summary>
+        public bool ChooseScene(string effect)
+        {
+            if (Stage != RunStage.Scene || !StoryConstants.SceneEffects.Contains(effect)) return false;
+            if (effect == "card") Advance();
+            else
+            {
+                ApplySceneEffect(effect);
+                _index += 1;
+                Advance();
+            }
+            return true;
+        }
+
+        private void ApplySceneEffect(string effect)
+        {
+            if (effect == "rare") AddSceneRare();
+            else if (effect == "heal") _voice = Math.Min(_maxVoice, _voice + (int)Math.Ceiling(_maxVoice * StoryConstants.HealPercent / 100.0));
+            else if (effect == "gold") _gold += StoryConstants.Gold;
+        }
+
+        private void AddSceneRare()
+        {
+            var rares = Pool().Where(id => Cards.ById[id].Rarity == Rarity.Rare).ToList();
+            if (rares.Count == 0) return;
+            _deck.Add(Entry(new Rng((_seed ^ StoryConstants.RareSalt) + (uint)Scene.Value).Pick(rares)));
+        }
+
+        /// <summary>Un tirage par pool ; la run d'histoire ajoute une élite tirée à part, puis son combat de boss.</summary>
+        private List<string[]> DrawEncounters(Rng rng)
+        {
+            var drawn = Enemies.EncounterPools.Select(pool => rng.Pick(pool).ToArray()).ToList();
+            if (!_story) return drawn;
+            var eliteRng = new Rng(_seed ^ StoryConstants.EliteSalt);
+            var others = Enemies.EncounterPools[1].Where(ids => string.Join(",", ids) != string.Join(",", drawn[1])).ToList();
+            return new List<string[]> { drawn[0], drawn[1], eliteRng.Pick(others).ToArray(), Enemies.StoryEncounters[_champion.Id].ToArray() };
+        }
+
+        /// <summary>Le pool de récompenses du champion, plus sa carte d'histoire quand elle est ouverte.</summary>
+        private IReadOnlyList<string> Pool() =>
+            _storyCard ? _champion.RewardPool.Concat(new[] { StoryConstants.CardIds[_champion.Id] }).ToList() : _champion.RewardPool;
 
         /// <summary>Achète une carte de l'étal : refusé si elle n'y est pas, déjà vendue ou trop chère.</summary>
         public bool Buy(string cardId)
@@ -217,15 +299,17 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Tire RewardChoices cartes distinctes : une rareté au poids, puis une carte de cette rareté.</summary>
-        public List<string> DrawRewards(Rng rng = null) => DrawCards(_champion, rng ?? _rng);
+        public List<string> DrawRewards(Rng rng = null) => DrawCards(Pool(), rng ?? _rng);
 
-        public static List<string> DrawCards(ChampionDef champion, Rng rng)
+        public static List<string> DrawCards(ChampionDef champion, Rng rng) => DrawCards(champion.RewardPool, rng);
+
+        private static List<string> DrawCards(IReadOnlyList<string> pool, Rng rng)
         {
             var chosen = new List<string>();
             while (chosen.Count < Constants.RewardChoices)
             {
                 var rarity = rng.Weighted(Constants.RarityWeights);
-                var options = champion.RewardPool.Where(id => Cards.ById[id].Rarity == rarity && !chosen.Contains(id)).ToList();
+                var options = pool.Where(id => Cards.ById[id].Rarity == rarity && !chosen.Contains(id)).ToList();
                 if (options.Count > 0) chosen.Add(rng.Pick(options));
             }
             return chosen;
@@ -235,7 +319,7 @@ namespace Lullbreakers.Engine
         private List<HockItem> DrawStock()
         {
             var rng = new Rng(_seed ^ ShopSalt);
-            var pool = _champion.RewardPool;
+            var pool = Pool();
             var cards = pool.Where(id => Cards.ById[id].Type != CardType.Ally).ToList();
             var chosen = new List<string>();
             int size = Math.Min(Constants.ShopStockSize, cards.Count);
@@ -252,11 +336,11 @@ namespace Lullbreakers.Engine
             return items;
         }
 
-        private static void CheckEncounters(IReadOnlyList<IReadOnlyList<string>> encounters)
+        private static void CheckEncounters(IReadOnlyList<IReadOnlyList<string>> encounters, int fightCount)
         {
-            bool valid = encounters.Count == FightCount
+            bool valid = encounters.Count == fightCount
                 && encounters.All(ids => ids != null && ids.Count > 0 && ids.All(Enemies.ById.ContainsKey));
-            if (!valid) throw new ArgumentException($"encounters: expected {FightCount} non-empty lists of known enemy ids");
+            if (!valid) throw new ArgumentException($"encounters: expected {fightCount} non-empty lists of known enemy ids");
         }
 
         private DeckEntry Entry(string id)
@@ -284,7 +368,7 @@ namespace Lullbreakers.Engine
 
         private void EnterStage()
         {
-            var step = Plan[_index];
+            var step = _plan[_index];
             switch (step.Kind)
             {
                 case RunStage.Combat: StartCombat(step.Fight.Value); break;
@@ -320,7 +404,7 @@ namespace Lullbreakers.Engine
         private void Finish(string result)
         {
             _result = result;
-            _index = Plan.Length - 1;
+            _index = _plan.Length - 1;
         }
     }
 }

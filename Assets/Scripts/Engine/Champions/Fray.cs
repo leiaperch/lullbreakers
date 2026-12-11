@@ -141,6 +141,9 @@ namespace Lullbreakers.Engine
     public static class FrayChampion
     {
         public const string Name = "Fray";
+
+        private const int AllowedToCryBrace = 5;
+        private const int AllowedToCryHealPerPoint = 1;
         internal const string Truancy = "truancy";
         internal const string Detention = "detention";
         internal const string PerfectlyFine = "perfectlyFine";
@@ -306,6 +309,13 @@ namespace Lullbreakers.Engine
                 "Scream cards spend only half your Heartache, rounded up.", fx => { }),
             Card(Moth, "Moth, Rooftop Photographer", 2, CardType.Ally, Rarity.Rare, TargetMode.Never,
                 "Whenever you spend Heartache, deal that much damage to a random enemy.", fx => { }, allyVoice: 14, image: "moth_zine_a"),
+            Card("allowedToCry", "Allowed to Cry", 1, CardType.Guard, Rarity.Rare, TargetMode.Never,
+                "Gain 5 Brace. Scream: heal 1 Voice per Heartache spent.",
+                fx =>
+                {
+                    fx.Guard(AllowedToCryBrace);
+                    fx.Heal(AllowedToCryHealPerPoint * fx.Scream());
+                }).AsStory(),
         };
 
         public static readonly ChampionDef Def = new ChampionDef
@@ -316,7 +326,7 @@ namespace Lullbreakers.Engine
             StarterDeck = new[] { "hit", "hit", "cover", "cover", "sleeveHeart", "sleeveHeart", "prizeSpeech", "prizeSpeech", "politeSmile", "tornSleeve" },
             // Les 22 cartes de Fray hors départ qu'une récompense peut proposer.
             RewardPool = CardList
-                .Where(d => d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare)
+                .Where(d => !d.Story && (d.Rarity == Rarity.Common || d.Rarity == Rarity.Uncommon || d.Rarity == Rarity.Rare))
                 .Select(d => d.Id).ToList(),
             Cards = CardList,
             CreateKit = host => new FrayKit(host),
