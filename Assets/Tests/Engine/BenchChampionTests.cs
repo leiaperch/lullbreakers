@@ -90,11 +90,11 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void FrayHurtGivesTwoHeartachePerAttackThatTakesVoice()
+        public void FrayHurtGivesThreeHeartachePerAttackThatTakesVoice()
         {
             var c = Make("fray", Repeat("twinkle", 5));
             Cycle(c);
-            Assert.AreEqual(2, Heartache(c));
+            Assert.AreEqual(3, Heartache(c));
         }
 
         [Test]

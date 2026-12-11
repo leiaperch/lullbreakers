@@ -149,7 +149,7 @@ namespace Lullbreakers.Engine
 
         internal const int HeartacheMax = 10;
         internal const int TruancyMax = 15;
-        internal const int HurtGain = 2;
+        internal const int HurtGain = 3;
         internal const int DetentionLoss = 2;
         internal const int DetentionGain = 2;
         internal const int KitGain = 1;
