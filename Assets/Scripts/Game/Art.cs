@@ -49,6 +49,7 @@ namespace Lullbreakers.Game
         public static Sprite Portrait(string image) => string.IsNullOrEmpty(image) ? null : Load(image.StartsWith("stories/") ? image : "enemies/" + image);
 
         /// <summary>Planche de BD d'une scène d'histoire (1 ou 2).</summary>
+        public static Sprite Video(string name) => Load("video/" + name);
         public static Sprite Scene(string champion, int number) => Load($"stories/{champion}_scene{number}");
 
         public static Sprite StoryCard(string champion) => Load("storycards/" + champion);

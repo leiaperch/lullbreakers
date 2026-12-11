@@ -71,6 +71,7 @@ namespace Lullbreakers.Game
             app._profile = app.FreshProfile();
             Levels.Apply(store);
             app.Build(withCamera);
+            app._clipsOn = withCamera && Application.isPlaying;
             if (withCamera && Application.isPlaying)
             {
                 if (!string.IsNullOrEmpty(store.LastChampion) && Cards.Champions.ContainsKey(store.LastChampion)) app._champion = store.LastChampion;
@@ -320,6 +321,7 @@ namespace Lullbreakers.Game
         private void Render()
         {
             Pal.SetChampion(_view == View.Run && _s != null ? _s.Champion : _champion);
+            if (_clip != null && ScreenName != "end") DisposeClip();
             Clear(_content);
             Clear(_overlay);
             Clear(_top);

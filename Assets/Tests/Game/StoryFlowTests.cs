@@ -156,6 +156,8 @@ namespace Lullbreakers.Game.Tests
             for (int i = 0; i < 400 && run.Stage != MapStage.Scene; i++) GameSessionTests.AutoPlay(_app.Session, 1);
             _app.RefreshForTest();
             Assert.AreEqual("scene", _app.ScreenName);
+            Assert.IsNotNull(_app.Content.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Caption"), "la réplique est dans un cadre sous la planche");
+            Assert.IsNull(_app.Content.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Bubble"));
             int beats = StoryScenes.Beats(StoryScenes.Of("rasp", 1)).Count;
             for (int i = 0; i < beats; i++)
             {
@@ -164,6 +166,7 @@ namespace Lullbreakers.Game.Tests
             }
             Assert.IsNotNull(Named("scene-choice-0"));
             Assert.IsNotNull(Named("scene-choice-1"));
+            Assert.IsNull(_app.Content.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Caption"), "le cadre de réplique se cache aux choix");
             Named("scene-choice-0").onClick.Invoke();
             Assert.AreNotEqual("scene", _app.ScreenName);
         }

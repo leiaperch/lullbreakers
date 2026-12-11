@@ -157,7 +157,7 @@ namespace Lullbreakers.Game
             if (!_sceneDone)
             {
                 PanelMark(fit, beat.Panel);
-                Bubble(fit, beat);
+                Caption(col, beat);
             }
             var bar = Ui.Column(col, "Bar", 12, 0);
             if (!_sceneDone) SceneBar(bar, beat.Panel, scene.Panels.Length);
@@ -194,18 +194,15 @@ namespace Lullbreakers.Game
             Edge("Right", new Vector2(1, 0), Vector2.one, new Vector2(-t, 0), Vector2.zero);
         }
 
-        private void Bubble(Transform plate, SceneBeat beat)
+        /// <summary>Hauteur minimale du cadre de réplique : 6,4 rem du proto (16 px la rem, 390 px de large), pour que la planche ne saute pas d'une réplique à l'autre.</summary>
+        private const float CaptionMinHeight = 6.4f * 16f * 1080f / 390f;
+
+        /// <summary>La réplique dans un cadre sous la planche : nom du locuteur, puis la ligne (proto : `.scene-card`).</summary>
+        private static void Caption(Transform col, SceneBeat beat)
         {
-            float x0 = 0.04f, x1 = 0.96f, top = 0.96f;
-            if (beat.Panel == 2) { x1 = 0.47f; top = 0.50f; }
-            else if (beat.Panel == 3) { x0 = 0.53f; top = 0.50f; }
-            var card = Ui.Panel(plate, "Bubble", Pal.Paper, Pal.Ink, 4f, 16);
-            card.anchorMin = new Vector2(x0, top);
-            card.anchorMax = new Vector2(x1, top);
-            card.pivot = new Vector2(0.5f, 1f);
-            card.anchoredPosition = Vector2.zero;
-            card.sizeDelta = Vector2.zero;
-            card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var card = Ui.Panel(col, "Caption", Pal.Paper, Pal.Ink, 4f, 16);
+            var layout = card.gameObject.AddComponent<LayoutElement>();
+            layout.minHeight = CaptionMinHeight;
             var drop = card.gameObject.AddComponent<Shadow>();
             drop.effectColor = Pal.Ink;
             drop.effectDistance = new Vector2(7f, -7f);

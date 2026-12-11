@@ -525,10 +525,12 @@ namespace Lullbreakers.Game
         private void BuildEnd()
         {
             var run = _s.Run;
+            if (BuildEndClip()) return;
             bool won = run.Result == "victory" || run.Result == "practice";
             var col = NewScreen("End");
             Ui.Label(col, run.Result == "practice" ? "PRACTICE DONE" : won ? "VICTORY" : "DEFEAT", 96, won ? Pal.AccentInk : Pal.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(col, run.Result == "practice" ? "One fight, no stakes. Now do it for real." : run.Story ? (won ? "The story is told." : "The story ends here.") : won ? "The Lull is broken." : $"You fell in {GameText.District(run.District)}.", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
+            EndStill(col);
             var panel = Ui.Panel(col, "Stats", Pal.Paper2, Pal.Ink, 8f, 24);
             Ui.Label(panel, $"{Cards.Champions[_s.Champion].Name}   Combats {run.CombatsPlayed}   Gold {run.Gold}   Deck {run.Deck.Count}", Ui.Body, Pal.Ink);
             Ui.Label(panel, "Setlist", Ui.Small, Pal.Ink, style: FontStyle.Bold);
