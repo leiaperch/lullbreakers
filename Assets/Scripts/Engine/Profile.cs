@@ -19,6 +19,10 @@ namespace Lullbreakers.Engine
         public long LivesAt;
         public string FreeOfferDay;
         public List<string> SeenCards = new List<string>();
+        /// <summary>Champions avec lesquels une run normale a été gagnée : ils ouvrent la run d'histoire.</summary>
+        public List<string> Victories = new List<string>();
+        /// <summary>Champions dont l'affiche alternative est gagnée (run d'histoire réussie) ; leur carte d'histoire entre alors dans les récompenses.</summary>
+        public List<string> Posters = new List<string>();
 
         public Profile Clone() => new Profile
         {
@@ -32,6 +36,8 @@ namespace Lullbreakers.Engine
             LivesAt = LivesAt,
             FreeOfferDay = FreeOfferDay,
             SeenCards = new List<string>(SeenCards),
+            Victories = new List<string>(Victories),
+            Posters = new List<string>(Posters),
         };
     }
 
@@ -125,6 +131,8 @@ namespace Lullbreakers.Engine
             result.LivesAt = at is double t && !double.IsNaN(t) && !double.IsInfinity(t) ? (long)Math.Min(t, now) : now;
             result.FreeOfferDay = Field(map, "freeOfferDay") as string;
             result.SeenCards = CleanStrings(Field(map, "seenCards"), id => id != "");
+            result.Victories = CleanStrings(Field(map, "victories"), id => Cards.Champions.ContainsKey(id));
+            result.Posters = CleanStrings(Field(map, "posters"), id => Cards.Champions.ContainsKey(id));
             return result;
         }
 
@@ -141,7 +149,9 @@ namespace Lullbreakers.Engine
             sb.Append(",\"bonuses\":{").Append(string.Join(",", ProfileConstants.BonusKinds.Select(k => $"\"{k}\":{p.Bonuses[k]}"))).Append('}');
             sb.Append(",\"lives\":").Append(p.Lives).Append(",\"livesAt\":").Append(p.LivesAt.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"freeOfferDay\":").Append(p.FreeOfferDay == null ? "null" : TinyJson.Quote(p.FreeOfferDay));
-            sb.Append(",\"seenCards\":[").Append(string.Join(",", p.SeenCards.Select(TinyJson.Quote))).Append("]}");
+            sb.Append(",\"seenCards\":[").Append(string.Join(",", p.SeenCards.Select(TinyJson.Quote))).Append(']');
+            sb.Append(",\"victories\":[").Append(string.Join(",", p.Victories.Select(TinyJson.Quote))).Append(']');
+            sb.Append(",\"posters\":[").Append(string.Join(",", p.Posters.Select(TinyJson.Quote))).Append("]}");
             return sb.ToString();
         }
 
@@ -161,6 +171,31 @@ namespace Lullbreakers.Engine
             next.SeenCards.AddRange(fresh);
             return next;
         }
+
+        /// <summary>Note une run normale gagnée avec ce champion ; rend le même objet quand elle l'était déjà.</summary>
+        public static Profile RecordVictory(Profile p, string champion)
+        {
+            if (!Cards.Champions.ContainsKey(champion) || p.Victories.Contains(champion)) return p;
+            var next = p.Clone();
+            next.Victories.Add(champion);
+            return next;
+        }
+
+        public static bool HasWon(Profile p, string champion) => p.Victories.Contains(champion);
+
+        /// <summary>Gagne l'affiche alternative d'un champion ; rend le même objet quand elle l'est déjà.</summary>
+        public static Profile WinPoster(Profile p, string champion)
+        {
+            if (!Cards.Champions.ContainsKey(champion) || p.Posters.Contains(champion)) return p;
+            var next = p.Clone();
+            next.Posters.Add(champion);
+            return next;
+        }
+
+        public static bool OwnsPoster(Profile p, string champion) => p.Posters.Contains(champion);
+
+        /// <summary>La run d'histoire s'ouvre quand le champion est à toi et qu'une run normale est gagnée avec lui.</summary>
+        public static bool StoryOpen(Profile p, string champion) => IsUnlocked(p, champion) && HasWon(p, champion);
 
         // ---- gains de run, paliers -------------------------------------------
 

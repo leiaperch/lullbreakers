@@ -232,13 +232,15 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Un tirage par pool ; la run d'histoire ajoute une élite tirée à part, puis son combat de boss.</summary>
-        private List<string[]> DrawEncounters(Rng rng)
+        private List<string[]> DrawEncounters(Rng rng) => _story ? DrawStoryEncounters(rng, _seed, _champion.Id) : Enemies.EncounterPools.Select(pool => rng.Pick(pool).ToArray()).ToList();
+
+        /// <summary>Les quatre combats d'une run d'histoire : deux du tirage, une élite tirée à part, puis le boss du champion.</summary>
+        public static List<string[]> DrawStoryEncounters(Rng rng, uint seed, string champion)
         {
             var drawn = Enemies.EncounterPools.Select(pool => rng.Pick(pool).ToArray()).ToList();
-            if (!_story) return drawn;
-            var eliteRng = new Rng(_seed ^ StoryConstants.EliteSalt);
+            var eliteRng = new Rng(seed ^ StoryConstants.EliteSalt);
             var others = Enemies.EncounterPools[1].Where(ids => string.Join(",", ids) != string.Join(",", drawn[1])).ToList();
-            return new List<string[]> { drawn[0], drawn[1], eliteRng.Pick(others).ToArray(), Enemies.StoryEncounters[_champion.Id].ToArray() };
+            return new List<string[]> { drawn[0], drawn[1], eliteRng.Pick(others).ToArray(), Enemies.StoryEncounters[champion].ToArray() };
         }
 
         /// <summary>Le pool de récompenses du champion, plus sa carte d'histoire quand elle est ouverte.</summary>
@@ -303,7 +305,7 @@ namespace Lullbreakers.Engine
 
         public static List<string> DrawCards(ChampionDef champion, Rng rng) => DrawCards(champion.RewardPool, rng);
 
-        private static List<string> DrawCards(IReadOnlyList<string> pool, Rng rng)
+        public static List<string> DrawCards(IReadOnlyList<string> pool, Rng rng)
         {
             var chosen = new List<string>();
             while (chosen.Count < Constants.RewardChoices)

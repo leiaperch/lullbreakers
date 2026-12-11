@@ -16,6 +16,8 @@ namespace Lullbreakers.Engine
         public const string Event = "event";
         /// <summary>Halte entre deux quartiers (voir MapRunHalt.cs).</summary>
         public const string Halt = "halt";
+        /// <summary>Scène de BD d'une run d'histoire, avec ses deux réponses (voir MapRunStory.cs).</summary>
+        public const string Scene = "scene";
         public const string End = "end";
     }
 
@@ -74,8 +76,10 @@ namespace Lullbreakers.Engine
         private int _maxVoice;
         private string _result;
 
-        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null)
+        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false)
         {
+            _story = story;
+            _storyCard = storyCard;
             loadout ??= RunLoadout.None;
             _config = config ?? MapConfig.Default;
             _seed = seed;
@@ -95,7 +99,8 @@ namespace Lullbreakers.Engine
                 if (rares.Count > 0) _deck.Add(Entry(new Rng(seed ^ RareSalt).Pick(rares)));
             }
             _district = 0;
-            BeginDistrict();
+            if (_story) BeginStory();
+            else BeginDistrict();
         }
 
         public uint Seed => _seed;
@@ -192,6 +197,12 @@ namespace Lullbreakers.Engine
         private void FinishBoss()
         {
             _gold += _config.BossGold;
+            if (_story)
+            {
+                _result = "victory";
+                _stage = MapStage.End;
+                return;
+            }
             _district += 1;
             if (_district >= _config.DistrictCount)
             {
@@ -309,7 +320,7 @@ namespace Lullbreakers.Engine
         private void OpenReward()
         {
             _rewardChoices = new List<string>();
-            if (_door.Reward == RewardKind.Card) _rewardChoices = Run.DrawCards(_champion, _rng);
+            if (_door.Reward == RewardKind.Card) _rewardChoices = Run.DrawCards(CardPool(), _rng);
             if (_door.Reward == RewardKind.Ally) _rewardChoices = DrawAllies();
             _stage = MapStage.Reward;
         }
@@ -330,6 +341,11 @@ namespace Lullbreakers.Engine
 
         private void Advance()
         {
+            if (_story)
+            {
+                StoryNext();
+                return;
+            }
             if (_crossroad >= _config.CrossroadsPerDistrict) StartForcedCampfire();
             else BeginCrossroad();
         }

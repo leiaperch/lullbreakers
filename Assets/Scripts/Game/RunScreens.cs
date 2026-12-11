@@ -528,17 +528,43 @@ namespace Lullbreakers.Game
             bool won = run.Result == "victory" || run.Result == "practice";
             var col = NewScreen("End");
             Ui.Label(col, run.Result == "practice" ? "PRACTICE DONE" : won ? "VICTORY" : "DEFEAT", 96, won ? Pal.AccentInk : Pal.Danger, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Label(col, run.Result == "practice" ? "One fight, no stakes. Now do it for real." : won ? "The Lull is broken." : $"You fell in {GameText.District(run.District)}.", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
+            Ui.Label(col, run.Result == "practice" ? "One fight, no stakes. Now do it for real." : run.Story ? (won ? "The story is told." : "The story ends here.") : won ? "The Lull is broken." : $"You fell in {GameText.District(run.District)}.", Ui.Heading, Pal.Ink, TextAnchor.MiddleCenter);
             var panel = Ui.Panel(col, "Stats", Pal.Paper2, Pal.Ink, 8f, 24);
             Ui.Label(panel, $"{Cards.Champions[_s.Champion].Name}   Combats {run.CombatsPlayed}   Gold {run.Gold}   Deck {run.Deck.Count}", Ui.Body, Pal.Ink);
             Ui.Label(panel, "Setlist", Ui.Small, Pal.Ink, style: FontStyle.Bold);
             Ui.Label(panel, Setlist(), Ui.Small, Pal.Ink);
             Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Ink);
             if (run.Result != "practice") AccountGains(panel);
+            if (run.Story && run.Result == "victory") StoryReward(col);
             var gap = Ui.Node(col, "Gap");
             Ui.Size(gap, flexH: 1f);
-            Ui.Button(col, "again", "New run", () => BeginRun(_s.Champion), primary: true);
+            Ui.Button(col, "again", run.Story ? "Play the story again" : "New run", () => BeginRun(_s.Champion, run.Story), primary: true);
             Ui.Button(col, "menu", "Menu", ToMenu);
+        }
+
+        /// <summary>Ce qu'une histoire gagnée apporte : l'affiche alternative, la carte d'histoire, le défi ouvert (proto : storyBlock).</summary>
+        private void StoryReward(Transform col)
+        {
+            string id = _s.Champion;
+            string state = _storyNew ? "New" : "Already won";
+            var panel = Ui.Panel(col, "StoryReward", Pal.Paper2, Pal.Ink, 8f, 20);
+            Ui.Label(panel, $"Story complete: {Cards.Champions[id].Name}", Ui.Body, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            var row = Ui.Row(panel, "Items", 20, 0);
+            Ui.Size(row, h: 330f);
+            void Item(Sprite sprite, string title, string name)
+            {
+                var item = Ui.Row(row, "Item", 12, 0);
+                Ui.Size(item, flexW: 1f);
+                Ui.Picture(item, sprite, 150f, 224f, title);
+                var text = Ui.Column(item, "Caption", 4, 0);
+                Ui.Size(text, flexW: 1f);
+                Ui.Label(text, title, Ui.Small, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+                Ui.Label(text, name, Ui.Small, Pal.Ink);
+                Ui.Label(text, state, Ui.Small, Pal.AccentInk, TextAnchor.UpperLeft, FontStyle.Bold);
+            }
+            Item(Art.AltFlyer(id), "Alternate poster", Cards.Champions[id].Name);
+            Item(Art.StoryCard(id), "Story card", StoryConstants.CardNames[id]);
+            Ui.Label(panel, _storyNew ? "Challenge unlocked" : "Challenge open", Ui.Small, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
         }
 
         // ---- fenêtres -------------------------------------------------------

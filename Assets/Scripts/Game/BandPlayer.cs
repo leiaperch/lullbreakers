@@ -18,6 +18,10 @@ namespace Lullbreakers.Game
         private const float StopFade = 0.4f;
         private const float BusVolume = 0.8f;
         private const string LoopsPath = "Loops/";
+        private const float SceneCutoffHz = 900f;
+        private const float SceneGain = 0.3548f;
+        private const float SceneFadeIn = 1.5f;
+        private const float SceneFadeOut = 0.6f;
 
         private sealed class Layer
         {
@@ -47,6 +51,8 @@ namespace Lullbreakers.Game
         private float _fade = LayerFade;
         private bool _live;
         private bool _ringing;
+        private AudioSource _scene;
+        private float _sceneTarget;
 
         public bool Live => _live;
         public string Champion => _champion;
@@ -150,8 +156,34 @@ namespace Lullbreakers.Game
 
         private AudioClip Pick(string name, string variant) => Clip(BandNames.Variant(name, variant)) ?? Clip(name);
 
+        /// <summary>Sous une scène d'histoire : la boucle d'hymne du champion, passe-bas à 900 Hz et à -9 dB (proto : startSceneMusic).</summary>
+        public void SceneMusic(string champion)
+        {
+            var clip = Clip(BandNames.Layer(champion, "anthem", loud: false));
+            if (clip == null) return;
+            if (_scene == null)
+            {
+                _scene = NewSource("scene", loop: true);
+                _scene.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency = SceneCutoffHz;
+            }
+            if (_scene.clip != clip) { _scene.Stop(); _scene.clip = clip; }
+            if (!_scene.isPlaying) _scene.Play();
+            _sceneTarget = SceneGain * BusVolume * Levels.Music;
+        }
+
+        public void StopSceneMusic() => _sceneTarget = 0f;
+
+        private void FadeScene()
+        {
+            if (_scene == null) return;
+            float step = Time.unscaledDeltaTime * SceneGain / (_sceneTarget > _scene.volume ? SceneFadeIn : SceneFadeOut);
+            _scene.volume = Mathf.MoveTowards(_scene.volume, _sceneTarget, step);
+            if (_sceneTarget == 0f && _scene.volume == 0f && _scene.isPlaying) _scene.Stop();
+        }
+
         private void Update()
         {
+            FadeScene();
             if (!_ringing) return;
             double now = AudioSettings.dspTime;
             if (_live)

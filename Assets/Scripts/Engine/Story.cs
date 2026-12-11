@@ -37,6 +37,14 @@ namespace Lullbreakers.Engine
 
         public static readonly IReadOnlyList<string> SceneEffects = new[] { "card", "rare", "heal", "gold" };
 
+        /// <summary>Nom affiché de la carte d'histoire de chaque champion.</summary>
+        public static readonly IReadOnlyDictionary<string, string> CardNames = new Dictionary<string, string>
+        {
+            ["rasp"] = "Pirate Signal", ["keena"] = "Her Name Again", ["lathe"] = "Mentor's Metronome", ["bodge"] = "Car Stereo Tape",
+            ["rally"] = "Lay Down Arms", ["mend"] = "Two Voices", ["fray"] = "Allowed to Cry", ["tarry"] = "Wake Call",
+            ["crank"] = "Siren Bank", ["pager"] = "Jailbreak",
+        };
+
         /// <summary>Carte d'histoire de chaque champion.</summary>
         public static readonly IReadOnlyDictionary<string, string> CardIds = new Dictionary<string, string>
         {

@@ -27,6 +27,7 @@ namespace Lullbreakers.Game
         private Profile _profile;
         private RunGains _gains;
         private bool _doubled;
+        private bool _storyNew;
         private readonly HashSet<string> _bring = new HashSet<string>();
         private string _note;
         private string _detail;
@@ -69,14 +70,18 @@ namespace Lullbreakers.Game
             var seen = _s.Offered.Concat(run.Deck.Select(c => c.Id)).ToList();
             _gains = ProfileRules.GainsOf(result);
             Mutate(p => ProfileRules.MarkSeen(ProfileRules.SettleRun(p, result, _s.Loadout, NowMs()).Profile, seen));
+            if (!result.Victory) return;
+            if (!_s.Story) { Mutate(p => ProfileRules.RecordVictory(p, _s.Champion)); return; }
+            _storyNew = !ProfileRules.OwnsPoster(FreshProfile(), _s.Champion);
+            Mutate(p => ProfileRules.WinPoster(p, _s.Champion));
         }
 
-        private void BeginRun(string champion)
+        private void BeginRun(string champion, bool story = false)
         {
             var prep = ProfileRules.PrepareRun(FreshProfile(), _bring, NowMs());
             SaveProfile(prep.Profile);
             _bring.Clear();
-            StartRun(champion, null, prep.Loadout);
+            StartRun(champion, null, prep.Loadout, story);
         }
 
         private void WatchAd(Action reward)
@@ -462,6 +467,7 @@ namespace Lullbreakers.Game
             Ui.Label(list, $"{total.Count(known.Contains)} of {total.Count} cards met", Ui.Small, Pal.Ink).name = "met";
             foreach (string card in def.RewardPool) DeckCard(list, card, id, 0, known.Contains(card));
             Ui.Label(sheet, _note ?? "", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (open) StoryEntry(sheet, p, id);
             Ui.Button(sheet, "back", "Back to the hideout", () => { _detail = null; _confirm = null; _note = null; Render(); }, size: Ui.Body, height: 100f);
         }
 
@@ -476,6 +482,15 @@ namespace Lullbreakers.Game
                 Ui.Size(times, w: 96f, flexW: 0f);
             }
             DefCardWidget(row, "deck:" + card, card, null, count > 0 ? WideCard - 120f : WideCard - 24f, WideCardHeight, met ? null : "Not met yet", !met, champion);
+        }
+
+        /// <summary>Lance la run d'histoire du champion quand le compte l'ouvre ; sinon dit ce qui manque (proto : storyGate).</summary>
+        private void StoryEntry(Transform parent, Profile p, string id)
+        {
+            bool can = ProfileRules.StoryOpen(p, id);
+            var b = Ui.Button(parent, "story", "Play story", () => BeginRun(id, true), primary: can, size: Ui.Body, height: 100f);
+            b.interactable = can;
+            if (!can) Ui.Label(parent, "Win a normal run with this champion first.", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
         }
 
         private void LockBlock(Transform info, Profile p, string id)

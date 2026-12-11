@@ -26,6 +26,7 @@ namespace Lullbreakers.Game.Tests
                     case MapStage.Campfire: ok = run.CampfireDone ? s.LeaveCampfire() : s.Rest(); break;
                     case MapStage.Fence: ok = s.LeaveStep(); break;
                     case MapStage.Halt: ok = Halt(s); break;
+                    case MapStage.Scene: ok = s.ChooseScene("gold"); break;
                     default: ok = Event(s); break;
                 }
                 Assert.IsTrue(ok, $"action refusée à l'étape {run.Stage}");

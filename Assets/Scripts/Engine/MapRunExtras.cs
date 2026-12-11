@@ -76,7 +76,7 @@ namespace Lullbreakers.Engine
         {
             var cards = new List<string>();
             for (int guard = 0; cards.Count < _config.ShopCards && guard < _config.ShopCards * 4; guard++)
-                foreach (string id in Run.DrawCards(_champion, _rng))
+                foreach (string id in Run.DrawCards(CardPool(), _rng))
                     if (cards.Count < _config.ShopCards && !cards.Contains(id)) cards.Add(id);
             return cards;
         }

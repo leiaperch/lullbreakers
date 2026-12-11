@@ -217,10 +217,11 @@ namespace Lullbreakers.Game
             else _store.Save(_s.Serialize());
         }
 
-        private void StartRun(string champion, int? startVoice = null, RunLoadout loadout = null)
+        private void StartRun(string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false)
         {
             _store.LastChampion = champion;
-            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice, loadout);
+            bool card = story && ProfileRules.OwnsPoster(FreshProfile(), champion);
+            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice, loadout, story, card);
             _gains = default;
             _doubled = false;
             _s.Heard += OnHeard;
@@ -265,6 +266,7 @@ namespace Lullbreakers.Game
 
         /// <summary>Pour les tests : lance une partie avec une Voix de départ donnée.</summary>
         public void StartForTest(string champion, int voice) => StartRun(champion, voice);
+        public void StartStoryForTest(string champion, int voice) => StartRun(champion, voice, null, true);
 
         /// <summary>Pour les tests et les captures : ouvre l'écran de sélection sur ce champion, sans animation.</summary>
         public void SelectForTest(string champion)
@@ -317,6 +319,7 @@ namespace Lullbreakers.Game
             Clear(_overlay);
             Clear(_top);
             _profile = FreshProfile();
+            SyncScene();
             if (_view != View.Loading && _view != View.Intro) BuildTopbar();
             switch (ScreenName)
             {
@@ -335,6 +338,7 @@ namespace Lullbreakers.Game
                 case "fence": BuildFence(); break;
                 case "event": BuildEvent(); break;
                 case "halt": BuildHalt(); break;
+                case "scene": BuildScene(); break;
                 default: BuildEnd(); break;
             }
             BuildOverlay();
@@ -359,6 +363,7 @@ namespace Lullbreakers.Game
         {
             if (_view != View.Run || _s == null) return "";
             var run = _s.Run;
+            if (run.Story) return run.Stage == MapStage.End ? "" : "Story";
             return run.Stage == MapStage.End ? "" : GameText.District(run.Stage == MapStage.Halt ? Mathf.Max(0, run.District - 1) : run.District);
         }
 

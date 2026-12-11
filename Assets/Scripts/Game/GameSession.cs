@@ -12,7 +12,8 @@ namespace Lullbreakers.Game
     public sealed class GameSession
     {
         public const int LogLimit = 8;
-        private const string SaveVersion = "v2";
+        private const string SaveVersion = "v3";
+        private const string PreviousSaveVersion = "v2";
         private const string LegacySaveVersion = "v1";
         private const char LoadoutSeparator = ',';
         private const char FieldSeparator = '|';
@@ -25,18 +26,22 @@ namespace Lullbreakers.Game
         private readonly uint _seed;
         private readonly int? _startVoice;
         private readonly RunLoadout _loadout;
+        private readonly bool _story;
+        private readonly bool _storyCard;
         private readonly HashSet<string> _offered = new HashSet<string>();
         private readonly List<string> _actions = new List<string>();
         private readonly List<string> _log = new List<string>();
         private bool _replaying;
 
-        public GameSession(uint seed, string champion, int? startVoice = null, RunLoadout loadout = null)
+        public GameSession(uint seed, string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false)
         {
+            _story = story;
+            _storyCard = storyCard;
             _seed = seed;
             _champion = champion;
             _startVoice = startVoice;
             _loadout = loadout ?? RunLoadout.None;
-            _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice, loadout: _loadout);
+            _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice, loadout: _loadout, story: story, storyCard: storyCard);
         }
 
         /// <summary>Levé pour chaque événement de combat, hors reprise d'une sauvegarde ; le son s'y branche.</summary>
@@ -45,6 +50,8 @@ namespace Lullbreakers.Game
         public MapRun Run => _run;
         public uint Seed => _seed;
         public string Champion => _champion;
+        public bool Story => _story;
+        public bool StoryCard => _storyCard;
         /// <summary>Ce que la run a emporté du compte (vies, carte rare, or) ; reste le même après une reprise.</summary>
         public RunLoadout Loadout => _loadout;
         /// <summary>Cartes proposées pendant la run (récompenses, étal de Hock, cadeaux de halte) : elles comptent comme croisées.</summary>
@@ -54,9 +61,12 @@ namespace Lullbreakers.Game
 
         // ---- sauvegarde -----------------------------------------------------
 
-        public string Serialize() => string.Join(FieldSeparator.ToString(), SaveVersion, _seed, _champion, _startVoice?.ToString() ?? NoTarget, LoadoutText(_loadout), string.Join(ActionSeparator.ToString(), _actions));
+        public string Serialize() => string.Join(FieldSeparator.ToString(), SaveVersion, _seed, _champion, _startVoice?.ToString() ?? NoTarget, LoadoutText(_loadout), StoryText(), string.Join(ActionSeparator.ToString(), _actions));
 
         private static string LoadoutText(RunLoadout l) => string.Join(LoadoutSeparator.ToString(), l.Lives, l.ReserveLife, l.BonusLife, l.RareCard ? 1 : 0, l.StartGold);
+
+        /// <summary>0 run normale, 1 run d'histoire, 2 run d'histoire avec la carte d'histoire du champion.</summary>
+        private string StoryText() => !_story ? "0" : _storyCard ? "2" : "1";
 
         private static RunLoadout ParseLoadout(string text)
         {
@@ -73,12 +83,15 @@ namespace Lullbreakers.Game
             if (string.IsNullOrEmpty(save)) return null;
             var parts = save.Split(FieldSeparator);
             bool legacy = parts.Length == 5 && parts[0] == LegacySaveVersion;
-            if (!legacy && (parts.Length != 6 || parts[0] != SaveVersion)) return null;
+            bool previous = parts.Length == 6 && parts[0] == PreviousSaveVersion;
+            if (!legacy && !previous && (parts.Length != 7 || parts[0] != SaveVersion)) return null;
+            string mode = parts.Length == 7 ? parts[5] : "0";
+            if (mode != "0" && mode != "1" && mode != "2") return null;
             if (!uint.TryParse(parts[1], out uint seed) || !Cards.Champions.ContainsKey(parts[2])) return null;
             var loadout = legacy ? RunLoadout.None : ParseLoadout(parts[4]);
             if (loadout == null) return null;
             int? voice = parts[3] == NoTarget ? (int?)null : int.Parse(parts[3]);
-            var session = new GameSession(seed, parts[2], voice, loadout);
+            var session = new GameSession(seed, parts[2], voice, loadout, mode != "0", mode == "2");
             session._replaying = true;
             foreach (string action in parts[parts.Length - 1].Split(new[] { ActionSeparator }, StringSplitOptions.RemoveEmptyEntries))
                 if (!session.Replay(action)) return null;
@@ -115,6 +128,7 @@ namespace Lullbreakers.Game
                 case "hremove": return HaltRemoveCard(arg);
                 case "hback": return BackToHaltGifts();
                 case "hleave": return LeaveHalt();
+                case "scene": return ChooseScene(arg);
                 default: return false;
             }
         }
@@ -224,5 +238,6 @@ namespace Lullbreakers.Game
         public bool HaltRemoveCard(string uid) => Done(_run.HaltRemoveCard(uid), $"hremove{ArgSeparator}{uid}");
         public bool BackToHaltGifts() => Done(_run.BackToHaltGifts(), "hback");
         public bool LeaveHalt() => Done(_run.LeaveHalt(), "hleave");
+        public bool ChooseScene(string effect) => Done(_run.ChooseScene(effect), $"scene{ArgSeparator}{effect}");
     }
 }

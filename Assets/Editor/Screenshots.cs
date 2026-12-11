@@ -315,6 +315,44 @@ namespace Lullbreakers.EditorTools
         }
 
         /// <summary>Bulles de réplique en combat (speech-rasp, speech-enemy, speech-ally) et grille du deck (deck.png).</summary>
+        public static void CaptureStory()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                string champion = System.Environment.GetEnvironmentVariable("STORY_CHAMPION") ?? "rasp";
+                app.StartStoryForTest(champion, 100000);
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                var run = app.Session.Run;
+                void Fight() { Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats()); run.FinishCombat(); }
+                for (int guard = 0; guard < 100 && run.Stage != MapStage.Scene; guard++)
+                    if (run.Stage == MapStage.Combat) Fight(); else if (run.Stage == MapStage.Reward) run.ClaimReward(run.RewardChoices.FirstOrDefault()); else run.LeaveStep();
+                app.RefreshForTest();
+                Write(app, "story-scene-1");
+                for (int i = 0; i < 3; i++) Click(app, "scene-next");
+                Write(app, "story-scene-3");
+                for (int i = 0; i < 30 && Click(app, "scene-next"); i++) { }
+                Write(app, "story-choices");
+                for (int guard = 0; guard < 100 && !(run.Stage == MapStage.Combat && run.Combat.Snapshot().Enemies.Any(e => e.Rule != null)); guard++)
+                {
+                    if (run.Stage == MapStage.Scene) app.Session.ChooseScene("gold");
+                    else if (run.Stage == MapStage.Combat) Fight();
+                    else if (run.Stage == MapStage.Reward) run.ClaimReward(run.RewardChoices.FirstOrDefault());
+                    else run.LeaveStep();
+                }
+                app.RefreshForTest();
+                Write(app, "story-boss");
+                Fight();
+                app.RefreshForTest();
+                Write(app, "story-end");
+                Debug.Log("[Screenshots] fait story " + champion);
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         public static void CaptureHalt()
         {
             Directory.CreateDirectory(OutDir);

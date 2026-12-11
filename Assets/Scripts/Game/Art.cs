@@ -46,7 +46,14 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Portrait d'un ennemi ou d'un allié, par son nom de fichier (`EnemyView.Image`).</summary>
-        public static Sprite Portrait(string image) => string.IsNullOrEmpty(image) ? null : Load("enemies/" + image);
+        public static Sprite Portrait(string image) => string.IsNullOrEmpty(image) ? null : Load(image.StartsWith("stories/") ? image : "enemies/" + image);
+
+        /// <summary>Planche de BD d'une scène d'histoire (1 ou 2).</summary>
+        public static Sprite Scene(string champion, int number) => Load($"stories/{champion}_scene{number}");
+
+        public static Sprite StoryCard(string champion) => Load("storycards/" + champion);
+
+        public static Sprite AltFlyer(string champion) => Load("flyers/" + champion + "_alt");
 
         public static Sprite Champion(string id) => Load("champions/" + id);
 

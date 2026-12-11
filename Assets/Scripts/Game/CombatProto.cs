@@ -190,10 +190,16 @@ namespace Lullbreakers.Game
             float col = n == 1 ? 168f : n == 2 ? 168f : 111f;
             float step = n == 1 ? 0f : n == 2 ? 182f : 121f;
             float first = 195f - (n - 1) * step / 2f - col / 2f;
-            for (int i = 0; i < n; i++) EnemyPoster(root, snap.Enemies[i], i, first + i * step, 66f - TopPx, col, n);
+            var shown = new HashSet<string>();
+            for (int i = 0; i < n; i++)
+            {
+                var rule = snap.Enemies[i].Rule;
+                bool repeat = rule != null && !shown.Add(rule.Name);
+                EnemyPoster(root, snap.Enemies[i], i, first + i * step, 66f - TopPx, col, n, repeat);
+            }
         }
 
-        private void EnemyPoster(Transform root, EnemyView e, int i, float x, float y, float w, int count)
+        private void EnemyPoster(Transform root, EnemyView e, int i, float x, float y, float w, int count, bool repeatRule = false)
         {
             bool target = _pendingCard != null;
             bool three = count == 3;
@@ -214,9 +220,10 @@ namespace Lullbreakers.Game
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 20;
             name.resizeTextMaxSize = name.fontSize;
-            float artH = three ? 56f : 66f;
+            bool ruled = e.Rule != null || e.SecondTarget;
+            float artH = ruled ? (three ? 22f : 30f) : (three ? 56f : 66f);
             var art = Photo(poster, Art.Portrait(e.Image), 6f, 29f, w - 12f, artH, Color.white);
-            Ink(art.gameObject, 1.6f, 0f);
+            if (art != null) Ink(art.gameObject, 1.6f, 0f);
             if (e.Intent != null)
             {
                 float stampH = e.Intent.Text.Length * (count == 3 ? 0.7f : 1f) > 18f ? 47f : 25f;
@@ -226,6 +233,7 @@ namespace Lullbreakers.Game
                 var t = Txt(stamp, e.Intent.Text.ToUpperInvariant(), count == 3 ? 11.4f : 15.2f, Ui.Display, RedInk, TextAnchor.MiddleCenter, 4f, 0f, w - 30f, stampH);
                 t.horizontalOverflow = HorizontalWrapMode.Wrap;
             }
+            if (e.Rule != null || e.SecondTarget) RuleStrip(poster, e, w, artH, three, repeatRule);
             float stripY = three ? 86f : 96f;
             var strip = Sheet(poster, "Hp", 6f, stripY, w - 8f, three ? 54f : 41f, Cream2, 0f, true, false, 3f, 31 + i);
             string brace = $"Brace {e.Brace}";
@@ -264,6 +272,25 @@ namespace Lullbreakers.Game
             button.targetGraphic = poster.GetComponent<Graphic>();
             button.targetGraphic.raycastTarget = true;
             button.onClick.AddListener(() => OnEnemy(e.Uid));
+        }
+
+        private static readonly Color RuleFill = new Color(0.1f, 0.1f, 0.12f, 0.9f);
+
+        /// <summary>Règle d'un boss d'histoire (ou ligne de seconde cible) au bas du portrait ; « Next turn » quand elle dort (proto : ruleNode).</summary>
+        private static void RuleStrip(Transform poster, EnemyView e, float w, float artH, bool three, bool repeat)
+        {
+            string head = e.Rule != null ? e.Rule.Name.ToUpperInvariant() + (e.Rule.Active ? "" : "  \u00b7  NEXT TURN") : "SECOND TARGET";
+            string body = e.Rule != null ? (repeat ? "Same rule as the first one." : e.Rule.Text) : "Hit it too, it never attacks";
+            float top = 29f + artH + 2f;
+            float h = (three ? 86f : 96f) - 3f - top;
+            var strip = Fill(poster, "Rule", 6f, top, w - 12f, h, RuleFill);
+            var title = Txt(strip, head, 9.4f, Zine.Marker, Cream, TextAnchor.UpperLeft, 3f, 1f, w - 18f, 11f);
+            FitOneLine(title, 12);
+            var text = Txt(strip, body, 8.4f, Ui.Font, e.Rule != null && !e.Rule.Active ? Cream2 : Cream, TextAnchor.UpperLeft, 3f, 12f, w - 18f, h - 13f);
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 14;
+            text.resizeTextMaxSize = text.fontSize;
         }
 
         // ---- scène : Rasp, ampli ---------------------------------------------
