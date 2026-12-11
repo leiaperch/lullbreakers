@@ -114,7 +114,7 @@ namespace Lullbreakers.Engine
                 _host.Emit("allyAct", "Fen strikes with the torch");
                 _host.HitRandom(FenDamage, false);
             }
-            if (_host.AnthemCount("marchOfThePresses") > 0 && !Pass(false)) return;
+            for (int i = 0; i < FreePasses(); i++) if (!Pass(false)) return;
             Pass(true);
         }
 
@@ -125,7 +125,7 @@ namespace Lullbreakers.Engine
         public void OnEnemyAttack() { }
 
         /// <summary>Une carte à Loop va dans la Machine au lieu de la défausse.</summary>
-        public string FateOf(CardDef def) => def.Loop > 0 ? "machine" : null;
+        public string FateOf(CardDef def, Card card) => def.Loop > 0 ? "machine" : null;
 
         /// <summary>Une carte à Loop jouée entre dans la Machine ; quand elle est pleine, la plus ancienne sort d'abord.</summary>
         public bool TakeSettled(Card card, CardDef def, Enemy target)
@@ -187,10 +187,14 @@ namespace Lullbreakers.Engine
             }, _machine.Select(e => e.Card).ToList());
         }
 
+        /// <summary>Passes qui gardent chaque Loop : une avec March of the Presses, une de plus en défi.</summary>
+        private int FreePasses() => (_host.AnthemCount("marchOfThePresses") > 0 ? 1 : 0) + (_host.Challenge ? ChallengeRules.LatheExtraReplays : 0);
+
         private int Slots()
         {
             int dorsey = _host.AllyId() == "dorsey" ? 1 : 0;
-            return Math.Min(MaxSlots, BaseSlots + _host.AnthemCount("sequencer") + dorsey);
+            int baseSlots = _host.Challenge ? ChallengeRules.LatheSlots : BaseSlots;
+            return Math.Min(MaxSlots, baseSlots + _host.AnthemCount("sequencer") + dorsey);
         }
 
         private void DropOldest()

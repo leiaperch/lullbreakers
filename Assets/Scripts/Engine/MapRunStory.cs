@@ -28,8 +28,11 @@ namespace Lullbreakers.Engine
         public int Scene => _scene;
 
         /// <summary>Le pool de cartes tiré en récompense ou chez le receleur, plus la carte d'histoire quand elle est ouverte.</summary>
-        private IReadOnlyList<string> CardPool() =>
-            _storyCard ? _champion.RewardPool.Concat(new[] { StoryConstants.CardIds[_champion.Id] }).ToList() : _champion.RewardPool;
+        private IReadOnlyList<string> CardPool()
+        {
+            var pool = _storyCard ? _champion.RewardPool.Concat(new[] { StoryConstants.CardIds[_champion.Id] }).ToList() : _champion.RewardPool;
+            return _challenge ? ChallengeRules.Pool(_champion.Id, pool) : pool;
+        }
 
         /// <summary>Ce qu'une run d'histoire gagnée débloque (l'affiche du champion et sa carte d'histoire) ; null sinon.</summary>
         public (string Poster, string StoryCard)? StoryRewards() =>

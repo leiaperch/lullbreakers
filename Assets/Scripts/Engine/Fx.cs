@@ -45,8 +45,8 @@ namespace Lullbreakers.Engine
         public virtual void Hit(int n) => _verbs.Hit(n);
         public virtual void HitAll(int n) => _verbs.HitAll(n);
         public void HitRandom(int n) => _verbs.HitRandom(n);
-        public void Guard(int n) => _verbs.Guard(n);
-        public void Draw(int n) => _verbs.Draw(n);
+        public virtual void Guard(int n) => _verbs.Guard(n);
+        public virtual void Draw(int n) => _verbs.Draw(n);
         public void DrawNextTurn(int n) => _verbs.DrawNextTurn(n);
         public void GainBeats(int n) => _verbs.GainBeats(n);
         public void Crack(int n, bool all) => _verbs.Crack(n, all);

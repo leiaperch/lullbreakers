@@ -353,6 +353,56 @@ namespace Lullbreakers.EditorTools
             finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
         }
 
+        /// <summary>Mur des trophées (trophies-hub, trophies-wall, trophies-sheet), combat de défi avec pioche retournée et mélange (challenge-deal, challenge-shuffle), fin de défi (challenge-end).</summary>
+        public static void CaptureChallenge()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            var store = new MemoryStore();
+            var p = Lullbreakers.Engine.ProfileRules.NewProfile(0);
+            foreach (string id in new[] { "rasp", "keena" }) p = Lullbreakers.Engine.ProfileRules.WinPoster(p, id);
+            p = Lullbreakers.Engine.ProfileRules.WinBack(p, "rasp");
+            p = Lullbreakers.Engine.ProfileRules.RecordChallengeScore(p, "rasp", Lullbreakers.Engine.ChallengeScore.Defeat(2, 6));
+            p = Lullbreakers.Engine.ProfileRules.Equip(p, "keena", "back", "rasp");
+            store.ProfileJson = Lullbreakers.Engine.ProfileRules.ToJson(p);
+            var app = GameApp.Create(store);
+            try
+            {
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.ShowForTest("hub");
+                Write(app, "trophies-hub");
+                app.ShowForTest("trophies");
+                Write(app, "trophies-wall");
+                app.ShowForTest("trophies", "rasp");
+                Write(app, "trophies-sheet");
+                app.StartChallengeForTest("keena", 100000);
+                Lullbreakers.Game.Motion.ForceReduced(false);
+                app.Session.ChooseDoor(0);
+                app.RefreshForTest();
+                foreach (var d in app.Content.GetComponentsInChildren<DealFlip>(true)) d.Scrub(DealFlip.Seconds * 0.64f + d.Delay);
+                Write(app, "challenge-deal");
+                var shuffle = app.Content.GetComponentsInChildren<ShuffleFx>(true).FirstOrDefault()
+                    ?? ShuffleFx.Spawn(app.Content, new Vector2(195f * 1080f / 390f, -470f * 1080f / 390f), new Vector2(-150f * 1080f / 390f, -150f * 1080f / 390f), Art.Back("rasp"));
+                shuffle.Scrub(0.4f);
+                Write(app, "challenge-shuffle");
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.StartChallengeForTest("keena", 1);
+                var run = app.Session.Run;
+                for (int guard = 0; guard < 20 && run.Stage != MapStage.End; guard++)
+                {
+                    if (run.Stage == MapStage.Crossroad) run.ChooseDoor(0);
+                    else if (run.Stage == MapStage.Combat) { Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats()); run.FinishCombat(); }
+                    else run.LeaveStep();
+                }
+                app.SettleForTest();
+                app.RefreshForTest();
+                Write(app, "challenge-end");
+                Debug.Log("[Screenshots] fait challenge " + run.Result);
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         public static void CaptureHalt()
         {
             Directory.CreateDirectory(OutDir);

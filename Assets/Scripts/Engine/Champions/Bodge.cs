@@ -35,6 +35,13 @@ namespace Lullbreakers.Engine
 
         private readonly ICombatHost _host;
 
+        /// <summary>Taille du deck à laquelle un Smash brûle seulement : plus haute en défi.</summary>
+        public int SmashFloor => _host.Challenge ? ChallengeRules.BodgeSmashFloor : Constants.SmashFloor;
+
+        /// <summary>Défi : une carte du deck jouée est cassée tant que le deck de la run compte plus de ChallengeRules.BodgeSmashFloor cartes.</summary>
+        public string FateOf(CardDef def, Card card) =>
+            _host.Challenge && _host.IsDeckCard(card) && _host.DeckSize() > ChallengeRules.BodgeSmashFloor ? "smash" : null;
+
         public BodgeKit(ICombatHost host)
         {
             _host = host;
@@ -56,7 +63,7 @@ namespace Lullbreakers.Engine
             { "scraps", _host.Hand().Count(c => c.Id == ScrapId) },
             { "smashedThisFight", _host.SmashedIds().Count },
             { "deckSize", _host.DeckSize() },
-            { "floor", Constants.SmashFloor },
+            { "floor", SmashFloor },
         };
 
         public int BeatBonus() => 0;

@@ -106,6 +106,8 @@ namespace Lullbreakers.Engine
         private readonly int _runDeckSize;
         private readonly List<string> _smashedBefore;
         private readonly HashSet<string> _deckUids;
+        private readonly bool _challenge;
+        private readonly Rng _challengeRng;
         /// <summary>Cartes du deck cassées dans ce combat, dans l'ordre.</summary>
         private readonly List<Card> _smashed = new List<Card>();
 
@@ -114,6 +116,8 @@ namespace Lullbreakers.Engine
             _rng = options.Rng;
             _onTrack = options.OnTrack;
             _lives = options.Lives;
+            _challenge = options.Challenge;
+            _challengeRng = options.ChallengeRng ?? options.Rng;
             _runDeckSize = options.RunDeckSize ?? options.Deck.Count;
             _smashedBefore = new List<string>(options.SmashedBefore);
             _champion = Cards.ChampionOf(options.Champion);
@@ -128,6 +132,7 @@ namespace Lullbreakers.Engine
             _drawPile = options.ShuffleDeck ? _rng.Shuffle(cards) : cards;
             foreach (var spec in options.Enemies) Spawn(spec.Id, spec.Voice);
             foreach (var e in _enemies.ToList()) PlanIntent(e);
+            _kit.StartFight();
             StartTurnInternal();
             _opening = Flush();
         }
@@ -204,9 +209,7 @@ namespace Lullbreakers.Engine
             var bar = MakeBar(fullBar);
             _barEmitted = true;
             _onTrack(new TrackEvent { Kind = "bar", Bar = bar });
-            var kept = _hand.Where(_kit.KeepsInHand).ToList();
-            _discard.AddRange(_hand.Where(c => !kept.Contains(c)));
-            _hand = kept;
+            ClearHand();
             _kit.EndTurn();
             WatchPlayer();
             _player.Mute = Math.Max(0, _player.Mute - 1);
@@ -447,7 +450,7 @@ namespace Lullbreakers.Engine
             _story.StartTurn();
             _kit.StartTurn();
             if (CheckEnd()) return;
-            int count = Constants.HandSize + _accent + _extraDraw;
+            int count = Math.Max(0, Constants.HandSize + _accent + _extraDraw + _kit.DrawDelta());
             _accent = 0;
             _extraDraw = 0;
             Draw(count);
@@ -515,7 +518,7 @@ namespace Lullbreakers.Engine
             if (def.Type == CardType.Ally) return "ally";
             if (def.Burn || card.Temp) return "burn";
             if (def.Smash) return "smash";
-            return _kit.FateOf(def) ?? "discard";
+            return _kit.FateOf(def, card) ?? "discard";
         }
 
         private void Settle(Card card, CardDef def, Enemy target)
@@ -716,9 +719,10 @@ namespace Lullbreakers.Engine
         {
             string name = Cards.ById[card.Id].Name;
             bool inDeck = _deckUids.Contains(card.Uid);
-            bool floor = inDeck && DeckSize() <= Constants.SmashFloor;
+            int smashFloor = _kit.SmashFloor;
+            bool floor = inDeck && DeckSize() <= smashFloor;
             if (inDeck && !floor) _smashed.Add(card);
-            string text = floor ? $"deck at {Constants.SmashFloor} cards, {name} burns instead" : $"{name} is smashed";
+            string text = floor ? $"deck at {smashFloor} cards, {name} burns instead" : $"{name} is smashed";
             Emit("smash", text, D(("cardId", card.Id), ("uid", card.Uid), ("floor", floor)));
             BurnCard(card);
             Requiem(card);
@@ -761,6 +765,20 @@ namespace Lullbreakers.Engine
             Emit("discard", $"{_champion.Name} discards {Cards.ById[card.Id].Name}", D(("cardId", card.Id), ("uid", card.Uid)));
             _kit.OnDiscard(card);
             Requiem(card);
+        }
+
+        /// <summary>La main quitte le tour : les cartes gardées restent, un kit qui balaie défausse le reste avec ses Requiems, sinon défausse simple.</summary>
+        private void ClearHand()
+        {
+            if (_kit.SweepsHand())
+            {
+                _state = "bar";
+                DiscardHand();
+                return;
+            }
+            var kept = _hand.Where(_kit.KeepsInHand).ToList();
+            _discard.AddRange(_hand.Where(c => !kept.Contains(c)));
+            _hand = kept;
         }
 
         private int DiscardHand()

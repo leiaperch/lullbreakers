@@ -70,9 +70,13 @@ namespace Lullbreakers.Engine
         private int _sampledPlayed;
         private int _cadence;
 
+        private readonly double _sampleShare;
+
+        /// <summary>Défi : une carte Sampled copie ChallengeRules.CrankSampleShare de l'attaque et brûle en fin de tour.</summary>
         public CrankKit(ICombatHost host)
         {
             _host = host;
+            _sampleShare = host.Challenge ? ChallengeRules.CrankSampleShare : CrankChampion.SampleAttackShare;
         }
 
         public int SampledPlayed => _sampledPlayed;
@@ -117,7 +121,11 @@ namespace Lullbreakers.Engine
             if (_host.AllyId() == CrankChampion.Nib) Nib();
         }
 
-        public void EndTurn() => _cadence = 0;
+        public void EndTurn()
+        {
+            _cadence = 0;
+            if (_host.Challenge) _host.BurnHand(c => c.Id == CrankChampion.SampledId);
+        }
 
         public bool KeepsInHand(Card card) => card.Id == CrankChampion.SampledId;
 
@@ -229,7 +237,7 @@ namespace Lullbreakers.Engine
         {
             if (enemy.Target == "ally" && string.IsNullOrEmpty(_host.AllyId())) return null;
             var intent = enemy.Intent;
-            int amount = (int)Math.Ceiling(_host.AttackValue(enemy, intent.Amount) * CrankChampion.SampleAttackShare);
+            int amount = (int)Math.Ceiling(_host.AttackValue(enemy, intent.Amount) * _sampleShare);
             return new Payload { Kind = "attack", Amount = amount, Times = intent.Times };
         }
 

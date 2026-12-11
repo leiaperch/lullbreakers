@@ -28,6 +28,8 @@ namespace Lullbreakers.Game
         private RunGains _gains;
         private bool _doubled;
         private bool _storyNew;
+        private bool _backNew;
+        private ChallengeScore _score;
         private readonly HashSet<string> _bring = new HashSet<string>();
         private string _note;
         private string _detail;
@@ -70,18 +72,29 @@ namespace Lullbreakers.Game
             var seen = _s.Offered.Concat(run.Deck.Select(c => c.Id)).ToList();
             _gains = ProfileRules.GainsOf(result);
             Mutate(p => ProfileRules.MarkSeen(ProfileRules.SettleRun(p, result, _s.Loadout, NowMs()).Profile, seen));
+            _backNew = false;
+            _score = null;
+            if (run.Challenge)
+            {
+                _score = run.ChallengeScoreOf();
+                Mutate(p => ProfileRules.RecordChallengeScore(p, _s.Champion, _score));
+                if (!result.Victory) return;
+                _backNew = !ProfileRules.OwnsBack(FreshProfile(), _s.Champion);
+                Mutate(p => ProfileRules.WinBack(p, _s.Champion));
+                return;
+            }
             if (!result.Victory) return;
             if (!_s.Story) { Mutate(p => ProfileRules.RecordVictory(p, _s.Champion)); return; }
             _storyNew = !ProfileRules.OwnsPoster(FreshProfile(), _s.Champion);
             Mutate(p => ProfileRules.WinPoster(p, _s.Champion));
         }
 
-        private void BeginRun(string champion, bool story = false)
+        private void BeginRun(string champion, bool story = false, bool challenge = false)
         {
             var prep = ProfileRules.PrepareRun(FreshProfile(), _bring, NowMs());
             SaveProfile(prep.Profile);
             _bring.Clear();
-            StartRun(champion, null, prep.Loadout, story);
+            StartRun(champion, null, prep.Loadout, story, challenge);
         }
 
         private void WatchAd(Action reward)
@@ -99,6 +112,7 @@ namespace Lullbreakers.Game
         private void ToHub()
         {
             _view = View.Hub;
+            _trophy = null;
             _detail = null;
             _confirm = null;
             _note = null;
@@ -109,6 +123,7 @@ namespace Lullbreakers.Game
         private void GoTo(View view)
         {
             _view = view;
+            _trophy = null;
             _detail = null;
             _confirm = null;
             _note = null;
@@ -267,6 +282,10 @@ namespace Lullbreakers.Game
             var setlist = HideObject(row, "setlist", "setlist", "Setlist", "Your route of tiers", claimable > 0 ? $"{claimable} to claim" : null, false, () => GoTo(View.Setlist));
             var dealer = HideObject(row, "dealer", "caisse", "Dealer", "Spend your cassettes", ProfileRules.FreeOfferAvailable(p, NowMs()) ? "Free offer" : null, false, () => GoTo(View.Dealer));
             foreach (var b in new[] { champions, setlist, dealer }) Ui.Size(b, w: 0f, flexW: 1f);
+            var wall = Ui.Row(list, "WallShelf", 14, 0);
+            Ui.Size(wall, h: ObjectHeight);
+            var trophies = HideObject(wall, "trophies", "trophees", "Trophies", $"What you've won: {p.Posters.Count * 2 + p.Backs.Count} of {Cards.Champions.Count * TrophySlots}", null, false, () => GoTo(View.Trophies));
+            Ui.Size(trophies, w: 0f, flexW: 1f);
             if (saved) Ui.Button(list, "continue", "Continue run", ContinueRun, primary: true, size: Ui.Body, height: 100f);
             if (p.Lives < ProfileConstants.MaxReserveLives)
                 Ui.Button(list, "life-ad", "Watch an ad: get a life back", () => WatchAd(() => { Mutate(q => ProfileRules.AddReserveLife(q, NowMs())); _note = "A life is back."; Render(); }), size: Ui.Small, height: 90f);
@@ -467,7 +486,6 @@ namespace Lullbreakers.Game
             Ui.Label(list, $"{total.Count(known.Contains)} of {total.Count} cards met", Ui.Small, Pal.Ink).name = "met";
             foreach (string card in def.RewardPool) DeckCard(list, card, id, 0, known.Contains(card));
             Ui.Label(sheet, _note ?? "", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (open) StoryEntry(sheet, p, id);
             Ui.Button(sheet, "back", "Back to the hideout", () => { _detail = null; _confirm = null; _note = null; Render(); }, size: Ui.Body, height: 100f);
         }
 
@@ -482,15 +500,6 @@ namespace Lullbreakers.Game
                 Ui.Size(times, w: 96f, flexW: 0f);
             }
             DefCardWidget(row, "deck:" + card, card, null, count > 0 ? WideCard - 120f : WideCard - 24f, WideCardHeight, met ? null : "Not met yet", !met, champion);
-        }
-
-        /// <summary>Lance la run d'histoire du champion quand le compte l'ouvre ; sinon dit ce qui manque (proto : storyGate).</summary>
-        private void StoryEntry(Transform parent, Profile p, string id)
-        {
-            bool can = ProfileRules.StoryOpen(p, id);
-            var b = Ui.Button(parent, "story", "Play story", () => BeginRun(id, true), primary: can, size: Ui.Body, height: 100f);
-            b.interactable = can;
-            if (!can) Ui.Label(parent, "Win a normal run with this champion first.", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
         }
 
         private void LockBlock(Transform info, Profile p, string id)

@@ -35,6 +35,11 @@ namespace Lullbreakers.Engine
         private bool _freeNext;
         private readonly HashSet<string> _freeCards = new HashSet<string>();
 
+        /// <summary>Défi : toute la main est défaussée en fin de tour et la pioche suivante compte une carte de moins.</summary>
+        public bool SweepsHand() => _host.Challenge;
+
+        public int DrawDelta() => _host.Challenge ? -ChallengeRules.KeenaDrawPenalty : 0;
+
         public KeenaKit(ICombatHost host)
         {
             _host = host;

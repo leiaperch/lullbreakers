@@ -43,10 +43,12 @@ namespace Lullbreakers.Engine
         private readonly ICombatHost _host;
         private int _heartache;
         private bool _hurt;
+        private readonly int _screamExtra;
 
         public FrayKit(ICombatHost host)
         {
             _host = host;
+            _screamExtra = host.Challenge ? ChallengeRules.ScreamExtra : 0;
         }
 
         public int Heartache => _heartache;
@@ -113,7 +115,7 @@ namespace Lullbreakers.Engine
 
         public int Scream()
         {
-            int spent = Halved() ? (_heartache + 1) / 2 : _heartache;
+            int spent = WithExtra(Halved() ? (_heartache + 1) / 2 : _heartache);
             Spend(spent);
             if (spent > 0) _host.HealPlayer(spent / FrayChampion.ScreamHealDivisor);
             return spent;
@@ -123,9 +125,12 @@ namespace Lullbreakers.Engine
         {
             int cost = Halved() ? (x + 1) / 2 : x;
             if (_heartache < cost) return false;
-            Spend(cost);
+            Spend(WithExtra(cost));
             return true;
         }
+
+        /// <summary>Défi : chaque Scream dépense du Heartache en plus, jamais plus que ce qu'on a.</summary>
+        private int WithExtra(int cost) => Math.Min(_heartache, cost + _screamExtra);
 
         private void Spend(int n)
         {
@@ -194,6 +199,8 @@ namespace Lullbreakers.Engine
         private const int NightPatrolDamage = 5;
         private const int NightPatrolPerPoint = 3;
 
+        private static readonly HashSet<string> ScreamAttacks = new HashSet<string> { "prizeSpeech", "spokenWord", "wail", "crescendo", "rippedTie", "catharsis", "nightPatrol", "allowedToCry" };
+
         private static CardDef Card(
             string id, string name, int cost, CardType type, Rarity rarity, TargetMode target, string text,
             Action<FrayFx> play, bool burn = false, bool choice = false, int? allyVoice = null, string image = null)
@@ -201,7 +208,7 @@ namespace Lullbreakers.Engine
             return new CardDef
             {
                 Id = id, Name = name, Cost = cost, Type = type, Rarity = rarity, Target = target, Text = text,
-                Burn = burn, Choice = choice, AllyVoice = allyVoice, Image = image,
+                Burn = burn, Choice = choice, AllyVoice = allyVoice, Image = image, Scream = ScreamAttacks.Contains(id),
                 Play = fx => play((FrayFx)fx),
             };
         }

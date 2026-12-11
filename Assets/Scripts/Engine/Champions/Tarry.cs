@@ -22,6 +22,8 @@ namespace Lullbreakers.Engine
     public interface ITarryApi
     {
         void Place(int slot, StarEffect effect);
+        /// <summary>Delay ajouté par le défi à toute carte (0 hors défi).</summary>
+        int ExtraDelay { get; }
         void Rewind();
         void SlowDown();
         void FallNearest();
@@ -40,7 +42,32 @@ namespace Lullbreakers.Engine
         }
 
         public string TargetUid => _target?.Uid;
-        public void Delay(int slot, StarEffect effect) => _kit.Place(slot, effect);
+        public void Delay(int slot, StarEffect effect) => _kit.Place(slot + _kit.ExtraDelay, effect);
+
+        /// <summary>Défi : les verbes immédiats d'une carte passent par le Night Sky à Delay 1 (le délai d'une carte immédiate plus le Delay en plus).</summary>
+        public override void Hit(int n)
+        {
+            if (_kit.ExtraDelay == 0) base.Hit(n);
+            else if (_target != null) _kit.Place(_kit.ExtraDelay, StarEffect.Hit(n, _target.Uid));
+        }
+
+        public override void HitAll(int n)
+        {
+            if (_kit.ExtraDelay == 0) base.HitAll(n);
+            else _kit.Place(_kit.ExtraDelay, StarEffect.HitAll(n));
+        }
+
+        public override void Guard(int n)
+        {
+            if (_kit.ExtraDelay == 0) base.Guard(n);
+            else _kit.Place(_kit.ExtraDelay, StarEffect.Guard(n));
+        }
+
+        public override void Draw(int n)
+        {
+            if (_kit.ExtraDelay == 0) base.Draw(n);
+            else _kit.Place(_kit.ExtraDelay, StarEffect.Draw(n));
+        }
         public void Rewind() => _kit.Rewind();
         public void SlowDown() => _kit.SlowDown();
         public void FallNearest() => _kit.FallNearest();
@@ -63,10 +90,18 @@ namespace Lullbreakers.Engine
         private int _seq;
         private bool _starting;
 
+        private readonly int _extraDelay;
+        private readonly double _fallFactor;
+
+        /// <summary>Défi : tout Delay grandit de ChallengeRules.TarryDelay et ce qui tombe frappe ChallengeRules.TarryFallFactor fois plus fort, arrondi à l'inférieur.</summary>
         public TarryKit(ICombatHost host)
         {
             _host = host;
+            _extraDelay = host.Challenge ? ChallengeRules.TarryDelay : 0;
+            _fallFactor = host.Challenge ? ChallengeRules.TarryFallFactor : 1.0;
         }
+
+        public int ExtraDelay => _extraDelay;
 
         public bool IsLoud() => false;
 
@@ -195,7 +230,7 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Effet d'une étoile qui tombe ; le boss Curfew Warden le réduit de moitié un tour sur deux (Lights Out).</summary>
-        private int Total(int amount, int power) => (int)Math.Floor((amount + power) * _host.StarFactor());
+        private int Total(int amount, int power) => (int)Math.Floor((amount + power) * _fallFactor * _host.StarFactor());
 
         private void Resolve(StarEffect effect, int power)
         {

@@ -59,9 +59,15 @@ namespace Lullbreakers.Engine
         private int _bets;
         private int _signs;
 
+        private readonly int _max;
+        private readonly int _breakdownFactor;
+
+        /// <summary>Défi : la Chain s'arrête à ChallengeRules.ChainMax et un Breakdown la compte ChallengeRules.BreakdownFactor fois de plus.</summary>
         public MendKit(ICombatHost host)
         {
             _host = host;
+            _max = host.Challenge ? ChallengeRules.ChainMax : Constants.ChainMax;
+            _breakdownFactor = host.Challenge ? ChallengeRules.BreakdownFactor : 1;
         }
 
         internal int Chain => _chain;
@@ -73,16 +79,21 @@ namespace Lullbreakers.Engine
             { "feedback", 0 }, { "feedbackMax", 0 }, { "posture", "quiet" },
         };
 
-        public Dictionary<string, object> ChampionView() => new Dictionary<string, object>
+        public Dictionary<string, object> ChampionView()
         {
-            { "id", "mend" },
-            { "chain", _chain },
-            { "lastVoice", _lastVoice },
-            { "max", Constants.ChainMax },
-            { "keeps", _host.AnthemCount(MendChampion.OpenCouncil) > 0 },
-            { "feud", Feud() },
-            { "signs", _signs },
-        }.WithMediator(_host.MediatorActive(), _voiceChanges);
+            var view = new Dictionary<string, object>
+            {
+                { "id", "mend" },
+                { "chain", _chain },
+                { "lastVoice", _lastVoice },
+                { "max", _max },
+                { "keeps", _host.AnthemCount(MendChampion.OpenCouncil) > 0 },
+                { "feud", Feud() },
+                { "signs", _signs },
+            };
+            if (_host.Challenge) view["breakdownFactor"] = _breakdownFactor;
+            return view.WithMediator(_host.MediatorActive(), _voiceChanges);
+        }
 
         public int BeatBonus() => 0;
 
@@ -146,7 +157,7 @@ namespace Lullbreakers.Engine
         internal void Raise(int n)
         {
             int before = _chain;
-            _chain = Math.Min(before + n, Constants.ChainMax);
+            _chain = Math.Min(before + n, _max);
             bool full = _chain == before;
             _host.Emit("chain", full ? $"Chain stays at {_chain}" : $"Chain {_chain}", ChainData(_chain, _lastVoice, full ? "full" : "up"));
             Patchwork(before);
@@ -155,7 +166,7 @@ namespace Lullbreakers.Engine
         /// <summary>Dégâts = base x max(Chain, 1) x 2 par All Clans Sign ; puis la Chain et la voix gardée s'effacent.</summary>
         internal void Breakdown(int baseDamage, bool all, Enemy target)
         {
-            int multiplier = MendChampion.Multiplier(_chain, _signs);
+            int multiplier = MendChampion.Multiplier(_chain, _signs) * _breakdownFactor;
             int amount = baseDamage * multiplier;
             _host.Emit("breakdown", $"Breakdown x{multiplier}", new Dictionary<string, object> { { "chain", _chain }, { "multiplier", multiplier } });
             if (all)
@@ -282,13 +293,13 @@ namespace Lullbreakers.Engine
             int chain = Convert.ToInt32(view["chain"]);
             if (def != null && def.Breakdown)
             {
-                int multiplier = Multiplier(chain, Convert.ToInt32(view["signs"]));
+                int multiplier = Multiplier(chain, Convert.ToInt32(view["signs"])) * (view.TryGetValue("breakdownFactor", out var factor) ? Convert.ToInt32(factor) : 1);
                 return new ChainPreview { Kind = "breakdown", Chain = chain, Multiplier = multiplier, Damage = def.BreakdownBase * multiplier, All = def.BreakdownAll };
             }
             if (def == null || def.Voice == null) return new ChainPreview { Kind = "none", Chain = chain };
             string kind = VoiceKind((string)view["lastVoice"], def.Voice, (bool)view["feud"]);
             int next = (kind == "up" ? chain + 1 : 1) + def.ChainBonus;
-            return new ChainPreview { Kind = kind, Chain = Math.Min(next, Constants.ChainMax) };
+            return new ChainPreview { Kind = kind, Chain = Math.Min(next, view.TryGetValue("max", out var max) ? Convert.ToInt32(max) : Constants.ChainMax) };
         }
 
         private static readonly CardDef[] CardList =

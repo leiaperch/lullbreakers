@@ -55,6 +55,12 @@ namespace Lullbreakers.Engine
         bool IntentHidden(Enemy e);
         bool MediatorActive();
         bool MediatorBreaksChain(int changes);
+        /// <summary>Le défi du champion est actif dans ce combat.</summary>
+        bool Challenge { get; }
+        /// <summary>Générateur à part de celui de la run : un tirage de défi ne déplace aucun autre tirage.</summary>
+        Rng ChallengeRng { get; }
+        /// <summary>La carte vient du deck de la run (ni Scrap, ni copie, ni Static).</summary>
+        bool IsDeckCard(Card card);
     }
 
     /// <summary>
@@ -81,10 +87,18 @@ namespace Lullbreakers.Engine
         void OnReturn(Card card) { }
         void OnSmash(Card card) { }
         int RequiemTimes() => 1;
+        /// <summary>Une fois par combat, après le plan des premières intentions et avant le premier tour.</summary>
+        void StartFight() { }
+        /// <summary>Vrai défausse toute la main en fin de tour, Requiems compris.</summary>
+        bool SweepsHand() => false;
+        /// <summary>Cartes ajoutées à la pioche de début de tour (négatif : moins de cartes).</summary>
+        int DrawDelta() => 0;
+        /// <summary>Taille du deck de la run à laquelle une carte cassée brûle seulement.</summary>
+        int SmashFloor => Constants.SmashFloor;
         void OnRequiem(Card card) { }
         void OnAllyChange() { }
         /// <summary>Un sort autre que 'discard' pour la carte jouée (par exemple 'machine'), ou null.</summary>
-        string FateOf(CardDef def) => null;
+        string FateOf(CardDef def, Card card) => null;
         /// <summary>Vrai garde la carte jouée hors de la défausse ; doit s'accorder avec FateOf.</summary>
         bool TakeSettled(Card card, CardDef def, Enemy target) => false;
         /// <summary>Un coup d'ennemi a pris de la Voice au-delà du Brace.</summary>

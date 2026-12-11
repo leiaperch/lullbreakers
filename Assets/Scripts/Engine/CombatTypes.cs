@@ -77,6 +77,10 @@ namespace Lullbreakers.Engine
         public IReadOnlyList<string> SmashedBefore = new string[0];
         /// <summary>Vies en plus pour ce combat : chacune relève le champion à ReviveShare de sa Voice max.</summary>
         public int Lives;
+        /// <summary>La règle de défi du champion s'applique (docs/mur-et-defis-spec.md).</summary>
+        public bool Challenge;
+        /// <summary>Générateur des tirages de défi ; par défaut celui du combat.</summary>
+        public Rng ChallengeRng;
     }
 
     // ---- vues en lecture seule ----------------------------------------------

@@ -23,6 +23,12 @@ namespace Lullbreakers.Engine
         public List<string> Victories = new List<string>();
         /// <summary>Champions dont l'affiche alternative est gagnée (run d'histoire réussie) ; leur carte d'histoire entre alors dans les récompenses.</summary>
         public List<string> Posters = new List<string>();
+        /// <summary>Champions dont le dos de carte est gagné (défi réussi).</summary>
+        public List<string> Backs = new List<string>();
+        /// <summary>Ce que porte chaque champion : affiche et dos de carte.</summary>
+        public Dictionary<string, Equipment> Equipped = new Dictionary<string, Equipment>();
+        /// <summary>Meilleur score de défi par champion.</summary>
+        public Dictionary<string, ChallengeScore> ChallengeBest = new Dictionary<string, ChallengeScore>();
 
         public Profile Clone() => new Profile
         {
@@ -38,7 +44,53 @@ namespace Lullbreakers.Engine
             SeenCards = new List<string>(SeenCards),
             Victories = new List<string>(Victories),
             Posters = new List<string>(Posters),
+            Backs = new List<string>(Backs),
+            Equipped = new Dictionary<string, Equipment>(Equipped),
+            ChallengeBest = new Dictionary<string, ChallengeScore>(ChallengeBest),
         };
+    }
+
+    /// <summary>Affiche et dos de carte portés par un champion ; `Default` désigne celui d'origine.</summary>
+    public sealed class Equipment
+    {
+        public const string Default = "default";
+        public const string Alt = "alt";
+        public string Poster = Default;
+        public string Back = Default;
+    }
+
+    /// <summary>Score d'un défi : une victoire avec la Voice restante, ou une défaite au quartier et au nœud atteints.</summary>
+    public sealed class ChallengeScore
+    {
+        public const int Districts = 3;
+        public const int NodesPerDistrict = 8;
+        public const int BossNode = 9;
+        public static readonly string[] DistrictNames = { "The Outskirts", "The Works", "The Core" };
+        public bool Cleared;
+        public int District;
+        public int Node;
+        public int VoiceLeft;
+
+        public static ChallengeScore Win(int voiceLeft) => new ChallengeScore { Cleared = true, District = Districts, Node = NodesPerDistrict, VoiceLeft = Math.Max(0, voiceLeft) };
+        public static ChallengeScore Defeat(int district, int node) => new ChallengeScore { Cleared = false, District = district, Node = node };
+
+        /// <summary>Positif quand `a` bat `b` : une victoire bat toute défaite ; deux victoires se comparent à la Voice restante, deux défaites au quartier puis au nœud.</summary>
+        public static int Compare(ChallengeScore a, ChallengeScore b)
+        {
+            if (a.Cleared != b.Cleared) return a.Cleared ? 1 : -1;
+            if (a.Cleared) return a.VoiceLeft - b.VoiceLeft;
+            return a.District != b.District ? a.District - b.District : a.Node - b.Node;
+        }
+
+        /// <summary>« The Works 6/8 », « The Core boss » ou « Cleared, 34 Voice left ».</summary>
+        public string Label()
+        {
+            if (Cleared) return $"Cleared, {VoiceLeft} Voice left";
+            string district = DistrictNames[District - 1];
+            return Node == BossNode ? $"{district} boss" : $"{district} {Node}/{NodesPerDistrict}";
+        }
+
+        internal bool Valid() => Cleared || (District >= 1 && District <= Districts && Node >= 1 && Node <= BossNode);
     }
 
     /// <summary>Ce qu'une run emporte du compte : vies, carte rare, or de départ.</summary>
@@ -133,6 +185,25 @@ namespace Lullbreakers.Engine
             result.SeenCards = CleanStrings(Field(map, "seenCards"), id => id != "");
             result.Victories = CleanStrings(Field(map, "victories"), id => Cards.Champions.ContainsKey(id));
             result.Posters = CleanStrings(Field(map, "posters"), id => Cards.Champions.ContainsKey(id));
+            result.Backs = CleanStrings(Field(map, "backs"), id => Cards.Champions.ContainsKey(id));
+            if (Field(map, "equipped") is Dictionary<string, object> worn)
+                foreach (string id in Cards.Champions.Keys)
+                    if (Field(worn, id) is Dictionary<string, object> mine)
+                    {
+                        string back = Field(mine, "back") as string;
+                        result.Equipped[id] = new Equipment
+                        {
+                            Poster = Field(mine, "poster") as string == Equipment.Alt && result.Posters.Contains(id) ? Equipment.Alt : Equipment.Default,
+                            Back = back != null && result.Backs.Contains(back) ? back : Equipment.Default,
+                        };
+                    }
+            if (Field(map, "challengeBest") is Dictionary<string, object> best)
+                foreach (string id in Cards.Champions.Keys)
+                    if (Field(best, id) is Dictionary<string, object> entry)
+                    {
+                        var score = CleanScore(entry);
+                        if (score != null) result.ChallengeBest[id] = score;
+                    }
             return result;
         }
 
@@ -151,8 +222,24 @@ namespace Lullbreakers.Engine
             sb.Append(",\"freeOfferDay\":").Append(p.FreeOfferDay == null ? "null" : TinyJson.Quote(p.FreeOfferDay));
             sb.Append(",\"seenCards\":[").Append(string.Join(",", p.SeenCards.Select(TinyJson.Quote))).Append(']');
             sb.Append(",\"victories\":[").Append(string.Join(",", p.Victories.Select(TinyJson.Quote))).Append(']');
-            sb.Append(",\"posters\":[").Append(string.Join(",", p.Posters.Select(TinyJson.Quote))).Append("]}");
+            sb.Append(",\"posters\":[").Append(string.Join(",", p.Posters.Select(TinyJson.Quote))).Append(']');
+            sb.Append(",\"backs\":[").Append(string.Join(",", p.Backs.Select(TinyJson.Quote))).Append(']');
+            sb.Append(",\"equipped\":{").Append(string.Join(",", p.Equipped.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{{\"poster\":{TinyJson.Quote(e.Value.Poster)},\"back\":{TinyJson.Quote(e.Value.Back)}}}"))).Append('}');
+            sb.Append(",\"challengeBest\":{").Append(string.Join(",", p.ChallengeBest.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{ScoreJson(e.Value)}"))).Append("}}");
             return sb.ToString();
+        }
+
+        private static string ScoreJson(ChallengeScore s) =>
+            s.Cleared ? $"{{\"cleared\":true,\"voiceLeft\":{s.VoiceLeft}}}" : $"{{\"cleared\":false,\"district\":{s.District},\"node\":{s.Node}}}";
+
+        /// <summary>Un score lisible ; une victoire se place toujours au dernier nœud du dernier quartier. Null quand le texte est inutilisable.</summary>
+        private static ChallengeScore CleanScore(Dictionary<string, object> raw)
+        {
+            if (raw.TryGetValue("cleared", out object c) && c is bool cleared && cleared)
+                return ChallengeScore.Win(raw.TryGetValue("voiceLeft", out object v) ? Count(v) : 0);
+            if (!raw.TryGetValue("district", out object d) || !raw.TryGetValue("node", out object n) || !IsInteger(d, out int district) || !IsInteger(n, out int node)) return null;
+            var score = ChallengeScore.Defeat(district, node);
+            return score.Valid() ? score : null;
         }
 
         private static string RewardJson(TierReward r)
@@ -193,6 +280,56 @@ namespace Lullbreakers.Engine
         }
 
         public static bool OwnsPoster(Profile p, string champion) => p.Posters.Contains(champion);
+
+        /// <summary>Gagne le dos de carte d'un champion (défi réussi) ; rend le même objet quand il l'est déjà.</summary>
+        public static Profile WinBack(Profile p, string champion)
+        {
+            if (!Cards.Champions.ContainsKey(champion) || p.Backs.Contains(champion)) return p;
+            var next = p.Clone();
+            next.Backs.Add(champion);
+            return next;
+        }
+
+        public static bool OwnsBack(Profile p, string champion) => p.Backs.Contains(champion);
+
+        /// <summary>Le défi d'un champion se joue quand il est à toi et que son affiche alternative est gagnée (ou que tout est ouvert).</summary>
+        public static bool IsChallengeOpen(Profile p, string champion, bool unlockAll = false) =>
+            IsUnlocked(p, champion, unlockAll) && (unlockAll || OwnsPoster(p, champion));
+
+        /// <summary>Ce que porte le champion ; l'origine pour tout ce qui n'est pas gagné.</summary>
+        public static Equipment EquippedOf(Profile p, string champion)
+        {
+            p.Equipped.TryGetValue(champion, out var saved);
+            return new Equipment
+            {
+                Poster = saved != null && saved.Poster == Equipment.Alt && OwnsPoster(p, champion) ? Equipment.Alt : Equipment.Default,
+                Back = saved != null && OwnsBack(p, saved.Back) ? saved.Back : Equipment.Default,
+            };
+        }
+
+        /// <summary>Fait porter `value` au champion dans l'emplacement "poster" ou "back" ; null quand ce n'est pas gagné ou inconnu.</summary>
+        public static Profile Equip(Profile p, string champion, string slot, string value)
+        {
+            if (!Cards.Champions.ContainsKey(champion)) return null;
+            bool ok = slot == "poster" ? value == Equipment.Default || (value == Equipment.Alt && OwnsPoster(p, champion))
+                : slot == "back" && (value == Equipment.Default || OwnsBack(p, value));
+            if (!ok) return null;
+            var next = p.Clone();
+            var now = EquippedOf(p, champion);
+            if (slot == "poster") now.Poster = value; else now.Back = value;
+            next.Equipped[champion] = now;
+            return next;
+        }
+
+        /// <summary>Garde le meilleur score de défi du champion ; rend le même objet quand `score` ne bat pas l'enregistré.</summary>
+        public static Profile RecordChallengeScore(Profile p, string champion, ChallengeScore score)
+        {
+            if (!Cards.Champions.ContainsKey(champion) || score == null || !score.Valid()) return p;
+            if (p.ChallengeBest.TryGetValue(champion, out var best) && ChallengeScore.Compare(score, best) <= 0) return p;
+            var next = p.Clone();
+            next.ChallengeBest[champion] = score;
+            return next;
+        }
 
         /// <summary>La run d'histoire s'ouvre quand le champion est à toi et qu'une run normale est gagnée avec lui.</summary>
         public static bool StoryOpen(Profile p, string champion) => IsUnlocked(p, champion) && HasWon(p, champion);

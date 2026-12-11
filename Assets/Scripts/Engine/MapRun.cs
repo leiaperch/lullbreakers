@@ -57,6 +57,9 @@ namespace Lullbreakers.Engine
         private readonly List<TrackEvent> _track = new List<TrackEvent>();
 
         private string _stage;
+        private readonly bool _challenge;
+        private readonly uint _challengeSeed;
+        private int _rewardRound = 1;
         private int _district;
         private int _crossroad;
         private int _eliteCrossroad;
@@ -76,8 +79,9 @@ namespace Lullbreakers.Engine
         private int _maxVoice;
         private string _result;
 
-        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false)
+        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false, bool challenge = false)
         {
+            _challenge = challenge && !story;
             _story = story;
             _storyCard = storyCard;
             loadout ??= RunLoadout.None;
@@ -85,6 +89,7 @@ namespace Lullbreakers.Engine
             _seed = seed;
             _champion = Cards.ChampionOf(champion);
             _rng = new Rng(seed);
+            _challengeSeed = seed ^ ChallengeRules.Salt;
             _doorRng = new Rng(seed ^ DoorSalt);
             _encounterRng = new Rng(seed ^ Run.EncounterSalt);
             _deck = (deck ?? _champion.StarterDeck).Select(Entry).ToList();
@@ -104,6 +109,20 @@ namespace Lullbreakers.Engine
         }
 
         public uint Seed => _seed;
+        /// <summary>Run de défi : les règles de ChallengeRules s'appliquent à ce champion.</summary>
+        public bool Challenge => _challenge;
+        /// <summary>Tour de récompense en cours, à partir de 1 ; le défi de Bodge en compte ChallengeRules.BodgeRewardRounds d'affilée.</summary>
+        public int RewardRound => _rewardRound;
+        public int RewardRounds => _challenge && _champion.Id == "bodge" ? ChallengeRules.BodgeRewardRounds : 1;
+
+        /// <summary>Score de défi d'une run finie : victoire avec la Voice restante, défaite au quartier et au carrefour atteints (9 pour le boss) ; null tant que la run continue.</summary>
+        public ChallengeScore ChallengeScoreOf()
+        {
+            if (!_challenge || _stage != MapStage.End) return null;
+            if (_result == "victory") return ChallengeScore.Win(_voice);
+            int node = _stepType == StepType.Boss ? ChallengeScore.BossNode : Math.Max(1, Math.Min(_crossroad, ChallengeScore.NodesPerDistrict));
+            return ChallengeScore.Defeat(Math.Min(_district + 1, ChallengeScore.Districts), node);
+        }
         public string Champion => _champion.Id;
         public MapConfig Config => _config;
         public string Stage => _stage;
@@ -233,8 +252,15 @@ namespace Lullbreakers.Engine
                         if (!_rewardChoices.Contains(cardId)) return false;
                         _deck.Add(Entry(cardId));
                     }
+                    if (_door.Reward == RewardKind.Card && _rewardRound < RewardRounds)
+                    {
+                        _rewardRound += 1;
+                        _rewardChoices = Run.DrawCards(CardPool(), _rng);
+                        return true;
+                    }
                     break;
             }
+            _rewardRound = 1;
             Advance();
             return true;
         }
@@ -396,6 +422,8 @@ namespace Lullbreakers.Engine
             _combat = new Combat(new CombatOptions
             {
                 Rng = _rng,
+                Challenge = _challenge,
+                ChallengeRng = _challenge ? new Rng(_challengeSeed + (uint)fight) : null,
                 Champion = _champion.Id,
                 Deck = _deck.Select(c => new DeckCard(c.Id, c.Uid)).ToList(),
                 RunDeckSize = _deck.Count,

@@ -37,6 +37,8 @@ namespace Lullbreakers.Engine
         public string Image;
         public bool Unplayable;
         public bool Burn;
+        /// <summary>Carte de Fray qui dépense du Heartache en Scream ; le défi de Fray ne garde que celles-là parmi ses attaques.</summary>
+        public bool Scream;
         public bool Smash;
         /// <summary>Carte d'histoire : elle n'entre dans le pool d'un champion que si son affiche de run d'histoire est gagnée.</summary>
         public bool Story;

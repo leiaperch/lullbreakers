@@ -180,7 +180,7 @@ namespace Lullbreakers.Engine.Tests
         /// <summary>Champs propres au champion, clés triées ; vide pour Rasp. Miroir de extrasText dans golden.mjs.</summary>
         private static string ExtrasText(Snapshot s)
         {
-            var parts = SortedPairs("player", s.Player.Extras, LegacyExtras).Concat(SortedPairs("champion", s.Champion, "id")).ToList();
+            var parts = SortedPairs("player", s.Player.Extras, LegacyExtras).Concat(SortedPairs("champion", s.Champion, "id", "goLoudSpent")).ToList();
             return parts.Count == 0 ? "" : $" | ex {string.Join(",", parts)}";
         }
 

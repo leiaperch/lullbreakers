@@ -40,9 +40,15 @@ namespace Lullbreakers.Engine
         private bool _fellBeforeTurn;
         private bool _tamsinUsed;
 
+        private readonly int _max;
+        private readonly int _fallPerHit;
+
+        /// <summary>Défi : la Foule monte à ChallengeRules.CrowdMax et chaque coup reçu fait tomber ChallengeRules.CrowdFallPerHit personnes.</summary>
         public RallyKit(ICombatHost host)
         {
             _host = host;
+            _max = host.Challenge ? ChallengeRules.CrowdMax : Constants.CrowdMax;
+            _fallPerHit = host.Challenge ? ChallengeRules.CrowdFallPerHit : 1;
         }
 
         internal int Crowd => _crowd;
@@ -64,7 +70,7 @@ namespace Lullbreakers.Engine
             { "crowd", _crowd },
             { "fallen", _fallen },
             { "lifts", _lifts },
-            { "max", Constants.CrowdMax },
+            { "max", _max },
             { "singalong", _host.AnthemCount(RallyChampion.Singalong) > 0 },
         };
 
@@ -103,7 +109,10 @@ namespace Lullbreakers.Engine
         public void OnEnemyAttack() { }
 
         /// <summary>Une personne tombe pour chaque coup ennemi qui a pris de la Voice.</summary>
-        public void OnVoiceLost(int amount) => Fall();
+        public void OnVoiceLost(int amount)
+        {
+            for (int i = 0; i < _fallPerHit; i++) Fall();
+        }
 
         public Fx MakeFx(PlayRecord record, Enemy target, bool loud, Card card) => new RallyFx(this, target);
 
@@ -115,7 +124,7 @@ namespace Lullbreakers.Engine
         internal void LiftAll() => Lift(_fallen);
 
         /// <summary>Places libres : la foule et les tombés se partagent CrowdMax.</summary>
-        private int Room() => Constants.CrowdMax - _crowd - _fallen;
+        private int Room() => _max - _crowd - _fallen;
 
         /// <summary>Ce qui ne tient pas dans les places libres est perdu.</summary>
         internal int GainCrowd(int n)

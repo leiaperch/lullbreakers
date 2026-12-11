@@ -84,10 +84,10 @@ namespace Lullbreakers.Engine
         }
 
         private List<string> RarePool() =>
-            _champion.RewardPool.Where(id => Cards.ById[id].Rarity == Rarity.Rare && Cards.ById[id].Type != CardType.Ally).ToList();
+            CardPool().Where(id => Cards.ById[id].Rarity == Rarity.Rare && Cards.ById[id].Type != CardType.Ally).ToList();
 
         private List<string> AllyPool() =>
-            _champion.RewardPool.Where(id => Cards.ById[id].Type == CardType.Ally).ToList();
+            CardPool().Where(id => Cards.ById[id].Type == CardType.Ally).ToList();
 
         /// <summary>Choisit un des trois cadeaux, par son index dans <see cref="HaltGifts"/>.</summary>
         public bool ChooseHaltGift(int index)

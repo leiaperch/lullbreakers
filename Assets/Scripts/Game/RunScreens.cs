@@ -536,10 +536,25 @@ namespace Lullbreakers.Game
             Ui.Label(panel, $"Runs {_store.Runs}   Wins {_store.Wins}", Ui.Small, Pal.Ink);
             if (run.Result != "practice") AccountGains(panel);
             if (run.Story && run.Result == "victory") StoryReward(col);
+            if (run.Challenge) ChallengeReward(col);
             var gap = Ui.Node(col, "Gap");
             Ui.Size(gap, flexH: 1f);
-            Ui.Button(col, "again", run.Story ? "Play the story again" : "New run", () => BeginRun(_s.Champion, run.Story), primary: true);
+            Ui.Button(col, "again", run.Story ? "Play the story again" : run.Challenge ? "Play the challenge again" : "New run", () => BeginRun(_s.Champion, run.Story, run.Challenge), primary: true);
             Ui.Button(col, "menu", "Menu", ToMenu);
+        }
+
+        /// <summary>Le défi sur l'écran de fin : son nom, le score, et le dos de cartes gagné la première fois (docs/mur-et-defis-spec.md, section 2.3).</summary>
+        private void ChallengeReward(Transform col)
+        {
+            string id = _s.Champion;
+            var panel = Ui.Panel(col, "ChallengeReward", Pal.Paper2, Pal.Ink, 8f, 20);
+            Ui.Label(panel, "Challenge: " + ChallengeRules.Names[id], Ui.Body, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            if (_score != null) Ui.Label(panel, "Score: " + _score.Label(), Ui.Small, Pal.AccentInk, TextAnchor.UpperLeft, FontStyle.Bold).name = "score";
+            if (_s.Run.Result != "victory") return;
+            var row = Ui.Row(panel, "Back", 14, 0);
+            Ui.Size(row, h: 170f);
+            Ui.Picture(row, Art.Back(id), 100f, 150f, "Card back");
+            Ui.Label(row, _backNew ? $"New card back: {Cards.Champions[id].Name}" : "Card back already won", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         /// <summary>Ce qu'une histoire gagnée apporte : l'affiche alternative, la carte d'histoire, le défi ouvert (proto : storyBlock).</summary>

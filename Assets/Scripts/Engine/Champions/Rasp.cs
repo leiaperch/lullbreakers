@@ -38,10 +38,16 @@ namespace Lullbreakers.Engine
         private bool _wentLoud;
         private bool _wentLoudLast;
         private bool _staticGuard;
+        private int _goLouds;
+        private readonly int _feedbackMax;
+        private readonly int _goLoudLimit;
 
+        /// <summary>Défi : la Feedback monte à ChallengeRules.FeedbackMax et un seul Go Loud par combat prend effet.</summary>
         public RaspKit(ICombatHost host)
         {
             _host = host;
+            _feedbackMax = host.Challenge ? ChallengeRules.FeedbackMax : Constants.FeedbackMax;
+            _goLoudLimit = host.Challenge ? ChallengeRules.GoLoudPerFight : int.MaxValue;
         }
 
         internal int Feedback => _feedback;
@@ -50,10 +56,10 @@ namespace Lullbreakers.Engine
 
         public Dictionary<string, object> PlayerView() => new Dictionary<string, object>
         {
-            { "feedback", _feedback }, { "feedbackMax", Constants.FeedbackMax }, { "posture", _posture },
+            { "feedback", _feedback }, { "feedbackMax", _feedbackMax }, { "posture", _posture },
         };
 
-        public Dictionary<string, object> ChampionView() => new Dictionary<string, object> { { "id", "rasp" } };
+        public Dictionary<string, object> ChampionView() => new Dictionary<string, object> { { "id", "rasp" }, { "goLoudSpent", _goLouds >= _goLoudLimit } };
 
         /// <summary>Beats en plus au début du tour (Slacker).</summary>
         public int BeatBonus() => _wentLoudLast ? 0 : _host.AnthemCount("slacker");
@@ -96,7 +102,7 @@ namespace Lullbreakers.Engine
 
         public Fx MakeFx(PlayRecord record, Enemy target, bool loud, Card card) => new RaspFx(this, record);
 
-        internal void GainFeedback(int n) => _feedback = System.Math.Min(Constants.FeedbackMax, _feedback + n);
+        internal void GainFeedback(int n) => _feedback = System.Math.Min(_feedbackMax, _feedback + n);
 
         internal void ReturnQuiet()
         {
@@ -108,6 +114,12 @@ namespace Lullbreakers.Engine
 
         internal void GoLoud(PlayRecord record, bool doubled)
         {
+            if (_goLouds >= _goLoudLimit)
+            {
+                _host.Emit("goLoudBlocked", $"{RaspChampion.Name} has already gone loud this fight");
+                return;
+            }
+            _goLouds += 1;
             int feedback = _feedback;
             int releases = _host.AnthemCount("everySpeaker") > 0 ? Constants.EverySpeakerReleases : 1;
             int perRelease = feedback * Constants.GoLoudMultiplier * (doubled ? Constants.OverloadFactor : 1);

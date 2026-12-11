@@ -199,6 +199,8 @@ namespace Lullbreakers.Engine.Simulation
                 _s = s;
             }
 
+            public int ExtraDelay => 0;
+
             public void Place(int slot, StarEffect effect)
             {
                 if (_s.Sky.Count >= _s.Capacity) _local.Value -= FullSkyCost;

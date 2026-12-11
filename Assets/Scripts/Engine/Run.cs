@@ -39,6 +39,8 @@ namespace Lullbreakers.Engine
         public bool Story;
         /// <summary>La carte d'histoire du champion peut sortir en récompense et à l'étal.</summary>
         public bool StoryCard;
+        /// <summary>La règle de défi du champion s'applique à chaque combat, récompense et étal ; refusé avec l'histoire.</summary>
+        public bool Challenge;
     }
 
     /// <summary>Une carte à l'étal de Hock.</summary>
@@ -103,6 +105,9 @@ namespace Lullbreakers.Engine
         private readonly Step[] _plan;
         private readonly bool _story;
         private readonly bool _storyCard;
+        private readonly bool _challenge;
+        private int _rewardRound = 1;
+        private int _played;
         private readonly uint _seed;
         private readonly ChampionDef _champion;
         private readonly Rng _rng;
@@ -128,6 +133,8 @@ namespace Lullbreakers.Engine
             _champion = Cards.ChampionOf(options.Champion);
             _story = options.Story;
             _storyCard = options.StoryCard;
+            if (options.Story && options.Challenge) throw new ArgumentException("a run is either a story run or a challenge run");
+            _challenge = options.Challenge;
             _plan = _story ? StoryPlan : Plan;
             _seed = options.Seed;
             _maxVoice = Constants.VoiceOf(_champion.Id);
@@ -148,6 +155,20 @@ namespace Lullbreakers.Engine
         public string Champion => _champion.Id;
         public string Stage => _plan[_index].Kind;
         public bool Story => _story;
+        public bool Challenge => _challenge;
+        /// <summary>Tour de récompense en cours, à partir de 1 ; le défi de Bodge en compte ChallengeRules.BodgeRewardRounds d'affilée.</summary>
+        public int RewardRound => _rewardRound;
+        public int RewardRounds => _challenge && _champion.Id == "bodge" ? ChallengeRules.BodgeRewardRounds : 1;
+        /// <summary>Combats entamés jusqu'ici.</summary>
+        public int FightsPlayed => _played;
+
+        /// <summary>Score du défi une fois la run finie : victoire avec la Voice restante, défaite au quartier atteint (combat f = fin du quartier f + 1) ; null sinon.</summary>
+        public ChallengeScore ChallengeScoreOf()
+        {
+            if (!_challenge || Stage != RunStage.End) return null;
+            if (_result == "victory") return ChallengeScore.Win(_voice);
+            return ChallengeScore.Defeat(Math.Max(1, Math.Min(_played, ChallengeScore.Districts)), ChallengeScore.BossNode);
+        }
         /// <summary>1 ou 2 pendant une scène d'histoire, sinon null.</summary>
         public int? Scene => _plan[_index].Scene;
         public IReadOnlyList<string[]> Encounters => _encounters.Select(ids => ids.ToArray()).ToList();
@@ -195,7 +216,8 @@ namespace Lullbreakers.Engine
                 if (!_rewards.Contains(cardId)) return false;
                 _deck.Add(Entry(cardId));
             }
-            Advance();
+            if (_rewardRound < RewardRounds) { _rewardRound += 1; _rewards = DrawRewards(); }
+            else Advance();
             return true;
         }
 
@@ -244,8 +266,11 @@ namespace Lullbreakers.Engine
         }
 
         /// <summary>Le pool de récompenses du champion, plus sa carte d'histoire quand elle est ouverte.</summary>
-        private IReadOnlyList<string> Pool() =>
-            _storyCard ? _champion.RewardPool.Concat(new[] { StoryConstants.CardIds[_champion.Id] }).ToList() : _champion.RewardPool;
+        private IReadOnlyList<string> Pool()
+        {
+            IReadOnlyList<string> pool = _storyCard ? _champion.RewardPool.Concat(new[] { StoryConstants.CardIds[_champion.Id] }).ToList() : _champion.RewardPool;
+            return _challenge ? ChallengeRules.Pool(_champion.Id, pool) : pool;
+        }
 
         /// <summary>Achète une carte de l'étal : refusé si elle n'y est pas, déjà vendue ou trop chère.</summary>
         public bool Buy(string cardId)
@@ -374,7 +399,7 @@ namespace Lullbreakers.Engine
             switch (step.Kind)
             {
                 case RunStage.Combat: StartCombat(step.Fight.Value); break;
-                case RunStage.Reward: _rewards = DrawRewards(); break;
+                case RunStage.Reward: _rewardRound = 1; _rewards = DrawRewards(); break;
                 case RunStage.Shop: _stock = DrawStock(); _pieceSold = false; break;
                 case RunStage.Campfire: _campfireDone = false; break;
                 case RunStage.End: _result = "victory"; break;
@@ -383,8 +408,11 @@ namespace Lullbreakers.Engine
 
         private void StartCombat(int fight)
         {
+            _played += 1;
             _combat = new Combat(new CombatOptions
             {
+                Challenge = _challenge,
+                ChallengeRng = new Rng((_seed ^ ChallengeRules.Salt) + (uint)fight),
                 Rng = _rng,
                 Champion = _champion.Id,
                 Deck = _deck.Select(c => new DeckCard(c.Id, c.Uid)).ToList(),

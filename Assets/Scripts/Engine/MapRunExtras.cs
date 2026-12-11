@@ -193,7 +193,7 @@ namespace Lullbreakers.Engine
 
         private void OpenEventPick(Rarity rarity)
         {
-            var pool = _champion.RewardPool.Where(id => Cards.ById[id].Rarity == rarity && Cards.ById[id].Type != CardType.Ally).ToList();
+            var pool = CardPool().Where(id => Cards.ById[id].Rarity == rarity && Cards.ById[id].Type != CardType.Ally).ToList();
             _rewardChoices = new List<string>();
             while (_rewardChoices.Count < Constants.RewardChoices && pool.Count > 0)
             {

@@ -90,6 +90,27 @@ namespace Lullbreakers.Engine
         public int Cost(CardDef def, Card card) => def.Cost;
 
         /// <summary>Shunt, Lag et We Got the Plugs d'abord, puis Compressor, pour qu'un effet branché ce tour compte aussitôt.</summary>
+        /// <summary>Défi : ChallengeRules.PagerPlugs effets sont branchés au niveau 1, tirés sur le générateur du défi pour ne déplacer aucun autre tirage.</summary>
+        public void StartFight()
+        {
+            if (!_host.Challenge) return;
+            for (int i = 0; i < ChallengeRules.PagerPlugs; i++) PlugRandom(_host.ChallengeRng);
+        }
+
+        /// <summary>Un effet au hasard, sur un ennemi au hasard si c'est un filtre ; une combinaison déjà branchée est retirée de nouveau.</summary>
+        private void PlugRandom(Rng rng)
+        {
+            var alive = _host.Alive();
+            for (int i = 0; i < ChallengeRules.PagerTries; i++)
+            {
+                string effect = rng.Pick(PagerChampion.AllEffects);
+                string targetUid = PagerChampion.EnemyEffects.Contains(effect) ? rng.Pick(alive).Uid : null;
+                if (Find(effect, targetUid) != null) continue;
+                Plug(effect, targetUid);
+                return;
+            }
+        }
+
         public void StartTurn()
         {
             Shunt();

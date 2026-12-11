@@ -61,6 +61,9 @@ namespace Lullbreakers.Engine
             public bool IntentHidden(Enemy e) => _c._story.IntentHidden(e);
             public bool MediatorActive() => _c._story.MediatorActive();
             public bool MediatorBreaksChain(int changes) => _c._story.MediatorBreaksChain(changes);
+            public bool Challenge => _c._challenge;
+            public Rng ChallengeRng => _c._challengeRng;
+            public bool IsDeckCard(Card card) => _c._deckUids.Contains(card.Uid);
         }
     }
 }

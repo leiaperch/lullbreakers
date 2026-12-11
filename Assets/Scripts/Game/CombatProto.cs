@@ -142,6 +142,35 @@ namespace Lullbreakers.Game
             _bubbleLayer = Layer(root, "Speech");
             BuildBubble(_bubbleLayer, snap);
             if (snap.State == ChoosingState) BuildChoice(snap.Choice);
+            ShowShuffle(root, snap);
+        }
+
+        private const float DrawCaseX = 46f;
+        private const float DrawCaseY = 625.5f - TopPx;
+        private const float DiscardCaseX = 104f;
+        private const float DealStagger = 0.09f;
+        private const float OpeningShuffleX = 195f;
+        private const float OpeningShuffleY = 520f - TopPx;
+        private Combat _shuffleFor;
+        private int _drawSeen, _discardSeen;
+
+        /// <summary>Le dos de cartes porté par le champion de la run ; null pour celui d'origine.</summary>
+        private Sprite WornBack() => Art.Back(ProfileRules.EquippedOf(_profile, _s.Champion).Back);
+
+        /// <summary>Montre le mélange quand la défausse repart dans la pioche, et à l'ouverture d'un combat mélangé (pas l'entraînement).</summary>
+        private void ShowShuffle(Transform root, Snapshot snap)
+        {
+            var combat = _s.Run.Combat;
+            bool opening = _shuffleFor != combat;
+            bool refilled = !opening && snap.Piles.Draw > _drawSeen + 1 && snap.Piles.Discard < _discardSeen;
+            _shuffleFor = combat;
+            _drawSeen = snap.Piles.Draw;
+            _discardSeen = snap.Piles.Discard;
+            if ((!opening || _s.Run.Practice) && !refilled) return;
+            float fromX = opening ? OpeningShuffleX : DiscardCaseX;
+            var layer = Layer(root, "ShuffleFx");
+            var home = new Vector2(fromX * K, -(opening ? OpeningShuffleY : DrawCaseY) * K);
+            ShuffleFx.Spawn(layer, home, new Vector2((DrawCaseX - fromX) * K, -(DrawCaseY - (opening ? OpeningShuffleY : DrawCaseY)) * K), WornBack());
         }
 
         private RectTransform _enemiesLayer, _handLayer, _toastLayer;
@@ -429,6 +458,7 @@ namespace Lullbreakers.Game
             float mid = (n - 1) / 2f;
             float baseY = 433f - TopPx;
             var shown = new HashSet<string>();
+            int dealt = 0;
             CardView liftedCard = null;
             var liftOffset = Vector2.zero;
             float liftAngle = 0f;
@@ -464,7 +494,13 @@ namespace Lullbreakers.Game
                 var slot = Box(root, "card:" + v.Uid, cx - FanCardW / 2f, fanTop, FanCardW, FanCardH, angle);
                 FanCard(slot, v);
                 _fanSlots[v.Uid] = (slot, sig);
-                if (!_seenCards.Contains(v.Uid)) slot.gameObject.AddComponent<Pop>();
+                if (!_seenCards.Contains(v.Uid))
+                {
+                    var deal = slot.gameObject.AddComponent<DealFlip>();
+                    deal.FromOffset = new Vector2((DrawCaseX - cx) * K, -(DrawCaseY - (fanTop + FanCardH / 2f)) * K);
+                    deal.Delay = dealt++ * DealStagger;
+                    deal.BackSprite = WornBack();
+                }
                 else if (v.Uid == _prevLifted && _prevLifted != _lifted)
                 {
                     var move = slot.gameObject.AddComponent<CardMove>();
