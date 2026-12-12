@@ -108,6 +108,8 @@ namespace Lullbreakers.Engine
         private readonly HashSet<string> _deckUids;
         private readonly bool _challenge;
         private readonly Rng _challengeRng;
+        private readonly bool _challenge2;
+        private readonly int _startFeedback;
         /// <summary>Cartes du deck cassées dans ce combat, dans l'ordre.</summary>
         private readonly List<Card> _smashed = new List<Card>();
 
@@ -118,6 +120,9 @@ namespace Lullbreakers.Engine
             _lives = options.Lives;
             _challenge = options.Challenge;
             _challengeRng = options.ChallengeRng ?? options.Rng;
+            if (options.Challenge && options.Challenge2) throw new ArgumentException("a fight follows one challenge rule at most");
+            _challenge2 = options.Challenge2;
+            _startFeedback = options.StartFeedback;
             _runDeckSize = options.RunDeckSize ?? options.Deck.Count;
             _smashedBefore = new List<string>(options.SmashedBefore);
             _champion = Cards.ChampionOf(options.Champion);
@@ -168,7 +173,7 @@ namespace Lullbreakers.Engine
         public bool NeedsTarget(string uid)
         {
             var card = _hand.Find(c => c.Uid == uid);
-            return card != null && Cards.NeedsTarget(Cards.ById[card.Id], _kit.IsLoud());
+            return card != null && Cards.NeedsTarget(Cards.ById[card.Id], _kit.IsLoud()) && !_kit.PicksTarget(card);
         }
 
         public ActionResult PlayCard(string uid, string targetUid = null)
@@ -180,7 +185,11 @@ namespace Lullbreakers.Engine
             var def = Cards.ById[card.Id];
             bool loud = _kit.IsLoud();
             Enemy target = null;
-            if (Cards.NeedsTarget(def, loud))
+            if (_kit.PicksTarget(card))
+            {
+                target = _kit.PickTarget(card);
+            }
+            else if (Cards.NeedsTarget(def, loud))
             {
                 target = ResolveTarget(targetUid);
                 if (target == null) return Fail("Choose a target");
@@ -353,7 +362,7 @@ namespace Lullbreakers.Engine
                 Uid = card.Uid, Id = card.Id, Name = def.Name, Type = def.Type, Rarity = def.Rarity, Text = def.Text,
                 Temp = card.Temp, AllyVoice = def.AllyVoice,
                 Cost = def.Unplayable ? (int?)null : _kit.Cost(def, card), BaseCost = def.Cost,
-                Playable = check.Ok, Reason = check.Reason ?? "", NeedsTarget = Cards.NeedsTarget(def, _kit.IsLoud()),
+                Playable = check.Ok, Reason = check.Reason ?? "", NeedsTarget = Cards.NeedsTarget(def, _kit.IsLoud()) && !_kit.PicksTarget(card),
             };
         }
 
@@ -1048,6 +1057,17 @@ namespace Lullbreakers.Engine
         {
             _player.Voice = Math.Max(0, _player.Voice - amount);
             Emit("selfDamage", $"{_champion.Name} loses {amount} Voice", D(("amount", amount)));
+        }
+
+        /// <summary>Coup ordinaire sur le champion hors d'une attaque ennemie (Brace d'abord) ; prévient le kit de la Voice perdue.</summary>
+        private void HitPlayerFor(int amount)
+        {
+            int before = _player.Voice;
+            int absorbed = HitPlayer(amount);
+            string note = absorbed > 0 ? $" ({absorbed} absorbed by Brace)" : "";
+            Emit("selfHit", $"{_champion.Name} takes {amount} damage{note}", D(("amount", amount), ("absorbed", absorbed)));
+            int lost = before - _player.Voice;
+            if (lost > 0) _kit.OnVoiceLost(lost);
         }
 
         private int HitPlayer(int amount)

@@ -71,6 +71,10 @@ namespace Lullbreakers.Engine
         private readonly Dictionary<string, int> _replays = new Dictionary<string, int>();
         private bool _replayingNow;
         private int _replaysThisTurn;
+        /// <summary>Second défi : les ennemis qui tiennent un emplacement bloqué (celui d'un ennemi tombé se libère).</summary>
+        private readonly HashSet<string> _blockers = new HashSet<string>();
+        /// <summary>Emplacements bloqués au dernier message : `machineBlocked` ne part que quand le nombre bouge.</summary>
+        private int _announcedBlocked;
 
         public LatheKit(ICombatHost host)
         {
@@ -88,13 +92,18 @@ namespace Lullbreakers.Engine
             { "feedback", 0 }, { "feedbackMax", 0 }, { "posture", "quiet" },
         };
 
-        public Dictionary<string, object> ChampionView() => new Dictionary<string, object>
+        public Dictionary<string, object> ChampionView()
         {
-            { "id", "lathe" },
-            { "machine", _machine.Select(MachineEntryView).ToList() },
-            { "slots", Slots() },
-            { "replaysThisTurn", _replaysThisTurn },
-        };
+            var view = new Dictionary<string, object>
+            {
+                { "id", "lathe" },
+                { "machine", _machine.Select(MachineEntryView).ToList() },
+                { "slots", Slots() },
+                { "replaysThisTurn", _replaysThisTurn },
+            };
+            if (_host.Challenge2) view["blocked"] = Blocked();
+            return view;
+        }
 
         private static Dictionary<string, object> MachineEntryView(Entry e) => new Dictionary<string, object>
         {
@@ -109,6 +118,13 @@ namespace Lullbreakers.Engine
         public void StartTurn()
         {
             _replaysThisTurn = 0;
+            BlockSlots();
+            RunStartOfTurn();
+            AnnounceBlocked();
+        }
+
+        private void RunStartOfTurn()
+        {
             if (_host.AllyId() == "fen")
             {
                 _host.Emit("allyAct", "Fen strikes with the torch");
@@ -118,22 +134,22 @@ namespace Lullbreakers.Engine
             Pass(true);
         }
 
-        public void EndTurn() { }
+        public void EndTurn() => AnnounceBlocked();
 
-        public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target) { }
+        public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target) => AnnounceBlocked();
 
         public void OnEnemyAttack() { }
 
         /// <summary>Une carte à Loop va dans la Machine au lieu de la défausse.</summary>
-        public string FateOf(CardDef def, Card card) => def.Loop > 0 ? "machine" : null;
+        public string FateOf(CardDef def, Card card) => def.Loop > 0 && Capacity() > 0 ? "machine" : null;
 
         /// <summary>Une carte à Loop jouée entre dans la Machine ; quand elle est pleine, la plus ancienne sort d'abord.</summary>
         public bool TakeSettled(Card card, CardDef def, Enemy target)
         {
-            if (def.Loop <= 0) return false;
+            if (def.Loop <= 0 || Capacity() <= 0) return false;
             int slots = Slots();
-            bool displaced = _machine.Count >= slots;
-            while (_machine.Count >= slots) DropOldest();
+            bool displaced = _machine.Count >= Capacity();
+            while (_machine.Count >= Capacity()) DropOldest();
             int loops = def.Loop + _host.AnthemCount("theOldBreaker");
             _machine.Add(new Entry { Card = card, Loops = loops, Target = target?.Uid });
             _host.Emit("machineIn", $"{def.Name} enters the Machine", new Dictionary<string, object>
@@ -146,7 +162,7 @@ namespace Lullbreakers.Engine
         /// <summary>Dorsey a quitté la scène : les plus anciennes cartes au-delà du nouveau nombre d'emplacements partent à la défausse.</summary>
         public void OnAllyChange()
         {
-            while (_machine.Count > Slots()) DropOldest();
+            while (_machine.Count > Capacity()) DropOldest();
         }
 
         public Fx MakeFx(PlayRecord record, Enemy target, bool loud, Card card)
@@ -195,6 +211,40 @@ namespace Lullbreakers.Engine
             int dorsey = _host.AllyId() == "dorsey" ? 1 : 0;
             int baseSlots = _host.Challenge ? ChallengeRules.LatheSlots : BaseSlots;
             return Math.Min(MaxSlots, baseSlots + _host.AnthemCount("sequencer") + dorsey);
+        }
+
+        /// <summary>Emplacements que tient un ennemi vivant : ceux du second défi, jamais plus que la Machine n'en a.</summary>
+        private int Blocked() => Math.Min(Slots(), _host.Alive().Count(e => _blockers.Contains(e.Uid)) * Challenge2Rules.LatheSlotsPerEnemy);
+
+        /// <summary>Emplacements où une carte peut se poser : ceux de la Machine moins les bloqués.</summary>
+        private int Capacity() => Slots() - Blocked();
+
+        /// <summary>
+        /// Second défi : chaque ennemi vivant qui ne tient pas d'emplacement en bloque un tant qu'il en reste un libre. Les plus récentes
+        /// cartes au-delà de la nouvelle capacité repartent à la défausse.
+        /// </summary>
+        private void BlockSlots()
+        {
+            if (!_host.Challenge2) return;
+            foreach (var e in _host.Alive())
+                if (!_blockers.Contains(e.Uid) && Capacity() > 0) _blockers.Add(e.Uid);
+            while (_machine.Count > Capacity())
+            {
+                var newest = _machine[_machine.Count - 1];
+                _machine.RemoveAt(_machine.Count - 1);
+                _host.ToDiscard(newest.Card);
+            }
+            AnnounceBlocked();
+        }
+
+        /// <summary>Dit combien d'emplacements sont bloqués quand ce nombre a bougé ; muet quand plus aucun ennemi ne vit.</summary>
+        private void AnnounceBlocked()
+        {
+            if (!_host.Challenge2) return;
+            int blocked = Blocked();
+            if (blocked == _announcedBlocked || _host.Alive().Count == 0) return;
+            _announcedBlocked = blocked;
+            _host.Emit("machineBlocked", null, new Dictionary<string, object> { { "blocked", blocked } });
         }
 
         private void DropOldest()

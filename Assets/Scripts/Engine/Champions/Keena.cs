@@ -38,6 +38,16 @@ namespace Lullbreakers.Engine
         /// <summary>Défi : toute la main est défaussée en fin de tour et la pioche suivante compte une carte de moins.</summary>
         public bool SweepsHand() => _host.Challenge;
 
+        /// <summary>Second défi : la défausse (la main vient de la rejoindre) blesse Keena d'1 Voice par tranche de trois cartes.</summary>
+        public void EndTurn()
+        {
+            if (!_host.Challenge2) return;
+            int damage = _host.DiscardPile().Count / Challenge2Rules.KeenaCorrosionStep * Challenge2Rules.KeenaCorrosionDamage;
+            if (damage <= 0) return;
+            _host.Emit("corrosion", "The discard pile corrodes " + KeenaChampion.Name, new Dictionary<string, object> { { "amount", damage } });
+            _host.HitPlayer(damage);
+        }
+
         public int DrawDelta() => _host.Challenge ? -ChallengeRules.KeenaDrawPenalty : 0;
 
         public KeenaKit(ICombatHost host)
@@ -86,7 +96,6 @@ namespace Lullbreakers.Engine
             _host.OpenChoice(ChoiceKinds.Discard, _ => _host.Draw(SorrelDraw), null);
         }
 
-        public void EndTurn() { }
 
         public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target)
         {
@@ -112,7 +121,7 @@ namespace Lullbreakers.Engine
 
         public void OnRequiem(Card card)
         {
-            _choir += 1;
+            _choir += _host.Challenge2 ? Challenge2Rules.KeenaChoirPerGain : 1;
             if (_host.AllyId() == "nuala") _host.HitRandom(NualaDamage, false);
         }
 

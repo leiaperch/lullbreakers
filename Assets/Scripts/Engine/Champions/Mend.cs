@@ -58,6 +58,8 @@ namespace Lullbreakers.Engine
         private bool _breakdownThisTurn;
         private int _bets;
         private int _signs;
+        /// <summary>Voix de la carte en cours de jeu (second défi : elle dit comment la Chain se dépense).</summary>
+        private string _playing;
 
         private readonly int _max;
         private readonly int _breakdownFactor;
@@ -92,6 +94,7 @@ namespace Lullbreakers.Engine
                 { "signs", _signs },
             };
             if (_host.Challenge) view["breakdownFactor"] = _breakdownFactor;
+            if (_host.Challenge2) view["spendAt"] = Challenge2Rules.MendSpendAt;
             return view.WithMediator(_host.MediatorActive(), _voiceChanges);
         }
 
@@ -133,12 +136,14 @@ namespace Lullbreakers.Engine
         /// <summary>Une carte à voix met la Chain à jour avant son effet.</summary>
         public void BeforePlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target)
         {
+            _playing = def.Voice;
             if (def.Voice != null) HearVoice(def.Voice);
         }
 
         /// <summary>Brask frappe tous les ennemis après les dégâts propres du Breakdown.</summary>
         public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target)
         {
+            _playing = null;
             if (!def.Breakdown || _host.AllyId() != MendChampion.Brask) return;
             _host.Emit("allyAct", "Brask roars along");
             double muffle = _host.MuffleFactor();
@@ -161,6 +166,22 @@ namespace Lullbreakers.Engine
             bool full = _chain == before;
             _host.Emit("chain", full ? $"Chain stays at {_chain}" : $"Chain {_chain}", ChainData(_chain, _lastVoice, full ? "full" : "up"));
             Patchwork(before);
+            if (_host.Challenge2 && _chain >= Challenge2Rules.MendSpendAt) SpendChain();
+        }
+
+        /// <summary>
+        /// Second défi : la Chain se dépense sur la voix de la carte qui l'a montée : Clean soigne MendHealPerLink Voice par maillon, Scream donne
+        /// MendBracePerLink Brace par maillon, une carte des deux voix fait les deux. Puis la Chain est vide.
+        /// </summary>
+        private void SpendChain()
+        {
+            int links = _chain;
+            bool clean = _playing == MendVoice.Clean || _playing == MendVoice.Any;
+            bool scream = _playing == MendVoice.Scream || _playing == MendVoice.Any;
+            _host.Emit("chainSpend", $"Chain {links} spends itself", new Dictionary<string, object> { { "chain", links }, { "clean", clean }, { "scream", scream } });
+            if (clean) _host.HealPlayer(Challenge2Rules.MendHealPerLink * links);
+            if (scream) _host.GainBrace(Challenge2Rules.MendBracePerLink * links);
+            ClearChain();
         }
 
         /// <summary>Dégâts = base x max(Chain, 1) x 2 par All Clans Sign ; puis la Chain et la voix gardée s'effacent.</summary>

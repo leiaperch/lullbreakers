@@ -75,7 +75,11 @@ namespace Lullbreakers.Engine
         /// <summary>Three Chords ajoute un Scrap par exemplaire une fois la main piochée.</summary>
         public void AfterDraw() => AddScraps(_host.AnthemCount("threeChords"));
 
-        public void EndTurn() { }
+        /// <summary>Second défi : dès la fin du tour Challenge2Rules.BodgeDeadlineTurn, chaque fin de tour coûte BodgeVoiceLoss Voice.</summary>
+        public void EndTurn()
+        {
+            if (_host.Challenge2 && _host.Turn() >= Challenge2Rules.BodgeDeadlineTurn) _host.LoseVoice(Challenge2Rules.BodgeVoiceLoss);
+        }
 
         /// <summary>Rattle, Two Minutes Flat et Faster! réagissent à une carte jouée depuis la main.</summary>
         public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target)

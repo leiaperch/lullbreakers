@@ -75,4 +75,54 @@ namespace Lullbreakers.Engine
             return removed == null ? pool.ToList() : pool.Where(id => !removed(id)).ToList();
         }
     }
+
+    /// <summary>Les dix seconds défis de champion (proto : CHALLENGE2_RULES et constantes *_C2_*). Chiffres validés par Léïa le 12 décembre 2026.</summary>
+    public static class Challenge2Rules
+    {
+        public const int RaspBlastAt = 7;
+        public const int RaspBlastDamage = 8;
+        public const int KeenaCorrosionStep = 3;
+        public const int KeenaCorrosionDamage = 1;
+        public const int KeenaChoirPerGain = 2;
+        public const int LatheSlotsPerEnemy = 1;
+        public const int BodgeDeadlineTurn = 4;
+        public const int BodgeVoiceLoss = 10;
+        public const int RallyStartCrowd = 1;
+        public const int MendSpendAt = 5;
+        public const int MendHealPerLink = 2;
+        public const int MendBracePerLink = 3;
+        public const int FrayMaxVoiceLoss = 1;
+        public const int FrayMaxVoiceFloor = 1;
+        public const int FrayScreamHeal = 2;
+        public const int TarryDelay = 1;
+        public const int TarryEnemyBrace = 3;
+        public const double CrankSampleShare = 0.1;
+        public const int PagerRackSize = 2;
+        public const int PagerLevelMax = 4;
+        public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+        {
+            ["rasp"] = "Black Hole Sun", ["keena"] = "This Corrosion", ["lathe"] = "The Hand That Feeds", ["bodge"] = "Blitzkrieg Bop",
+            ["rally"] = "Bulls on Parade", ["mend"] = "Shadow Moses", ["fray"] = "Sugar, We're Goin Down", ["tarry"] = "Angel",
+            ["crank"] = "Freak on a Leash", ["pager"] = "Breathe",
+        };
+
+        /// <summary>Règle de chaque second défi, en une phrase ; les chiffres viennent des constantes.</summary>
+        public static readonly IReadOnlyDictionary<string, string> Texts = new Dictionary<string, string>
+        {
+            ["rasp"] = $"Feedback carries over between fights, and at {RaspBlastAt} without a Go Loud this turn it blasts you for {RaspBlastDamage}.",
+            ["keena"] = $"At the end of each turn, the discard pile hurts you for {KeenaCorrosionDamage} Voice per {KeenaCorrosionStep} cards, but every Choir you gain counts twice.",
+            ["lathe"] = "Each living enemy blocks a slot of the Machine, and a fallen enemy frees it.",
+            ["bodge"] = $"From the end of turn {BodgeDeadlineTurn}, you lose {BodgeVoiceLoss} Voice at the end of every turn.",
+            ["rally"] = $"The Crowd starts every fight at {RallyStartCrowd}, and nobody gets back up.",
+            ["mend"] = $"No Breakdowns, and at Chain {MendSpendAt} it spends itself: Clean heals {MendHealPerLink} per link, Scream gives {MendBracePerLink} Brace per link.",
+            ["fray"] = $"You lose {FrayMaxVoiceLoss} max Voice after each won fight, and each Scream card heals {FrayScreamHeal} Voice.",
+            ["tarry"] = $"Every star falls {TarryDelay} turn later, and each star set gives every enemy {TarryEnemyBrace} Brace.",
+            ["crank"] = $"Sample costs no Beat, but each Sampled card hits a random enemy for {(int)Math.Round(CrankSampleShare * 100)}% of the copied attack.",
+            ["pager"] = $"The Rack has {PagerRackSize} slots, but every effect and filter can reach level {PagerLevelMax}.",
+        };
+
+        /// <summary>Le second défi retire de la réserve et du deck de départ les cartes Breakdown de Mend.</summary>
+        public static List<string> Pool(string champion, IEnumerable<string> pool) =>
+            champion == "mend" ? pool.Where(id => !Cards.ById[id].Breakdown).ToList() : pool.ToList();
+    }
 }

@@ -240,7 +240,7 @@ namespace Lullbreakers.Engine.Tests
             Play(c, "needleDrop");
             var s = Samples(c).Single();
             Assert.AreEqual("attack", s["kind"]);
-            Assert.AreEqual(3, Convert.ToInt32(s["amount"]));
+            Assert.AreEqual(2, Convert.ToInt32(s["amount"]));
             Assert.AreEqual(2, Convert.ToInt32(s["times"]));
         }
 
@@ -252,7 +252,7 @@ namespace Lullbreakers.Engine.Tests
             var before = Convert.ToInt32(Samples(c).Single()["amount"]);
             Cycle(c);
             Assert.AreEqual(before, Convert.ToInt32(Samples(c).Single()["amount"]));
-            Assert.AreEqual(8, before);
+            Assert.AreEqual(5, before);
             Assert.IsNotNull(HandCard(c, "sampled"));
         }
 
@@ -262,7 +262,7 @@ namespace Lullbreakers.Engine.Tests
             var c = Make("crank", new[] { "needleDrop" });
             Play(c, "needleDrop");
             var damages = Play(c, "sampled", FirstUid(c)).Events.Where(e => e.Type == "damage").Select(e => e.Get<int>("amount")).ToList();
-            CollectionAssert.AreEqual(new[] { 3, 3 }, damages);
+            CollectionAssert.AreEqual(new[] { 2, 2 }, damages);
             Assert.IsNull(HandCard(c, "sampled"));
         }
 

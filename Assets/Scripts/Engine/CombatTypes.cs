@@ -81,6 +81,10 @@ namespace Lullbreakers.Engine
         public bool Challenge;
         /// <summary>Générateur des tirages de défi ; par défaut celui du combat.</summary>
         public Rng ChallengeRng;
+        /// <summary>La règle du second défi du champion s'applique ; refusée avec `Challenge`.</summary>
+        public bool Challenge2;
+        /// <summary>Feedback de Rasp en début de combat (second défi).</summary>
+        public int StartFeedback;
     }
 
     // ---- vues en lecture seule ----------------------------------------------

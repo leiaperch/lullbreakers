@@ -83,7 +83,11 @@ namespace Lullbreakers.Engine
 
         public void EndTurn() { }
 
-        public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target) { }
+        /// <summary>Second défi : chaque carte Scream jouée soigne Challenge2Rules.FrayScreamHeal Voice, en plus de ce que le Heartache dépensé soigne.</summary>
+        public void AfterPlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target)
+        {
+            if (_host.Challenge2 && def.Scream) _host.HealPlayer(Challenge2Rules.FrayScreamHeal);
+        }
 
         /// <summary>Hurt : un Heartache par attaque ennemie qui a pris de la Voice, quel que soit son nombre de coups.</summary>
         public void OnVoiceLost(int amount) => _hurt = true;

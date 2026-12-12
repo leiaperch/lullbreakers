@@ -48,6 +48,7 @@ namespace Lullbreakers.Engine
             _host = host;
             _feedbackMax = host.Challenge ? ChallengeRules.FeedbackMax : Constants.FeedbackMax;
             _goLoudLimit = host.Challenge ? ChallengeRules.GoLoudPerFight : int.MaxValue;
+            if (host.Challenge2) _feedback = System.Math.Min(_feedbackMax, host.StartFeedback);
         }
 
         internal int Feedback => _feedback;
@@ -102,7 +103,19 @@ namespace Lullbreakers.Engine
 
         public Fx MakeFx(PlayRecord record, Enemy target, bool loud, Card card) => new RaspFx(this, record);
 
-        internal void GainFeedback(int n) => _feedback = System.Math.Min(_feedbackMax, _feedback + n);
+        internal void GainFeedback(int n)
+        {
+            _feedback = System.Math.Min(_feedbackMax, _feedback + n);
+            if (_host.Challenge2 && _feedback >= Challenge2Rules.RaspBlastAt && !_wentLoud) Blast();
+        }
+
+        /// <summary>Second défi : la Feedback au seuil sans Go Loud ce tour blesse Rasp (le Brace absorbe) et retombe à 0.</summary>
+        private void Blast()
+        {
+            _feedback = 0;
+            _host.Emit("feedbackBlast", $"{RaspChampion.Name}'s Feedback blasts back");
+            _host.HitPlayer(Challenge2Rules.RaspBlastDamage);
+        }
 
         internal void ReturnQuiet()
         {

@@ -59,6 +59,12 @@ namespace Lullbreakers.Engine
         bool Challenge { get; }
         /// <summary>Générateur à part de celui de la run : un tirage de défi ne déplace aucun autre tirage.</summary>
         Rng ChallengeRng { get; }
+        /// <summary>Le second défi du champion est actif dans ce combat (jamais avec le premier).</summary>
+        bool Challenge2 { get; }
+        /// <summary>Feedback portée d'un combat à l'autre par Rasp sous le second défi.</summary>
+        int StartFeedback { get; }
+        /// <summary>Un coup ordinaire sur le champion hors d'une attaque ennemie : le Brace absorbe d'abord ; la fin du combat est vérifiée par l'action en cours.</summary>
+        void HitPlayer(int amount);
         /// <summary>La carte vient du deck de la run (ni Scrap, ni copie, ni Static).</summary>
         bool IsDeckCard(Card card);
     }
@@ -112,6 +118,10 @@ namespace Lullbreakers.Engine
         int DamageBonus(Enemy enemy, bool playerCard) => 0;
         /// <summary>La valeur d'un coup d'ennemi (aussi celle de son intention affichée), après Cadence et Mute.</summary>
         int EnemyHit(Enemy enemy, int value) => value;
+        /// <summary>Second défi (Crank) : vrai quand le kit choisit lui-même la cible de la carte, par PickTarget.</summary>
+        bool PicksTarget(Card card) => false;
+        /// <summary>La cible tirée par le kit pour une carte dont PicksTarget est vrai ; null quand plus aucun ennemi ne vit.</summary>
+        Enemy PickTarget(Card card) => null;
         /// <summary>Boss d'histoire (Noise Gate) : la Feedback au-dessus de `max` est perdue ; renvoie combien.</summary>
         int CapFeedback(int max) => 0;
         /// <summary>Boss d'histoire (Smelter) : la plus ancienne carte de la Machine en sort, sans défausse ; null si elle est vide.</summary>

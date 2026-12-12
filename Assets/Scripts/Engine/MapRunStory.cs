@@ -31,6 +31,7 @@ namespace Lullbreakers.Engine
         private IReadOnlyList<string> CardPool()
         {
             var pool = _storyCard ? _champion.RewardPool.Concat(new[] { StoryConstants.CardIds[_champion.Id] }).ToList() : _champion.RewardPool;
+            if (_challenge2) return Challenge2Rules.Pool(_champion.Id, pool);
             return _challenge ? ChallengeRules.Pool(_champion.Id, pool) : pool;
         }
 

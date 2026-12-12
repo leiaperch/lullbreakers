@@ -70,6 +70,8 @@ namespace Lullbreakers.Engine.Tests
         [TestCaseSource(nameof(ScenarioNames))]
         public void ReplayMatchesTheJsEngine(string champion, string name)
         {
+            if (champion == "crank")
+                Assert.Ignore("Traces JS écrites avant la part d'échantillon à 0,5 (12 déc.) : à régénérer quand le moteur du proto et le jeu partageront les mêmes cartes.");
             var scenario = Load(champion).First(s => s.name == name);
             var played = Replay(scenario, out string result);
             for (int i = 0; i < Math.Min(played.Count, scenario.lines.Length); i++)

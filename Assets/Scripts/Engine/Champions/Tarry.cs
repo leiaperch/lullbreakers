@@ -24,6 +24,8 @@ namespace Lullbreakers.Engine
         void Place(int slot, StarEffect effect);
         /// <summary>Delay ajouté par le défi à toute carte (0 hors défi).</summary>
         int ExtraDelay { get; }
+        /// <summary>Second défi : Delay ajouté à chaque Delay posé (0 hors second défi).</summary>
+        int SetDelay { get; }
         void Rewind();
         void SlowDown();
         void FallNearest();
@@ -42,7 +44,7 @@ namespace Lullbreakers.Engine
         }
 
         public string TargetUid => _target?.Uid;
-        public void Delay(int slot, StarEffect effect) => _kit.Place(slot + _kit.ExtraDelay, effect);
+        public void Delay(int slot, StarEffect effect) => _kit.Place(slot + _kit.ExtraDelay + _kit.SetDelay, effect);
 
         /// <summary>Défi : les verbes immédiats d'une carte passent par le Night Sky à Delay 1 (le délai d'une carte immédiate plus le Delay en plus).</summary>
         public override void Hit(int n)
@@ -103,6 +105,9 @@ namespace Lullbreakers.Engine
 
         public int ExtraDelay => _extraDelay;
 
+        /// <summary>Second défi : Delay ajouté à chaque étoile posée, celles d'Ebbe comprises.</summary>
+        public int SetDelay => _host.Challenge2 ? Challenge2Rules.TarryDelay : 0;
+
         public bool IsLoud() => false;
 
         public Dictionary<string, object> PlayerView() => new Dictionary<string, object>
@@ -137,7 +142,7 @@ namespace Lullbreakers.Engine
             if (_host.AllyId() == TarryChampion.Ebbe)
             {
                 _host.Emit("allyAct", "Ebbe adds a star");
-                Place(TarryChampion.EbbeDelay, StarEffect.Hit(TarryChampion.EbbeDamage, null));
+                Place(TarryChampion.EbbeDelay + SetDelay, StarEffect.Hit(TarryChampion.EbbeDamage, null));
             }
             _starting = false;
         }
@@ -159,7 +164,16 @@ namespace Lullbreakers.Engine
             _seq += 1;
             _sky.Add(new Star { Seq = _seq, Slot = slot, Effect = effect, Starlight = 0 });
             _host.Emit("starSet", $"A star is set in slot {slot}", new Dictionary<string, object> { { "slot", slot }, { "kind", effect.Kind } });
+            BraceEnemies();
             if (_sky.Count >= Capacity()) _host.Emit("skyFull", null);
+        }
+
+        /// <summary>Second défi : chaque ennemi vivant gagne Challenge2Rules.TarryEnemyBrace Brace quand une étoile est posée.</summary>
+        private void BraceEnemies()
+        {
+            if (!_host.Challenge2) return;
+            foreach (var e in _host.Alive()) e.Brace += Challenge2Rules.TarryEnemyBrace;
+            _host.Emit("starBrace", $"Every enemy gains {Challenge2Rules.TarryEnemyBrace} Brace", new Dictionary<string, object> { { "amount", Challenge2Rules.TarryEnemyBrace } });
         }
 
         /// <summary>La plus petite case, la plus ancienne à égalité.</summary>

@@ -58,6 +58,8 @@ namespace Lullbreakers.Engine
 
         private string _stage;
         private readonly bool _challenge;
+        private readonly bool _challenge2;
+        private int _carriedFeedback;
         private readonly uint _challengeSeed;
         private int _rewardRound = 1;
         private int _district;
@@ -79,9 +81,11 @@ namespace Lullbreakers.Engine
         private int _maxVoice;
         private string _result;
 
-        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false, bool challenge = false)
+        public MapRun(uint seed, string champion = "rasp", MapConfig config = null, IReadOnlyList<string> deck = null, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false, bool challenge = false, bool challenge2 = false)
         {
+            if (challenge2 && (story || challenge)) throw new ArgumentException("the second challenge runs alone");
             _challenge = challenge && !story;
+            _challenge2 = challenge2;
             _story = story;
             _storyCard = storyCard;
             loadout ??= RunLoadout.None;
@@ -92,7 +96,9 @@ namespace Lullbreakers.Engine
             _challengeSeed = seed ^ ChallengeRules.Salt;
             _doorRng = new Rng(seed ^ DoorSalt);
             _encounterRng = new Rng(seed ^ Run.EncounterSalt);
-            _deck = (deck ?? _champion.StarterDeck).Select(Entry).ToList();
+            var starting = deck ?? _champion.StarterDeck;
+            if (_challenge2) starting = Challenge2Rules.Pool(_champion.Id, starting);
+            _deck = starting.Select(Entry).ToList();
             int full = Constants.VoiceOf(_champion.Id);
             _maxVoice = Math.Max(full, startVoice ?? 0);
             _voice = startVoice ?? full;
@@ -111,6 +117,8 @@ namespace Lullbreakers.Engine
         public uint Seed => _seed;
         /// <summary>Run de défi : les règles de ChallengeRules s'appliquent à ce champion.</summary>
         public bool Challenge => _challenge;
+        /// <summary>Run du second défi : les règles de Challenge2Rules s'appliquent à ce champion.</summary>
+        public bool Challenge2 => _challenge2;
         /// <summary>Tour de récompense en cours, à partir de 1 ; le défi de Bodge en compte ChallengeRules.BodgeRewardRounds d'affilée.</summary>
         public int RewardRound => _rewardRound;
         public int RewardRounds => _challenge && _champion.Id == "bodge" ? ChallengeRules.BodgeRewardRounds : 1;
@@ -118,7 +126,7 @@ namespace Lullbreakers.Engine
         /// <summary>Score de défi d'une run finie : victoire avec la Voice restante, défaite au quartier et au carrefour atteints (9 pour le boss) ; null tant que la run continue.</summary>
         public ChallengeScore ChallengeScoreOf()
         {
-            if (!_challenge || _stage != MapStage.End) return null;
+            if (!(_challenge || _challenge2) || _stage != MapStage.End) return null;
             if (_result == "victory") return ChallengeScore.Win(_voice);
             int node = _stepType == StepType.Boss ? ChallengeScore.BossNode : Math.Max(1, Math.Min(_crossroad, ChallengeScore.NodesPerDistrict));
             return ChallengeScore.Defeat(Math.Min(_district + 1, ChallengeScore.Districts), node);
@@ -199,6 +207,7 @@ namespace Lullbreakers.Engine
                 return true;
             }
             RemoveSmashed(_combat.Smashed);
+            CarryOver();
             if (_eventFight)
             {
                 _eventFight = false;
@@ -423,7 +432,9 @@ namespace Lullbreakers.Engine
             {
                 Rng = _rng,
                 Challenge = _challenge,
-                ChallengeRng = _challenge ? new Rng(_challengeSeed + (uint)fight) : null,
+                Challenge2 = _challenge2,
+                StartFeedback = _carriedFeedback,
+                ChallengeRng = _challenge || _challenge2 ? new Rng(_challengeSeed + (uint)fight) : null,
                 Champion = _champion.Id,
                 Deck = _deck.Select(c => new DeckCard(c.Id, c.Uid)).ToList(),
                 RunDeckSize = _deck.Count,
@@ -435,6 +446,18 @@ namespace Lullbreakers.Engine
                 OnTrack = item => _track.Add(new TrackEvent { Kind = item.Kind, Bar = item.Bar, Sound = item.Sound, Coverage = item.Coverage, Fight = fight }),
             });
             _stage = MapStage.Combat;
+        }
+
+        /// <summary>Second défi, après un combat gagné : Rasp garde sa Feedback, Fray perd un point de Voice max et sa Voice suit.</summary>
+        private void CarryOver()
+        {
+            if (!_challenge2) return;
+            if (_champion.Id == "rasp") _carriedFeedback = Convert.ToInt32(_combat.Snapshot().Player.Extras["feedback"]);
+            if (_champion.Id == "fray")
+            {
+                _maxVoice = Math.Max(Challenge2Rules.FrayMaxVoiceFloor, _maxVoice - Challenge2Rules.FrayMaxVoiceLoss);
+                _voice = Math.Min(_voice, _maxVoice);
+            }
         }
 
         private DeckEntry Entry(string id)

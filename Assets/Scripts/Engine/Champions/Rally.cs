@@ -78,6 +78,12 @@ namespace Lullbreakers.Engine
 
         public int Cost(CardDef def, Card card) => def.Cost;
 
+        /// <summary>Second défi : le combat s'ouvre avec Challenge2Rules.RallyStartCrowd personnes debout.</summary>
+        public void StartFight()
+        {
+            if (_host.Challenge2) GainCrowd(Challenge2Rules.RallyStartCrowd);
+        }
+
         /// <summary>Tamsin est prête, le drapeau de chute passe au tour d'avant, puis Banned in the City et Hollis font entrer du monde.</summary>
         public void StartTurn()
         {
@@ -142,6 +148,7 @@ namespace Lullbreakers.Engine
         /// <summary>Relève au plus les tombés ; seuls ceux vraiment relevés comptent comme Lifts.</summary>
         internal void Lift(int n)
         {
+            if (_host.Challenge2) return;
             int lifted = Math.Min(n, _fallen);
             if (lifted <= 0) return;
             _fallen -= lifted;
@@ -162,7 +169,7 @@ namespace Lullbreakers.Engine
 
         private void TamsinLifts()
         {
-            if (_host.AllyId() != RallyChampion.Tamsin || _tamsinUsed) return;
+            if (_host.AllyId() != RallyChampion.Tamsin || _tamsinUsed || _host.Challenge2) return;
             _tamsinUsed = true;
             _host.Emit("allyAct", "Tamsin pulls them back up");
             Lift(1);

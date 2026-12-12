@@ -200,6 +200,7 @@ namespace Lullbreakers.Engine.Simulation
             }
 
             public int ExtraDelay => 0;
+            public int SetDelay => 0;
 
             public void Place(int slot, StarEffect effect)
             {
@@ -556,6 +557,7 @@ namespace Lullbreakers.Engine.Simulation
             }
 
             public int RackCount => _count;
+            public int RackCapacity => PagerChampion.RackSize;
 
             public int UnplugFilters() => 0;
 

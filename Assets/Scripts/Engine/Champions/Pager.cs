@@ -8,6 +8,7 @@ namespace Lullbreakers.Engine
     public interface IPagerApi
     {
         int RackCount { get; }
+        int RackCapacity { get; }
         bool IsPlugged(FxTarget target);
         void Hit(FxTarget target, int n);
         void Plug(string effect, string targetUid);
@@ -33,7 +34,7 @@ namespace Lullbreakers.Engine
         public bool TargetAttacks => _target != null && _target.Attacks;
         public bool TargetPlugged => _kit.IsPlugged(_target);
         public int RackCount => _kit.RackCount;
-        public bool RackFull => _kit.RackCount >= PagerChampion.RackSize;
+        public bool RackFull => _kit.RackCount >= _kit.RackCapacity;
         public override void Hit(int n) => _kit.Hit(_target, n);
         public void PlugIn(string effect) => _kit.Plug(effect, PagerChampion.EnemyEffects.Contains(effect) ? _target.Uid : null);
         public void TweakChoice() => _kit.TweakChoice();
@@ -58,11 +59,17 @@ namespace Lullbreakers.Engine
         private readonly ICombatHost _host;
         private List<Entry> _rack = new List<Entry>();
         private int _counter;
+        private readonly int _rackSize;
+        private readonly int _levelMax;
 
         public PagerKit(ICombatHost host)
         {
             _host = host;
+            _rackSize = host.Challenge2 ? Challenge2Rules.PagerRackSize : PagerChampion.RackSize;
+            _levelMax = host.Challenge2 ? Challenge2Rules.PagerLevelMax : PagerChampion.LevelMax;
         }
+
+        public int RackCapacity => _rackSize;
 
         public int RackCount => Entries().Count;
 
@@ -81,7 +88,7 @@ namespace Lullbreakers.Engine
             }).ToList();
             return new Dictionary<string, object>
             {
-                { "id", "pager" }, { "rack", rack }, { "capacity", PagerChampion.RackSize }, { "maxLevel", PagerChampion.LevelMax },
+                { "id", "pager" }, { "rack", rack }, { "capacity", _rackSize }, { "maxLevel", _levelMax },
             };
         }
 
@@ -164,17 +171,17 @@ namespace Lullbreakers.Engine
             var existing = Find(effect, targetUid);
             if (existing != null)
             {
-                existing.Level = Math.Min(PagerChampion.LevelMax, existing.Level + 1);
+                existing.Level = Math.Min(_levelMax, existing.Level + 1);
                 Announce("plug", existing);
                 return;
             }
             var entries = Entries();
-            if (entries.Count >= PagerChampion.RackSize) Remove(entries[0]);
+            if (entries.Count >= _rackSize) Remove(entries[0]);
             _counter += 1;
             var entry = new Entry { Uid = $"r{_counter}", Effect = effect, TargetUid = targetUid, Level = 1 };
             _rack.Add(entry);
             Announce("plug", entry);
-            if (Entries().Count >= PagerChampion.RackSize) _host.Emit("rackFull", null);
+            if (Entries().Count >= _rackSize) _host.Emit("rackFull", null);
         }
 
         private void Remove(Entry entry) => _rack = _rack.Where(e => e != entry).ToList();
@@ -205,7 +212,7 @@ namespace Lullbreakers.Engine
         /// <summary>Un niveau de plus ; Overclock se déclenche une fois par exemplaire, seulement quand le niveau a vraiment monté.</summary>
         private bool Tweak(Entry entry)
         {
-            if (entry.Level >= PagerChampion.LevelMax) return false;
+            if (entry.Level >= _levelMax) return false;
             entry.Level += 1;
             Announce("tweak", entry);
             int overclocks = _host.AnthemCount(PagerChampion.Overclock);
@@ -235,7 +242,7 @@ namespace Lullbreakers.Engine
             var kept = entry;
             if (existing != null)
             {
-                existing.Level = Math.Min(PagerChampion.LevelMax, existing.Level + entry.Level);
+                existing.Level = Math.Min(_levelMax, existing.Level + entry.Level);
                 Remove(entry);
                 kept = existing;
             }
@@ -340,8 +347,8 @@ namespace Lullbreakers.Engine
         internal const int BoostBonusPerLevel = 2;
         internal const int CompressorBracePerLevel = 3;
         internal const int OverclockDamage = 3;
-        internal static readonly int[] GateThresholds = { 3, 5 };
-        internal static readonly int[] StereoPenalty = { 2, 1 };
+        internal static readonly int[] GateThresholds = { 3, 5, 7, 9 };
+        internal static readonly int[] StereoPenalty = { 2, 1, 0, 0 };
         internal static readonly IReadOnlyList<string> EnemyEffects = new[] { "lowPass", "bitcrush", "gate" };
         internal static readonly IReadOnlyList<string> AllEffects = new[] { "lowPass", "bitcrush", "gate", "boost", "stereo", "compressor" };
         internal static readonly IReadOnlyDictionary<string, string> EffectNames = new Dictionary<string, string>
