@@ -75,13 +75,19 @@ namespace Lullbreakers.Game
             return _stripes;
         }
 
-        /// <summary>Décor de l'affiche portée, sans personnage : le sprite de combat se pose dessus (proto : wornBackdropPath).</summary>
-        public static Sprite Backdrop(Profile profile, string champion) =>
-            Load("flyers/" + champion + (ProfileRules.EquippedOf(profile, champion).Poster == Equipment.Alt ? "_alt" : "") + "_bg");
+        private static string Suffix(string variant) => variant == Equipment.Alt ? "_alt" : variant == Equipment.Alt2 ? "_alt2" : "";
 
-        /// <summary>L'affiche que porte le champion : l'alternative seulement quand elle est gagnée et choisie.</summary>
-        public static Sprite Worn(Profile profile, string champion) =>
-            ProfileRules.EquippedOf(profile, champion).Poster == Equipment.Alt ? AltFlyer(champion) : Flyer(champion);
+        /// <summary>Décor d'une variante (default, alt, alt2), sans personnage : la pose se pose dessus.</summary>
+        public static Sprite Backdrop(string champion, string variant) => Load("flyers/" + champion + Suffix(variant) + "_bg");
+
+        /// <summary>Décor de l'affiche portée (proto : wornBackdropPath).</summary>
+        public static Sprite Backdrop(Profile profile, string champion) => Backdrop(champion, ProfileRules.EquippedOf(profile, champion).Backdrop);
+
+        /// <summary>Pose détourée d'une variante, au cadre de son décor ; celle d'origine est la pose du flyer.</summary>
+        public static Sprite Pose(string champion, string variant) => Load("poses/" + champion + (variant == Equipment.Default ? "_flyer" : Suffix(variant)));
+
+        /// <summary>Pose de l'affiche portée (proto : wornPosePath).</summary>
+        public static Sprite Pose(Profile profile, string champion) => Pose(champion, ProfileRules.EquippedOf(profile, champion).Pose);
 
         public static Sprite Champion(string id) => Load("champions/" + id);
 

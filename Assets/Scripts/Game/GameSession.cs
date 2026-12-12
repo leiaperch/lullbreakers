@@ -29,13 +29,15 @@ namespace Lullbreakers.Game
         private readonly bool _story;
         private readonly bool _storyCard;
         private readonly bool _challenge;
+        private readonly bool _challenge2;
         private readonly HashSet<string> _offered = new HashSet<string>();
         private readonly List<string> _actions = new List<string>();
         private readonly List<string> _log = new List<string>();
         private bool _replaying;
 
-        public GameSession(uint seed, string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false, bool challenge = false)
+        public GameSession(uint seed, string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false, bool challenge = false, bool challenge2 = false)
         {
+            _challenge2 = challenge2 && !story && !challenge;
             _challenge = challenge && !story;
             _story = story;
             _storyCard = storyCard;
@@ -43,7 +45,7 @@ namespace Lullbreakers.Game
             _champion = champion;
             _startVoice = startVoice;
             _loadout = loadout ?? RunLoadout.None;
-            _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice, loadout: _loadout, story: story, storyCard: storyCard, challenge: _challenge);
+            _run = new MapRun(seed, champion, MapConfig.Playable(), startVoice: startVoice, loadout: _loadout, story: story, storyCard: storyCard, challenge: _challenge, challenge2: _challenge2);
         }
 
         /// <summary>Levé pour chaque événement de combat, hors reprise d'une sauvegarde ; le son s'y branche.</summary>
@@ -55,6 +57,7 @@ namespace Lullbreakers.Game
         public bool Story => _story;
         public bool StoryCard => _storyCard;
         public bool Challenge => _challenge;
+        public bool Challenge2 => _challenge2;
         /// <summary>Ce que la run a emporté du compte (vies, carte rare, or) ; reste le même après une reprise.</summary>
         public RunLoadout Loadout => _loadout;
         /// <summary>Cartes proposées pendant la run (récompenses, étal de Hock, cadeaux de halte) : elles comptent comme croisées.</summary>
@@ -68,8 +71,8 @@ namespace Lullbreakers.Game
 
         private static string LoadoutText(RunLoadout l) => string.Join(LoadoutSeparator.ToString(), l.Lives, l.ReserveLife, l.BonusLife, l.RareCard ? 1 : 0, l.StartGold);
 
-        /// <summary>0 run normale, 1 run d'histoire, 2 run d'histoire avec la carte d'histoire du champion, 3 run de défi.</summary>
-        private string StoryText() => _challenge ? "3" : !_story ? "0" : _storyCard ? "2" : "1";
+        /// <summary>0 run normale, 1 run d'histoire, 2 run d'histoire avec la carte d'histoire du champion, 3 run de défi, 4 run du second défi.</summary>
+        private string StoryText() => _challenge2 ? "4" : _challenge ? "3" : !_story ? "0" : _storyCard ? "2" : "1";
 
         private static RunLoadout ParseLoadout(string text)
         {
@@ -89,12 +92,12 @@ namespace Lullbreakers.Game
             bool previous = parts.Length == 6 && parts[0] == PreviousSaveVersion;
             if (!legacy && !previous && (parts.Length != 7 || parts[0] != SaveVersion)) return null;
             string mode = parts.Length == 7 ? parts[5] : "0";
-            if (mode != "0" && mode != "1" && mode != "2" && mode != "3") return null;
+            if (mode != "0" && mode != "1" && mode != "2" && mode != "3" && mode != "4") return null;
             if (!uint.TryParse(parts[1], out uint seed) || !Cards.Champions.ContainsKey(parts[2])) return null;
             var loadout = legacy ? RunLoadout.None : ParseLoadout(parts[4]);
             if (loadout == null) return null;
             int? voice = parts[3] == NoTarget ? (int?)null : int.Parse(parts[3]);
-            var session = new GameSession(seed, parts[2], voice, loadout, mode == "1" || mode == "2", mode == "2", mode == "3");
+            var session = new GameSession(seed, parts[2], voice, loadout, mode == "1" || mode == "2", mode == "2", mode == "3", mode == "4");
             session._replaying = true;
             foreach (string action in parts[parts.Length - 1].Split(new[] { ActionSeparator }, StringSplitOptions.RemoveEmptyEntries))
                 if (!session.Replay(action)) return null;

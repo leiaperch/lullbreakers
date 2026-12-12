@@ -87,7 +87,7 @@ namespace Lullbreakers.Game.Tests
         [Test]
         public void TheAlternatePosterUsesTheAlternateBackdrop()
         {
-            var p = ProfileRules.Equip(ProfileRules.WinPoster(ProfileRules.NewProfile(Now), "rasp"), "rasp", "poster", Equipment.Alt);
+            var p = ProfileRules.Equip(ProfileRules.WinPoster(ProfileRules.NewProfile(Now), "rasp"), "rasp", "backdrop", Equipment.Alt);
             Assert.AreEqual("rasp_alt_bg", Art.Backdrop(p, "rasp").name);
             Assert.AreEqual("rasp_bg", Art.Backdrop(ProfileRules.NewProfile(Now), "rasp").name);
         }

@@ -175,15 +175,17 @@ namespace Lullbreakers.Engine.Tests
         public void EquipmentFallsBackToTheDefaultForWhatIsNotWon()
         {
             var p = Fresh();
-            Assert.IsNull(ProfileRules.Equip(p, "rasp", "poster", Equipment.Alt));
+            Assert.IsNull(ProfileRules.Equip(p, "rasp", "backdrop", Equipment.Alt));
+            Assert.IsNull(ProfileRules.Equip(p, "rasp", "pose", Equipment.Alt2));
             Assert.IsNull(ProfileRules.Equip(p, "rasp", "back", "rasp"));
             p = ProfileRules.WinBack(ProfileRules.WinPoster(p, "rasp"), "rasp");
-            p = ProfileRules.Equip(p, "rasp", "poster", Equipment.Alt);
+            p = ProfileRules.Equip(p, "rasp", "backdrop", Equipment.Alt);
             p = ProfileRules.Equip(p, "rasp", "back", "rasp");
             var worn = ProfileRules.EquippedOf(p, "rasp");
-            Assert.AreEqual(Equipment.Alt, worn.Poster);
+            Assert.AreEqual(Equipment.Alt, worn.Backdrop);
+            Assert.AreEqual(Equipment.Default, worn.Pose);
             Assert.AreEqual("rasp", worn.Back);
-            Assert.AreEqual(Equipment.Default, ProfileRules.EquippedOf(p, "keena").Poster);
+            Assert.AreEqual(Equipment.Default, ProfileRules.EquippedOf(p, "keena").Backdrop);
         }
 
         [Test]
@@ -197,7 +199,7 @@ namespace Lullbreakers.Engine.Tests
             Assert.AreEqual(5, back.ChallengeBest["rasp"].Node);
             var broken = ProfileRules.Load("{\"challengeBest\":{\"rasp\":{\"cleared\":false,\"district\":9,\"node\":1}},\"equipped\":{\"rasp\":{\"poster\":\"alt\",\"back\":\"rasp\"}}}", 0);
             Assert.IsFalse(broken.ChallengeBest.ContainsKey("rasp"));
-            Assert.AreEqual(Equipment.Default, broken.Equipped["rasp"].Poster);
+            Assert.AreEqual(Equipment.Default, broken.Equipped["rasp"].Backdrop);
             Assert.AreEqual(Equipment.Default, broken.Equipped["rasp"].Back);
         }
 

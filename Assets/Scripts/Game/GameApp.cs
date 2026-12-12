@@ -267,11 +267,11 @@ namespace Lullbreakers.Game
             else _store.Save(_s.Serialize());
         }
 
-        private void StartRun(string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool challenge = false)
+        private void StartRun(string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool challenge = false, bool challenge2 = false)
         {
             _store.LastChampion = champion;
             bool card = story && ProfileRules.OwnsPoster(FreshProfile(), champion);
-            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice, loadout, story, card, challenge);
+            _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion, startVoice, loadout, story, card, challenge, challenge2);
             _gains = default;
             _doubled = false;
             _s.Heard += OnHeard;
@@ -318,6 +318,7 @@ namespace Lullbreakers.Game
         public void StartForTest(string champion, int voice) => StartRun(champion, voice);
         public void StartStoryForTest(string champion, int voice) => StartRun(champion, voice, null, true);
         public void StartChallengeForTest(string champion, int voice) => StartRun(champion, voice, null, false, true);
+        public void StartChallenge2ForTest(string champion, int voice) => StartRun(champion, voice, null, false, false, true);
         /// <summary>Pour les tests : comptabilise la run comme à la fin d'une vraie partie.</summary>
         public void SettleForTest() => Persist();
 
@@ -422,6 +423,7 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             if (run.Story) return run.Stage == MapStage.End ? "" : "Story";
             if (run.Challenge && run.Stage != MapStage.End) return ChallengeRules.Names[run.Champion];
+            if (run.Challenge2 && run.Stage != MapStage.End) return Challenge2Rules.Names[run.Champion];
             return run.Stage == MapStage.End ? "" : GameText.District(run.Stage == MapStage.Halt ? Mathf.Max(0, run.District - 1) : run.District);
         }
 

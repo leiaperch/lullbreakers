@@ -25,10 +25,14 @@ namespace Lullbreakers.Engine
         public List<string> Posters = new List<string>();
         /// <summary>Champions dont le dos de carte est gagné (défi réussi).</summary>
         public List<string> Backs = new List<string>();
-        /// <summary>Ce que porte chaque champion : affiche et dos de carte.</summary>
+        /// <summary>Champions dont la seconde affiche (fond et pose alt2) est gagnée au second défi.</summary>
+        public List<string> Posters2 = new List<string>();
+        /// <summary>Ce que porte chaque champion : fond, pose et dos de carte.</summary>
         public Dictionary<string, Equipment> Equipped = new Dictionary<string, Equipment>();
         /// <summary>Meilleur score de défi par champion.</summary>
         public Dictionary<string, ChallengeScore> ChallengeBest = new Dictionary<string, ChallengeScore>();
+        /// <summary>Meilleur score du second défi par champion.</summary>
+        public Dictionary<string, ChallengeScore> ChallengeBest2 = new Dictionary<string, ChallengeScore>();
 
         public Profile Clone() => new Profile
         {
@@ -45,17 +49,21 @@ namespace Lullbreakers.Engine
             Victories = new List<string>(Victories),
             Posters = new List<string>(Posters),
             Backs = new List<string>(Backs),
+            Posters2 = new List<string>(Posters2),
             Equipped = new Dictionary<string, Equipment>(Equipped),
             ChallengeBest = new Dictionary<string, ChallengeScore>(ChallengeBest),
+            ChallengeBest2 = new Dictionary<string, ChallengeScore>(ChallengeBest2),
         };
     }
 
-    /// <summary>Affiche et dos de carte portés par un champion ; `Default` désigne celui d'origine.</summary>
+    /// <summary>Fond, pose et dos de carte portés par un champion ; `Default` désigne celui d'origine, `Alt` et `Alt2` les variantes gagnées.</summary>
     public sealed class Equipment
     {
         public const string Default = "default";
         public const string Alt = "alt";
-        public string Poster = Default;
+        public const string Alt2 = "alt2";
+        public string Backdrop = Default;
+        public string Pose = Default;
         public string Back = Default;
     }
 
@@ -186,14 +194,17 @@ namespace Lullbreakers.Engine
             result.Victories = CleanStrings(Field(map, "victories"), id => Cards.Champions.ContainsKey(id));
             result.Posters = CleanStrings(Field(map, "posters"), id => Cards.Champions.ContainsKey(id));
             result.Backs = CleanStrings(Field(map, "backs"), id => Cards.Champions.ContainsKey(id));
+            result.Posters2 = CleanStrings(Field(map, "posters2"), id => Cards.Champions.ContainsKey(id));
             if (Field(map, "equipped") is Dictionary<string, object> worn)
                 foreach (string id in Cards.Champions.Keys)
                     if (Field(worn, id) is Dictionary<string, object> mine)
                     {
                         string back = Field(mine, "back") as string;
+                        string old = Field(mine, "poster") as string;
                         result.Equipped[id] = new Equipment
                         {
-                            Poster = Field(mine, "poster") as string == Equipment.Alt && result.Posters.Contains(id) ? Equipment.Alt : Equipment.Default,
+                            Backdrop = CleanVariant(result, id, Field(mine, "backdrop") as string ?? old),
+                            Pose = CleanVariant(result, id, Field(mine, "pose") as string ?? old),
                             Back = back != null && result.Backs.Contains(back) ? back : Equipment.Default,
                         };
                     }
@@ -204,8 +215,19 @@ namespace Lullbreakers.Engine
                         var score = CleanScore(entry);
                         if (score != null) result.ChallengeBest[id] = score;
                     }
+            if (Field(map, "challengeBest2") is Dictionary<string, object> best2)
+                foreach (string id in Cards.Champions.Keys)
+                    if (Field(best2, id) is Dictionary<string, object> entry)
+                    {
+                        var score = CleanScore(entry);
+                        if (score != null) result.ChallengeBest2[id] = score;
+                    }
             return result;
         }
+
+        /// <summary>Une variante lue : celle d'origine quand elle est inconnue ou pas encore gagnée. L'ancien champ « poster » vaut pour le fond et la pose.</summary>
+        private static string CleanVariant(Profile p, string champion, string value) =>
+            value == Equipment.Alt || value == Equipment.Alt2 ? (OwnsVariant(p, champion, value) ? value : Equipment.Default) : Equipment.Default;
 
         /// <summary>Le compte enregistré, ou un compte neuf quand le texte est absent ou illisible.</summary>
         public static Profile Load(string json, long now) => Sanitize(TinyJson.Parse(json), now);
@@ -224,8 +246,10 @@ namespace Lullbreakers.Engine
             sb.Append(",\"victories\":[").Append(string.Join(",", p.Victories.Select(TinyJson.Quote))).Append(']');
             sb.Append(",\"posters\":[").Append(string.Join(",", p.Posters.Select(TinyJson.Quote))).Append(']');
             sb.Append(",\"backs\":[").Append(string.Join(",", p.Backs.Select(TinyJson.Quote))).Append(']');
-            sb.Append(",\"equipped\":{").Append(string.Join(",", p.Equipped.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{{\"poster\":{TinyJson.Quote(e.Value.Poster)},\"back\":{TinyJson.Quote(e.Value.Back)}}}"))).Append('}');
-            sb.Append(",\"challengeBest\":{").Append(string.Join(",", p.ChallengeBest.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{ScoreJson(e.Value)}"))).Append("}}");
+            sb.Append(",\"posters2\":[").Append(string.Join(",", p.Posters2.Select(TinyJson.Quote))).Append(']');
+            sb.Append(",\"equipped\":{").Append(string.Join(",", p.Equipped.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{{\"backdrop\":{TinyJson.Quote(e.Value.Backdrop)},\"pose\":{TinyJson.Quote(e.Value.Pose)},\"back\":{TinyJson.Quote(e.Value.Back)}}}"))).Append('}');
+            sb.Append(",\"challengeBest\":{").Append(string.Join(",", p.ChallengeBest.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{ScoreJson(e.Value)}"))).Append('}');
+            sb.Append(",\"challengeBest2\":{").Append(string.Join(",", p.ChallengeBest2.OrderBy(e => e.Key).Select(e => $"{TinyJson.Quote(e.Key)}:{ScoreJson(e.Value)}"))).Append("}}");
             return sb.ToString();
         }
 
@@ -281,6 +305,21 @@ namespace Lullbreakers.Engine
 
         public static bool OwnsPoster(Profile p, string champion) => p.Posters.Contains(champion);
 
+        /// <summary>Gagne la seconde affiche d'un champion (second défi réussi) ; rend le même objet quand elle l'est déjà.</summary>
+        public static Profile WinPoster2(Profile p, string champion)
+        {
+            if (!Cards.Champions.ContainsKey(champion) || p.Posters2.Contains(champion)) return p;
+            var next = p.Clone();
+            next.Posters2.Add(champion);
+            return next;
+        }
+
+        public static bool OwnsPoster2(Profile p, string champion) => p.Posters2.Contains(champion);
+
+        /// <summary>La variante `default` est toujours à toi ; `alt` demande l'affiche gagnée à l'histoire, `alt2` celle du second défi.</summary>
+        public static bool OwnsVariant(Profile p, string champion, string variant) =>
+            variant == Equipment.Default || (variant == Equipment.Alt && OwnsPoster(p, champion)) || (variant == Equipment.Alt2 && OwnsPoster2(p, champion));
+
         /// <summary>Gagne le dos de carte d'un champion (défi réussi) ; rend le même objet quand il l'est déjà.</summary>
         public static Profile WinBack(Profile p, string champion)
         {
@@ -294,11 +333,25 @@ namespace Lullbreakers.Engine
 
         /// <summary>Toutes les affiches alternatives et tous les dos de cartes, pour l'interrupteur de debug (proto : `?unlock=all`) ; rend le même objet quand rien ne manque.</summary>
         public static Profile WinAllCosmetics(Profile p) =>
-            Cards.Champions.Keys.Aggregate(p, (acc, id) => WinBack(WinPoster(acc, id), id));
+            Cards.Champions.Keys.Aggregate(p, (acc, id) => WinPoster2(WinBack(WinPoster(acc, id), id), id));
 
         /// <summary>Le défi d'un champion se joue quand il est à toi et que son affiche alternative est gagnée (ou que tout est ouvert).</summary>
         public static bool IsChallengeOpen(Profile p, string champion, bool unlockAll = false) =>
             IsUnlocked(p, champion, unlockAll) && (unlockAll || OwnsPoster(p, champion));
+
+        /// <summary>Le second défi se joue quand le premier est gagné (dos de carte en main) et que le champion est à toi, ou que tout est ouvert.</summary>
+        public static bool IsChallenge2Open(Profile p, string champion, bool unlockAll = false) =>
+            IsUnlocked(p, champion, unlockAll) && (unlockAll || OwnsBack(p, champion));
+
+        /// <summary>Garde le meilleur score du second défi ; rend le même objet quand `score` ne bat pas l'enregistré.</summary>
+        public static Profile RecordChallenge2Score(Profile p, string champion, ChallengeScore score)
+        {
+            if (!Cards.Champions.ContainsKey(champion) || score == null || !score.Valid()) return p;
+            if (p.ChallengeBest2.TryGetValue(champion, out var best) && ChallengeScore.Compare(score, best) <= 0) return p;
+            var next = p.Clone();
+            next.ChallengeBest2[champion] = score;
+            return next;
+        }
 
         /// <summary>Ce que porte le champion ; l'origine pour tout ce qui n'est pas gagné.</summary>
         public static Equipment EquippedOf(Profile p, string champion)
@@ -306,21 +359,22 @@ namespace Lullbreakers.Engine
             p.Equipped.TryGetValue(champion, out var saved);
             return new Equipment
             {
-                Poster = saved != null && saved.Poster == Equipment.Alt && OwnsPoster(p, champion) ? Equipment.Alt : Equipment.Default,
+                Backdrop = saved != null && OwnsVariant(p, champion, saved.Backdrop) ? saved.Backdrop : Equipment.Default,
+                Pose = saved != null && OwnsVariant(p, champion, saved.Pose) ? saved.Pose : Equipment.Default,
                 Back = saved != null && OwnsBack(p, saved.Back) ? saved.Back : Equipment.Default,
             };
         }
 
-        /// <summary>Fait porter `value` au champion dans l'emplacement "poster" ou "back" ; null quand ce n'est pas gagné ou inconnu.</summary>
+        /// <summary>Fait porter `value` au champion dans l'emplacement "backdrop", "pose" ou "back" ; null quand ce n'est pas gagné ou inconnu.</summary>
         public static Profile Equip(Profile p, string champion, string slot, string value)
         {
             if (!Cards.Champions.ContainsKey(champion)) return null;
-            bool ok = slot == "poster" ? value == Equipment.Default || (value == Equipment.Alt && OwnsPoster(p, champion))
+            bool ok = slot == "backdrop" || slot == "pose" ? OwnsVariant(p, champion, value)
                 : slot == "back" && (value == Equipment.Default || OwnsBack(p, value));
             if (!ok) return null;
             var next = p.Clone();
             var now = EquippedOf(p, champion);
-            if (slot == "poster") now.Poster = value; else now.Back = value;
+            if (slot == "backdrop") now.Backdrop = value; else if (slot == "pose") now.Pose = value; else now.Back = value;
             next.Equipped[champion] = now;
             return next;
         }

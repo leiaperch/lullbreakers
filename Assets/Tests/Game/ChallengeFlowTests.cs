@@ -33,7 +33,7 @@ namespace Lullbreakers.Game.Tests
 
         private Profile Account() => ProfileRules.Load(_store.ProfileJson, Now);
 
-        private Button Named(string name) => _app.Content.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == name);
+        private Button Named(string name) => _app.Content.GetComponentsInChildren<Button>(true).Concat(_app.Overlay.GetComponentsInChildren<Button>(true)).FirstOrDefault(b => b.name == name);
 
         private void Give(System.Func<Profile, Profile> change) => _store.ProfileJson = ProfileRules.ToJson(change(Account()));
 
@@ -104,8 +104,9 @@ namespace Lullbreakers.Game.Tests
             _app = GameApp.Create(_store, false);
             Give(p => ProfileRules.WinBack(p, "rasp"));
             _app.ShowForTest("trophies", "keena");
-            Assert.IsNotNull(Named("back:rasp"));
-            Named("back:rasp").onClick.Invoke();
+            Assert.IsNotNull(Named("option:back:rasp"));
+            Named("option:back:rasp").onClick.Invoke();
+            Named("preview-equip").onClick.Invoke();
             Assert.AreEqual("rasp", ProfileRules.EquippedOf(Account(), "keena").Back);
         }
 

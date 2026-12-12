@@ -30,6 +30,7 @@ namespace Lullbreakers.Game
         private bool _storyNew;
         private bool _backNew;
         private ChallengeScore _score;
+        private bool _poster2New;
         private readonly HashSet<string> _bring = new HashSet<string>();
         private string _note;
         private string _detail;
@@ -83,18 +84,28 @@ namespace Lullbreakers.Game
                 Mutate(p => ProfileRules.WinBack(p, _s.Champion));
                 return;
             }
+            _poster2New = false;
+            if (run.Challenge2)
+            {
+                _score = run.ChallengeScoreOf();
+                Mutate(p => ProfileRules.RecordChallenge2Score(p, _s.Champion, _score));
+                if (!result.Victory) return;
+                _poster2New = !ProfileRules.OwnsPoster2(FreshProfile(), _s.Champion);
+                Mutate(p => ProfileRules.WinPoster2(p, _s.Champion));
+                return;
+            }
             if (!result.Victory) return;
             if (!_s.Story) { Mutate(p => ProfileRules.RecordVictory(p, _s.Champion)); return; }
             _storyNew = !ProfileRules.OwnsPoster(FreshProfile(), _s.Champion);
             Mutate(p => ProfileRules.WinPoster(p, _s.Champion));
         }
 
-        private void BeginRun(string champion, bool story = false, bool challenge = false)
+        private void BeginRun(string champion, bool story = false, bool challenge = false, bool challenge2 = false)
         {
             var prep = ProfileRules.PrepareRun(FreshProfile(), _bring, NowMs());
             SaveProfile(prep.Profile);
             _bring.Clear();
-            StartRun(champion, null, prep.Loadout, story, challenge);
+            StartRun(champion, null, prep.Loadout, story, challenge, challenge2);
         }
 
         private void WatchAd(Action reward)

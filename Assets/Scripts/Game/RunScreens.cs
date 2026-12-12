@@ -548,9 +548,10 @@ namespace Lullbreakers.Game
             if (run.Result != "practice") AccountGains(panel);
             if (run.Story && run.Result == "victory") StoryReward(col);
             if (run.Challenge) ChallengeReward(col);
+            if (run.Challenge2) Challenge2Reward(col);
             var gap = Ui.Node(col, "Gap");
             Ui.Size(gap, flexH: 1f);
-            Ui.Button(col, "again", run.Story ? "Play the story again" : run.Challenge ? "Play the challenge again" : "New run", () => BeginRun(_s.Champion, run.Story, run.Challenge), primary: true);
+            Ui.Button(col, "again", run.Story ? "Play the story again" : run.Challenge ? "Play the challenge again" : run.Challenge2 ? "Play the second challenge again" : "New run", () => BeginRun(_s.Champion, run.Story, run.Challenge, run.Challenge2), primary: true);
             Ui.Button(col, "menu", "Menu", ToMenu);
         }
 
@@ -566,6 +567,23 @@ namespace Lullbreakers.Game
             Ui.Size(row, h: 170f);
             Ui.Picture(row, Art.Back(id), 100f, 150f, "Card back");
             Ui.Label(row, _backNew ? $"New card back: {Cards.Champions[id].Name}" : "Card back already won", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        /// <summary>Le second défi sur l'écran de fin : son nom, le score, et le fond et la pose alt2 gagnés la première fois.</summary>
+        private void Challenge2Reward(Transform col)
+        {
+            string id = _s.Champion;
+            var panel = Ui.Panel(col, "Challenge2Reward", Pal.Paper2, Pal.Ink, 8f, 20);
+            Ui.Label(panel, "Second challenge: " + Challenge2Rules.Names[id], Ui.Body, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            if (_score != null) Ui.Label(panel, "Score: " + _score.Label(), Ui.Small, Pal.AccentInk, TextAnchor.UpperLeft, FontStyle.Bold).name = "score";
+            if (_s.Run.Result != "victory") return;
+            var row = Ui.Row(panel, "Poster2", 14, 0);
+            Ui.Size(row, h: 230f);
+            var scene = Ui.Node(row, "Scene");
+            Ui.Size(scene, 150f, 224f);
+            Ui.Stretch((RectTransform)Ui.Picture(scene, Art.Backdrop(id, Equipment.Alt2), -1f, -1f, "Second challenge background").transform);
+            Ui.Stretch((RectTransform)Ui.Picture(scene, Art.Pose(id, Equipment.Alt2), -1f, -1f, "Second challenge pose").transform);
+            Ui.Label(row, _poster2New ? "New: second challenge background and pose" : "Second challenge background and pose already won", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         /// <summary>Ce qu'une histoire gagnée apporte : l'affiche alternative, la carte d'histoire, le défi ouvert (proto : storyBlock).</summary>
@@ -603,6 +621,7 @@ namespace Lullbreakers.Game
                 case OverlaySettings: SettingsOverlay(); break;
                 case OverlayPiles: PilesOverlay(); break;
                 case OverlayAbandon: AbandonOverlay(); break;
+                case OverlayPreview: PreviewOverlay(); break;
                 case OverlayCut: PickerOverlay("Cut which card?", UniqueDeck(), id => Act(() => _s.Cut(id))); break;
                 case OverlayRehearse: PickerOverlay("Remove which card?", _s.Run.Deck.Select(c => (c.Uid, c.Name)).ToList(), uid => Act(() => RehearseWithHock(uid))); break;
             }

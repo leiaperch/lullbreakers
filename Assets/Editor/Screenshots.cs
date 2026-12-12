@@ -375,6 +375,13 @@ namespace Lullbreakers.EditorTools
                 Write(app, "trophies-wall");
                 app.ShowForTest("trophies", "rasp");
                 Write(app, "trophies-sheet");
+                var second = Lullbreakers.Engine.ProfileRules.WinPoster2(Lullbreakers.Engine.ProfileRules.Load(store.ProfileJson, 0), "rasp");
+                second = Lullbreakers.Engine.ProfileRules.Equip(Lullbreakers.Engine.ProfileRules.Equip(second, "rasp", "backdrop", Lullbreakers.Engine.Equipment.Alt2), "rasp", "pose", Lullbreakers.Engine.Equipment.Alt2);
+                store.ProfileJson = Lullbreakers.Engine.ProfileRules.ToJson(second);
+                app.ShowForTest("trophies", "rasp");
+                Write(app, "trophies-sheet2");
+                Click(app, "option:pose:alt");
+                Write(app, "trophies-preview");
                 app.StartChallengeForTest("keena", 100000);
                 Lullbreakers.Game.Motion.ForceReduced(false);
                 app.Session.ChooseDoor(0);

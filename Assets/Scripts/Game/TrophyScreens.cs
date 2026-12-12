@@ -15,8 +15,13 @@ namespace Lullbreakers.Game
         private const float ThumbW = 100f;
         private const float ThumbH = 150f;
         private const int WallColumns = 2;
-        private const int TrophySlots = 3;
-        private const float StageShare = 0.92f;
+        private const int TrophySlots = 5;
+        private const int OptionsPerRow = 4;
+        private const string OverlayPreview = "preview";
+        private const string ReasonChallengeFirst = "Beat the challenge first";
+        private static readonly string[] Variants = { Equipment.Default, Equipment.Alt, Equipment.Alt2 };
+        private string _previewSlot;
+        private string _previewValue;
         private const string ReasonStoryFirst = "Finish the story first";
         private const string ReasonRunFirst = "Win a normal run with this champion first.";
         private string _trophy;
@@ -27,8 +32,25 @@ namespace Lullbreakers.Game
             return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 0.4f ? Pal.Ink : Color.white;
         }
 
-        /// <summary>Trophées gagnés sur trois : l'affiche alternative, le dos de cartes, la carte d'histoire.</summary>
-        private static int WonCount(Profile p, string id) => (ProfileRules.OwnsPoster(p, id) ? 2 : 0) + (ProfileRules.OwnsBack(p, id) ? 1 : 0);
+        /// <summary>Trophées gagnés sur cinq : l'affiche alternative et la carte d'histoire (histoire), le dos de cartes (défi), le fond et la pose du second défi.</summary>
+        private static int WonCount(Profile p, string id) =>
+            (ProfileRules.OwnsPoster(p, id) ? 2 : 0) + (ProfileRules.OwnsBack(p, id) ? 1 : 0) + (ProfileRules.OwnsPoster2(p, id) ? 2 : 0);
+
+        private static readonly Color Dim = new Color(0.3f, 0.3f, 0.32f, 1f);
+
+        /// <summary>Le décor d'une affiche avec sa pose détourée par-dessus, au même cadre (proto : wornBackdropPath et wornPosePath).</summary>
+        private static RectTransform PosterStack(Transform parent, Sprite backdrop, Sprite pose, float w, float h, Color tint, string name, string poseName = "PosterStage")
+        {
+            var root = Ui.Node(parent, name);
+            Ui.Size(root, w, h);
+            foreach (var layer in new[] { (backdrop, name + "Backdrop"), (pose, poseName) })
+            {
+                var pic = Ui.Picture(root, layer.Item1, w, h, layer.Item2);
+                pic.color = tint;
+                Ui.Stretch((RectTransform)pic.transform);
+            }
+            return root;
+        }
 
         private void OpenTrophy(string id)
         {
@@ -66,8 +88,7 @@ namespace Lullbreakers.Game
             var b = node.gameObject.AddComponent<Button>();
             b.targetGraphic = bg;
             b.onClick.AddListener(() => OpenTrophy(id));
-            var pic = Ui.Picture(node, Art.Worn(p, id), FrameFlyerW, FrameFlyerH, Cards.Champions[id].Name);
-            pic.color = open ? Color.white : new Color(0.3f, 0.3f, 0.32f, 1f);
+            PosterStack(node, Art.Backdrop(p, id), Art.Pose(p, id), FrameFlyerW, FrameFlyerH, open ? Color.white : Dim, "Worn");
             if (!open) Ui.Tag(node, "LOCKED", Ui.Small, -3f, true);
             var plate = Ui.Panel(node, "Plate", Pal.AccentOf(id), Pal.Ink, 0f, 6);
             Ui.Label(plate, Cards.Champions[id].Name, Ui.Heading, OnAccentOf(id), TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -103,29 +124,23 @@ namespace Lullbreakers.Game
             poster.Caption.gameObject.SetActive(false);
             StoryBlock(list, p, id);
             ChallengeBlock(list, p, id);
+            Challenge2Block(list, p, id);
             if (open) WearsBlock(list, p, id);
             Note(sheet);
             Ui.Button(sheet, "back", "Back to the wall", CloseTrophy, size: Ui.Body, height: 100f);
         }
 
         /// <summary>
-        /// Affiche principale : le sprite de combat sur le décor sans personnage ; un appui la retourne sur le dos de cartes porté
+        /// Affiche principale : la pose portée sur le décor porté ; un appui la retourne sur le dos de cartes porté
         /// (rayures par défaut). Les affiches voisines du mur gardent le flyer entier.
         /// </summary>
         private static PosterFlip BuildPoster(Transform parent, Profile p, string id, bool open)
         {
-            var tint = open ? Color.white : new Color(0.3f, 0.3f, 0.32f, 1f);
+            var tint = open ? Color.white : Dim;
             var root = Ui.Node(parent, "Poster");
             Ui.Size(root, FrameFlyerW, FrameFlyerH);
-            var front = Ui.Node(root, "PosterFront");
+            var front = PosterStack(root, Art.Backdrop(p, id), Art.Pose(p, id), FrameFlyerW, FrameFlyerH, tint, "PosterFront");
             Ui.Stretch(front);
-            Ui.Picture(front, Art.Backdrop(p, id), FrameFlyerW, FrameFlyerH, Cards.Champions[id].Name).color = tint;
-            var stage = Ui.Picture(front, Art.Champion(id), FrameFlyerW, FrameFlyerH * StageShare, "PosterStage");
-            stage.color = tint;
-            var stageRect = (RectTransform)stage.transform;
-            stageRect.anchorMin = stageRect.anchorMax = new Vector2(0.5f, 0f);
-            stageRect.pivot = new Vector2(0.5f, 0f);
-            stageRect.anchoredPosition = Vector2.zero;
             var back = Ui.Node(root, "PosterBack");
             Ui.Stretch(back);
             var worn = ProfileRules.EquippedOf(p, id).Back;
@@ -178,50 +193,143 @@ namespace Lullbreakers.Game
             if (!can) Ui.Label(panel, ProfileRules.IsUnlocked(p, id) ? ReasonStoryFirst : $"Unlock {Cards.Champions[id].Name} first", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
         }
 
+        private void Challenge2Block(Transform list, Profile p, string id)
+        {
+            var panel = Ui.Panel(list, "Challenge2", Pal.Paper2, Pal.Ink, 8f, 20);
+            Ui.Label(panel, "Second challenge: " + Challenge2Rules.Names[id], Ui.Heading, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            Ui.Label(panel, Challenge2Rules.Texts[id], Ui.Small, Pal.Ink);
+            Ui.Label(panel, p.ChallengeBest2.TryGetValue(id, out var best) ? "Best: " + best.Label() : "No attempt", Ui.Small, Pal.AccentInk, TextAnchor.UpperLeft, FontStyle.Bold).name = "best2";
+            var row = Ui.Row(panel, "Wins", 14, 0);
+            Ui.Size(row, h: ThumbH + 6f);
+            PosterStack(row, Art.Backdrop(id, Equipment.Alt2), Art.Pose(id, Equipment.Alt2), ThumbW, ThumbH, Color.white, "Second challenge poster");
+            var text = Ui.Column(row, "Caption", 4, 0);
+            Ui.Size(text, flexW: 1f);
+            Ui.Label(text, "Wins the second challenge background and pose.", Ui.Small, Pal.Ink);
+            bool can = ProfileRules.IsChallenge2Open(p, id);
+            var b = Ui.Button(panel, "challenge2", "Play second challenge", () => BeginRun(id, false, false, true), primary: can, size: Ui.Body, height: 100f);
+            b.interactable = can;
+            if (!can) Ui.Label(panel, ProfileRules.IsUnlocked(p, id) ? ReasonChallengeFirst : $"Unlock {Cards.Champions[id].Name} first", Ui.Small, Pal.Ink, TextAnchor.MiddleCenter);
+        }
+
+        private static string NounOf(string slot) => slot == "backdrop" ? "background" : slot == "pose" ? "pose" : "card back";
+
+        private static string LabelOf(string slot, string value) =>
+            slot == "back" ? (value == Equipment.Default ? "Default" : Cards.Champions[value].Name)
+            : value == Equipment.Default ? "Flyer" : value == Equipment.Alt ? "Story" : "Second challenge";
+
+        /// <summary>Pourquoi une variante n'est pas encore à toi ; null quand elle l'est.</summary>
+        private static string LockReason(Profile p, string id, string slot, string value)
+        {
+            if (slot == "back") return value == Equipment.Default || ProfileRules.OwnsBack(p, value) ? null : "Win this card back first";
+            return ProfileRules.OwnsVariant(p, id, value) ? null : value == Equipment.Alt ? "Win the story" : "Beat the second challenge";
+        }
+
+        private static string Worn(Equipment worn, string slot) => slot == "backdrop" ? worn.Backdrop : slot == "pose" ? worn.Pose : worn.Back;
+
+        /// <summary>Trois groupes indépendants (fond, pose, dos de cartes) ; un appui ouvre l'aperçu, qui porte le bouton Equip.</summary>
         private void WearsBlock(Transform list, Profile p, string id)
         {
             var worn = ProfileRules.EquippedOf(p, id);
             var panel = Ui.Panel(list, "Wears", Pal.Paper2, Pal.Ink, 8f, 20);
             Ui.Label(panel, "Wears", Ui.Heading, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
-            Ui.Label(panel, "Poster", Ui.Small, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
-            WearChoice(panel, "poster:default", Art.Flyer(id), "Default", worn.Poster == Equipment.Default, true, null, () => Wear(id, "poster", Equipment.Default));
-            bool altOwned = ProfileRules.OwnsPoster(p, id);
-            WearChoice(panel, "poster:alt", Art.AltFlyer(id), "Alternate", worn.Poster == Equipment.Alt, altOwned, "Win this champion's story first", () => Wear(id, "poster", Equipment.Alt));
-            Ui.Label(panel, "Card back", Ui.Small, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
-            WearChoice(panel, "back:default", null, "Default", worn.Back == Equipment.Default, true, null, () => Wear(id, "back", Equipment.Default));
-            foreach (string owner in Cards.Champions.Keys.Where(k => ProfileRules.OwnsBack(p, k)))
+            WearGroup(panel, p, id, worn, "backdrop", "Background", Variants);
+            WearGroup(panel, p, id, worn, "pose", "Pose", Variants);
+            var backs = new[] { Equipment.Default }.Concat(Cards.Champions.Keys.Where(k => ProfileRules.OwnsBack(p, k))).ToArray();
+            WearGroup(panel, p, id, worn, "back", "Card back", backs);
+        }
+
+        private void WearGroup(Transform panel, Profile p, string id, Equipment worn, string slot, string title, string[] values)
+        {
+            Ui.Label(panel, title, Ui.Small, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            for (int start = 0; start < values.Length; start += OptionsPerRow)
             {
-                string key = owner;
-                WearChoice(panel, "back:" + key, Art.Back(key), Cards.Champions[key].Name, worn.Back == key, true, null, () => Wear(id, "back", key));
+                var row = Ui.Row(panel, "Options:" + slot, 10, 0);
+                Ui.Size(row, h: ThumbH + 120f);
+                for (int i = start; i < start + OptionsPerRow; i++)
+                {
+                    if (i >= values.Length) { Ui.Size(Ui.Node(row, "Spare"), flexW: 1f); continue; }
+                    WearOption(row, p, id, slot, values[i], Worn(worn, slot) == values[i]);
+                }
             }
+        }
+
+        private void WearOption(Transform row, Profile p, string id, string slot, string value, bool equipped)
+        {
+            string reason = LockReason(p, id, slot, value);
+            var node = Ui.Column(row, $"option:{slot}:{value}", 4, 8);
+            Ui.Size(node, w: 0f, flexW: 1f);
+            var bg = node.gameObject.AddComponent<PaperGraphic>();
+            bg.color = equipped ? Pal.Accent : Pal.Paper;
+            Ui.Hard(node.gameObject, 3f, 4f);
+            var b = node.gameObject.AddComponent<Button>();
+            b.targetGraphic = bg;
+            b.onClick.AddListener(() => OpenPreview(slot, value));
+            var tint = reason == null ? Color.white : Dim;
+            var thumb = Ui.Node(node, "Thumb");
+            Ui.Size(thumb, ThumbW, ThumbH);
+            PreviewArt(thumb, p, id, slot, value, tint, true);
+            Color ink = equipped ? Pal.OnAccent : Pal.Ink;
+            Ui.Label(node, LabelOf(slot, value), Ui.Small, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Label(node, equipped ? "✓ Equipped" : reason ?? "Owned", Ui.Small, ink, TextAnchor.MiddleCenter);
+        }
+
+        /// <summary>L'image d'un choix : le décor seul, la pose sur le décor porté (sur fond sombre en vignette), ou le dos de cartes.</summary>
+        private static void PreviewArt(Transform parent, Profile p, string id, string slot, string value, Color tint, bool thumb)
+        {
+            Image Fill(Sprite sprite, string name)
+            {
+                var pic = Ui.Picture(parent, sprite, -1f, -1f, name);
+                pic.color = tint;
+                Ui.Stretch((RectTransform)pic.transform);
+                return pic;
+            }
+            if (slot == "backdrop") { Fill(Art.Backdrop(id, value), "Backdrop"); return; }
+            if (slot == "pose")
+            {
+                if (thumb) Fill(null, "Tile").color = new Color(0.1f, 0.1f, 0.12f, 1f);
+                else Fill(Art.Backdrop(p, id), "Backdrop");
+                Fill(Art.Pose(id, value), "Pose");
+                return;
+            }
+            var back = value == Equipment.Default ? null : Art.Back(value);
+            var face = Fill(back ?? Art.Stripes(), "Back");
+            face.preserveAspect = back != null;
+        }
+
+        private void OpenPreview(string slot, string value)
+        {
+            _previewSlot = slot;
+            _previewValue = value;
+            OpenOverlay(OverlayPreview);
+        }
+
+        /// <summary>Aperçu en grand d'un choix : l'image, son état, Equip (grisé quand il est porté ou pas encore gagné) et Close.</summary>
+        private void PreviewOverlay()
+        {
+            string id = _trophy;
+            var p = _profile;
+            string reason = LockReason(p, id, _previewSlot, _previewValue);
+            bool equipped = Worn(ProfileRules.EquippedOf(p, id), _previewSlot) == _previewValue;
+            var window = Window($"{Cards.Champions[id].Name}, {LabelOf(_previewSlot, _previewValue)} {NounOf(_previewSlot)}");
+            var stage = Ui.Node(window, "PreviewArt");
+            Ui.Size(stage, flexH: 1f);
+            var frame = Ui.Node(stage, "Frame");
+            var fitter = frame.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            fitter.aspectRatio = _previewSlot == "back" ? 268f / 400f : 402f / 600f;
+            Ui.Stretch(frame);
+            PreviewArt(frame, p, id, _previewSlot, _previewValue, Color.white, false);
+            Ui.Label(window, equipped ? "Equipped" : reason ?? "Owned", Ui.Body, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold).name = "state";
+            string slot = _previewSlot, value = _previewValue;
+            var equip = Ui.Button(window, "preview-equip", "Equip", () => { _overlayKind = null; Wear(id, slot, value); }, primary: true, height: 110f);
+            equip.interactable = !equipped && reason == null;
+            Ui.Button(window, "preview-close", "Close", CloseOverlay, height: 110f);
         }
 
         private void Wear(string id, string slot, string value)
         {
             _note = Mutate(q => ProfileRules.Equip(q, id, slot, value)) ? $"{Cards.Champions[id].Name} wears it." : "Not possible right now.";
             Render();
-        }
-
-        private void WearChoice(Transform parent, string key, Sprite sprite, string label, bool equipped, bool enabled, string reason, Action click)
-        {
-            var row = Ui.Row(parent, key, 14, 8);
-            Ui.Size(row, h: ThumbH * 0.8f + 20f);
-            var bg = row.gameObject.AddComponent<PaperGraphic>();
-            bg.color = equipped ? Pal.Accent : Pal.Paper;
-            Ui.Hard(row.gameObject, 3f, 4f);
-            var b = row.gameObject.AddComponent<Button>();
-            b.targetGraphic = bg;
-            b.interactable = enabled;
-            b.onClick.AddListener(() => click());
-            var pic = Ui.Picture(row, sprite, ThumbW * 0.6f, ThumbH * 0.8f, label);
-            if (sprite == null) pic.color = new Color(0.1f, 0.1f, 0.12f, 1f);
-            if (!enabled) pic.color = new Color(0.4f, 0.4f, 0.42f, 1f);
-            var text = Ui.Column(row, "Text", 2, 0);
-            Ui.Size(text, flexW: 1f);
-            Color ink = equipped ? Pal.OnAccent : Pal.Ink;
-            Ui.Label(text, label, Ui.Body, ink, TextAnchor.LowerLeft, FontStyle.Bold);
-            string state = equipped ? "✓ Equipped" : enabled ? "Tap to wear" : reason;
-            Ui.Label(text, state, Ui.Small, ink, TextAnchor.UpperLeft);
         }
     }
 }
