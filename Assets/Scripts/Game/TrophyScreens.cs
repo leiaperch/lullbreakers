@@ -16,6 +16,7 @@ namespace Lullbreakers.Game
         private const float ThumbH = 150f;
         private const int WallColumns = 2;
         private const int TrophySlots = 3;
+        private const float StageShare = 0.92f;
         private const string ReasonStoryFirst = "Finish the story first";
         private const string ReasonRunFirst = "Win a normal run with this champion first.";
         private string _trophy;
@@ -90,19 +91,54 @@ namespace Lullbreakers.Game
             var list = ScrollArea(sheet, "Detail");
             var head = Ui.Row(list, "Head", 18, 0);
             Ui.Size(head, h: FrameFlyerH + 10f);
-            var pic = Ui.Picture(head, Art.Worn(p, id), FrameFlyerW, FrameFlyerH, def.Name);
-            pic.color = open ? Color.white : new Color(0.3f, 0.3f, 0.32f, 1f);
+            var poster = BuildPoster(head, p, id, open);
             var info = Ui.Column(head, "Info", 8, 0);
             Ui.Size(info, flexW: 1f);
             var plate = Ui.Panel(info, "Plate", Pal.AccentOf(id), Pal.Ink, 0f, 8);
             Ui.Label(plate, def.Name, Ui.Heading, OnAccentOf(id), TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Label(info, $"{WonCount(p, id)}/{TrophySlots} trophies", Ui.Body, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
             if (!open) Ui.Label(info, $"Locked. Unlock {def.Name} on the Champions wall first.", Ui.Small, Pal.Ink);
+            poster.Caption = Ui.Label(info, "", Ui.Small, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            poster.Caption.name = "BackName";
+            poster.Caption.gameObject.SetActive(false);
             StoryBlock(list, p, id);
             ChallengeBlock(list, p, id);
             if (open) WearsBlock(list, p, id);
             Note(sheet);
             Ui.Button(sheet, "back", "Back to the wall", CloseTrophy, size: Ui.Body, height: 100f);
+        }
+
+        /// <summary>
+        /// Affiche principale : le sprite de combat sur le décor sans personnage ; un appui la retourne sur le dos de cartes porté
+        /// (rayures par défaut). Les affiches voisines du mur gardent le flyer entier.
+        /// </summary>
+        private static PosterFlip BuildPoster(Transform parent, Profile p, string id, bool open)
+        {
+            var tint = open ? Color.white : new Color(0.3f, 0.3f, 0.32f, 1f);
+            var root = Ui.Node(parent, "Poster");
+            Ui.Size(root, FrameFlyerW, FrameFlyerH);
+            var front = Ui.Node(root, "PosterFront");
+            Ui.Stretch(front);
+            Ui.Picture(front, Art.Backdrop(p, id), FrameFlyerW, FrameFlyerH, Cards.Champions[id].Name).color = tint;
+            var stage = Ui.Picture(front, Art.Champion(id), FrameFlyerW, FrameFlyerH * StageShare, "PosterStage");
+            stage.color = tint;
+            var stageRect = (RectTransform)stage.transform;
+            stageRect.anchorMin = stageRect.anchorMax = new Vector2(0.5f, 0f);
+            stageRect.pivot = new Vector2(0.5f, 0f);
+            stageRect.anchoredPosition = Vector2.zero;
+            var back = Ui.Node(root, "PosterBack");
+            Ui.Stretch(back);
+            var worn = ProfileRules.EquippedOf(p, id).Back;
+            var art = Art.Back(worn);
+            var face = Ui.Picture(back, art ?? Art.Stripes(), FrameFlyerW, FrameFlyerH, "PosterBackArt");
+            Ui.Stretch((RectTransform)face.transform);
+            face.preserveAspect = art != null;
+            var button = root.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            var flip = root.gameObject.AddComponent<PosterFlip>();
+            flip.Setup(front.gameObject, back.gameObject, worn == Equipment.Default ? "Default" : Cards.Champions[worn].Name);
+            button.onClick.AddListener(flip.Toggle);
+            return flip;
         }
 
         private void StoryBlock(Transform list, Profile p, string id)

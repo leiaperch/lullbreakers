@@ -59,6 +59,26 @@ namespace Lullbreakers.Game
         /// <summary>Dos de cartes d'un champion, 268 x 400 ; null pour le dos d'origine.</summary>
         public static Sprite Back(string champion) => string.IsNullOrEmpty(champion) || champion == Equipment.Default ? null : Load("backs/" + champion);
 
+        private static Sprite _stripes;
+
+        /// <summary>Dos de carte par défaut : rayures d'encre en diagonale sur le papier.</summary>
+        public static Sprite Stripes()
+        {
+            if (_stripes != null) return _stripes;
+            const int size = 32, band = 8;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    texture.SetPixel(x, y, (x + y) / band % 2 == 0 ? Pal.Ink : Pal.Paper2);
+            texture.Apply(false, true);
+            _stripes = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 16f);
+            return _stripes;
+        }
+
+        /// <summary>Décor de l'affiche portée, sans personnage : le sprite de combat se pose dessus (proto : wornBackdropPath).</summary>
+        public static Sprite Backdrop(Profile profile, string champion) =>
+            Load("flyers/" + champion + (ProfileRules.EquippedOf(profile, champion).Poster == Equipment.Alt ? "_alt" : "") + "_bg");
+
         /// <summary>L'affiche que porte le champion : l'alternative seulement quand elle est gagnée et choisie.</summary>
         public static Sprite Worn(Profile profile, string champion) =>
             ProfileRules.EquippedOf(profile, champion).Poster == Equipment.Alt ? AltFlyer(champion) : Flyer(champion);

@@ -292,6 +292,10 @@ namespace Lullbreakers.Engine
 
         public static bool OwnsBack(Profile p, string champion) => p.Backs.Contains(champion);
 
+        /// <summary>Toutes les affiches alternatives et tous les dos de cartes, pour l'interrupteur de debug (proto : `?unlock=all`) ; rend le même objet quand rien ne manque.</summary>
+        public static Profile WinAllCosmetics(Profile p) =>
+            Cards.Champions.Keys.Aggregate(p, (acc, id) => WinBack(WinPoster(acc, id), id));
+
         /// <summary>Le défi d'un champion se joue quand il est à toi et que son affiche alternative est gagnée (ou que tout est ouvert).</summary>
         public static bool IsChallengeOpen(Profile p, string champion, bool unlockAll = false) =>
             IsUnlocked(p, champion, unlockAll) && (unlockAll || OwnsPoster(p, champion));

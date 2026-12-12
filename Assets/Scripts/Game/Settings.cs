@@ -203,6 +203,13 @@ namespace Lullbreakers.Game
             var title = Ui.Label(list, "Debug (development build)", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
             title.name = "debug-title";
             ActionButton(list, "watch-ad", "Watch ad (test)", WatchTestAd);
+            ActionButton(list, "win-cosmetics", "Win every poster and card back", WinAllCosmetics);
+        }
+
+        private void WinAllCosmetics()
+        {
+            Mutate(Lullbreakers.Engine.ProfileRules.WinAllCosmetics);
+            Note("Every alternate poster and card back is won.");
         }
 
         private void WatchTestAd()
