@@ -139,6 +139,12 @@ namespace Lullbreakers.Game
         /// <summary>Fond de la halte n (1 : sortie des Outskirts, 2 : sortie des Works).</summary>
         public static Sprite Halt(int number) => Load("places/halte_" + Mathf.Clamp(number, 1, 2));
 
+        /// <summary>Icône d'une porte (combat, elite, feu, boutique, evenement), 128 px à fond transparent.</summary>
+        public static Sprite DoorIcon(StepType type) => Load("icons/doors/" + (type == StepType.Boss ? "boss" : DoorKind(type)));
+
+        /// <summary>Icône du boss : le mégaphone couronné.</summary>
+        public static Sprite BossIcon() => Load("icons/doors/boss");
+
         public static Sprite Door(int district, StepType type) => Place(district, DoorKind(type));
 
         public static Sprite Background(int district) => Place(district, "fond");

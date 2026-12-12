@@ -43,6 +43,8 @@ namespace Lullbreakers.Game
         private const float DotSize = 22f;
         private const float DotGap = 52f;
         private const float NodeSize = 96f;
+        private const float DoorIconShare = 0.8f;
+        private const float DoorIconSize = 56f;
         private const float DoorWidth = 300f;
         private const float DoorTall = 360f;
         private const float StepRise = 0.082f;
@@ -164,9 +166,10 @@ namespace Lullbreakers.Game
             face.rectTransform.anchoredPosition = Vector2.zero;
             face.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             if (!done) return ring.rectTransform;
-            var mask = face.gameObject.AddComponent<Mask>();
-            mask.showMaskGraphic = true;
-            Ui.Cover(face.transform, Art.Door(_s.Run.District, type), Color.white);
+            var icon = Ui.Picture(face.transform, Art.DoorIcon(type), size * DoorIconShare, size * DoorIconShare, "Icon");
+            icon.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            icon.rectTransform.anchoredPosition = Vector2.zero;
             return ring.rectTransform;
         }
 
@@ -196,12 +199,14 @@ namespace Lullbreakers.Game
             markRt.anchorMin = markRt.anchorMax = new Vector2(0.88f, 0.5f);
             markRt.anchoredPosition = Vector2.zero;
             var core = Ui.Picture(mark.transform, Ui.DiscSprite, 92f, 92f, "Core");
-            core.color = Pal.Ink;
+            core.color = Pal.Paper2;
             core.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             core.rectTransform.anchorMin = core.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             core.rectTransform.anchoredPosition = Vector2.zero;
-            var word = Ui.Label(core.transform, "BOSS", 28, Pal.Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Stretch(word.rectTransform);
+            var emblem = Ui.Picture(core.transform, Art.BossIcon(), 84f, 84f, "BossIcon");
+            emblem.rectTransform.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            emblem.rectTransform.anchorMin = emblem.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            emblem.rectTransform.anchoredPosition = Vector2.zero;
         }
 
         /// <summary>Porte en polaroïd scotché : image du lieu, type, récompense.</summary>
@@ -215,7 +220,11 @@ namespace Lullbreakers.Game
             drop.effectColor = Pal.Ink;
             drop.effectDistance = new Vector2(6f, -6f);
             Ui.Tape(panel, new Vector2(0.5f, 1f), new Vector2(0f, -4f), 120f, 38f, index % 2 == 0 ? 8f : -8f);
-            Ui.Size(Ui.Label(panel, GameText.DoorTitle(door.Type), 38, elite ? Pal.Danger : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold), h: 56f);
+            var heading = Ui.Row(panel, "Heading", 8, 0);
+            Ui.Size(heading, h: DoorIconSize);
+            Ui.Picture(heading, Art.DoorIcon(door.Type), DoorIconSize, DoorIconSize, "DoorIcon");
+            var title = Ui.Label(heading, GameText.DoorTitle(door.Type), 38, elite ? Pal.Danger : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Size(title, w: 0f, flexW: 1f);
             var box = Ui.ArtBox(panel, Art.Door(_s.Run.District, door.Type), Color.white, Pal.Paper2);
             Ui.Size(box, flexH: 1f);
             var art = box.Find("Art");

@@ -10,9 +10,9 @@ namespace Lullbreakers.EditorTools
         private const int MaxSize = 1024;
         private const int Quality = 50;
 
-        private static bool Transparent(string path) => path.Contains("/champions/") || path.Contains("/ui/");
+        private static bool Transparent(string path) => path.Contains("/champions/") || path.Contains("/ui/") || path.Contains("/icons/doors/");
 
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         private void OnPreprocessTexture()
         {
