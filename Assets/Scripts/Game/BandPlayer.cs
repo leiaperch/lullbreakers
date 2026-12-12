@@ -48,6 +48,10 @@ namespace Lullbreakers.Game
         private int _nextSpanBar;
         private int _nextOneShotBar;
         private float _master = 1f;
+        private float _duck = 1f;
+
+        /// <summary>Part du son du joueur qu'on laisse passer (0 à 1) : le silence de The Lull l'efface, la bascule le rend.</summary>
+        public void SetDuck(float share) => _duck = Mathf.Clamp01(share);
         private float _fade = LayerFade;
         private bool _live;
         private bool _ringing;
@@ -282,7 +286,7 @@ namespace Lullbreakers.Game
                 var layer = pair.Value;
                 float goal = wanted.TryGetValue(pair.Key, out float gain) ? gain : 0f;
                 layer.Volume = Mathf.MoveTowards(layer.Volume, goal, dt / _fade * 1.5f);
-                float volume = layer.Volume * _master * BusVolume * Levels.Music;
+                float volume = layer.Volume * _master * _duck * BusVolume * Levels.Music;
                 foreach (var source in layer.Sources) source.volume = volume;
             }
             for (int i = _oneShots.Count - 1; i >= 0; i--)

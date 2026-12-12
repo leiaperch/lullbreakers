@@ -37,6 +37,10 @@ namespace Lullbreakers.Game
         private int _nextBar;
         private Entry _current;
         private bool _live;
+        private float _duck = 1f;
+
+        /// <summary>Part du son du joueur qu'on laisse passer (0 à 1) : le silence de The Lull l'efface, la bascule le rend.</summary>
+        public void SetDuck(float share) => _duck = Mathf.Clamp01(share);
 
         public bool Live => _live;
         public SongPlan Plan => _plan;
@@ -121,7 +125,7 @@ namespace Lullbreakers.Game
             {
                 var entry = _entries[i];
                 if (now > entry.End + 0.1) { Kill(entry); _entries.RemoveAt(i); continue; }
-                entry.Source.volume = GainOf(entry, now) * Level * BusVolume * Levels.Music;
+                entry.Source.volume = GainOf(entry, now) * Level * _duck * BusVolume * Levels.Music;
             }
         }
 

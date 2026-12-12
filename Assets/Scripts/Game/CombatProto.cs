@@ -116,6 +116,7 @@ namespace Lullbreakers.Game
         private void BuildCombat()
         {
             var snap = _s.Run.Combat.Snapshot();
+            ApplyLull(snap);
             var root = Ui.Node(_content, "Combat");
             Ui.Stretch(root);
             var floor = Sheet(root, "Floor", -12f, 429f - TopPx, 414f, 693f - 429f + 20f, Zine.Floor, 0f, true, false, 3f, 7);
@@ -211,6 +212,45 @@ namespace Lullbreakers.Game
             }
         }
 
+        // ---- The Lull : mise en scène ----------------------------------------
+
+        private const float LullDotSize = 7f;
+        private LullStage? _lullStage;
+        private bool _lullOn;
+
+        /// <summary>Annonces, silence, bascule : délave les accents, baisse ou rend le son du joueur, et lance les voix de la Sirène (docs/ennemis.md).</summary>
+        private void ApplyLull(Snapshot snap)
+        {
+            var lull = snap.Enemies.FirstOrDefault(e => e.Id == LullStaging.EnemyId);
+            if (lull == null)
+            {
+                ClearLull();
+                return;
+            }
+            var stage = LullStaging.StageOf(lull.Voice);
+            Pal.SetGrey(LullStaging.Silence(lull.Voice));
+            float share = LullStaging.PlayerSound(lull.Voice);
+            _band?.SetDuck(share);
+            _song?.SetDuck(share);
+            if (_lullStage != stage)
+            {
+                if (stage == LullStage.Announcements) VoicePlayer.Announce(LullStaging.OpeningVoice);
+                else if (stage == LullStage.Silence) VoicePlayer.Announce(LullStaging.SilenceVoice);
+                _lullStage = stage;
+            }
+            _lullOn = true;
+        }
+
+        private void ClearLull()
+        {
+            if (!_lullOn && _lullStage == null && Pal.Grey <= 0f) return;
+            Pal.SetGrey(0f);
+            _band?.SetDuck(1f);
+            _song?.SetDuck(1f);
+            _lullStage = null;
+            _lullOn = false;
+        }
+
         // ---- ennemis ---------------------------------------------------------
 
         private void BuildEnemies(Transform root, Snapshot snap)
@@ -247,6 +287,12 @@ namespace Lullbreakers.Game
             float artH = three ? 56f : 66f;
             var art = Photo(poster, Art.Portrait(e.Image), 6f, 29f, w - 12f, artH, Color.white);
             if (art != null) Ink(art.gameObject, 1.6f, 0f);
+            bool lull = e.Id == LullStaging.EnemyId;
+            if (lull && art != null)
+            {
+                LullArt.Frame(art);
+                LullArt.Light(art, e.Voice, Pal.Vivid(_s.Champion), LullDotSize * K);
+            }
             if (e.Intent != null)
             {
                 float stampH = e.Intent.Text.Length * (count == 3 ? 0.7f : 1f) > 18f ? 47f : 25f;
@@ -287,7 +333,8 @@ namespace Lullbreakers.Game
             if (e.Phase != null)
             {
                 var banner = Fill(poster, "Phase", 6f, 29f + artH - 14f, w - 12f, 14f, Pal.Ink);
-                Txt(banner, "PHASE: " + e.Phase.ToUpperInvariant(), 10.5f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, w - 12f, 14f);
+                var phase = Txt(banner, "PHASE: " + e.Phase.ToUpperInvariant(), 10.5f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, w - 12f, 14f);
+                if (lull && LullStaging.StageOf(e.Voice) == LullStage.Announcements) LullArt.Banner(phase);
             }
             if (status.Length > 0) Txt(poster, status, 10f, Zine.Marker, Cream, TextAnchor.LowerLeft, 10f, 80f, w - 20f, 14f);
             var button = poster.gameObject.AddComponent<Button>();

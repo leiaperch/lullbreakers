@@ -6,15 +6,18 @@ namespace Lullbreakers.Game
     public static class SelectSfx
     {
         private const int Rate = 22050;
-        private const float PaperVolume = 0.35f, TearVolume = 0.7f, BurstVolume = 0.6f;
+        private const float PaperVolume = 0.35f, TearVolume = 0.7f, BurstVolume = 0.6f, CrowdVolume = 0.8f;
         private static AudioSource _source;
-        private static AudioClip _paper, _tear, _burst;
+        private static AudioClip _paper, _tear, _burst, _crowd;
 
         public static bool Muted;
 
         public static void Paper() => Play(ref _paper, BuildPaper, PaperVolume);
         public static void Tear() => Play(ref _tear, BuildTear, TearVolume);
         public static void Burst() => Play(ref _burst, BuildBurst, BurstVolume);
+
+        /// <summary>La foule qui reprend la ville après The Lull : bruit filtré qui monte, claquements épars.</summary>
+        public static void Crowd() => Play(ref _crowd, BuildCrowd, CrowdVolume);
 
         private static void Play(ref AudioClip clip, System.Func<AudioClip> build, float volume)
         {
@@ -64,6 +67,21 @@ namespace Lullbreakers.Game
                 float crackle = rng.NextDouble() < 0.06 ? 1f : 0.35f;
                 float env = Mathf.Sin(u * Mathf.PI) * (1f - u * 0.4f);
                 return (noise - low) * crackle * env;
+            });
+        }
+
+        private static AudioClip BuildCrowd()
+        {
+            var rng = new System.Random(53);
+            float low = 0f, clap = 0f;
+            return Make("crowd", 3.6f, (t, u) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2 - 1);
+                low += (noise - low) * 0.12f;
+                if (rng.NextDouble() < 0.0012) clap = 1f;
+                clap *= 0.985f;
+                float swell = Mathf.Min(1f, u * 5f) * Mathf.Pow(1f - u, 0.8f);
+                return (low * 1.4f + noise * clap * 0.5f) * swell * 0.8f;
             });
         }
 

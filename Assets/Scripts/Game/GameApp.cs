@@ -165,6 +165,11 @@ namespace Lullbreakers.Game
             Hear(e);
             if (e.Type == "victory" || e.Type == "defeat") Haptics.Pulse();
             if (!SoundLive) return;
+            if (_lullOn && e.Type == "victory")
+            {
+                LullFinale();
+                return;
+            }
             if (SongMode)
             {
                 HearSong(e);
@@ -180,6 +185,21 @@ namespace Lullbreakers.Game
                 case "victory": _bandDone = true; _band.Victory(); break;
                 case "defeat": _bandDone = true; _band.Stop(); break;
             }
+        }
+
+        /// <summary>Victoire sur The Lull : le son se coupe, une seconde de silence, puis la foule.</summary>
+        private void LullFinale()
+        {
+            _bandDone = true;
+            if (SongMode) _song.Stop();
+            else _band.Stop();
+            StartCoroutine(CrowdAfterSilence());
+        }
+
+        private System.Collections.IEnumerator CrowdAfterSilence()
+        {
+            yield return new WaitForSecondsRealtime(LullStaging.VictorySilenceSeconds);
+            SelectSfx.Crowd();
         }
 
         /// <summary>Mend : les cartes jouées choisissent les sections ; un Breakdown à trois Chain ou plus prend aussi la frontière d'après.</summary>
@@ -349,6 +369,7 @@ namespace Lullbreakers.Game
         private void Render()
         {
             Pal.SetChampion(_view == View.Run && _s != null ? _s.Champion : _champion);
+            if (ScreenName != "combat") ClearLull();
             if (_clip != null && ScreenName != "end") DisposeClip();
             Clear(_content);
             Clear(_overlay);

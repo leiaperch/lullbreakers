@@ -43,13 +43,30 @@ namespace Lullbreakers.Game
         private static Color _accentInk = new Color32(0x5B, 0x12, 0xC9, 255);
 
         /// <summary>Accent vif, pour les boutons et les valeurs sur fond sombre.</summary>
-        public static Color Accent => _accent;
+        public static Color Accent => Fade(_accent);
         /// <summary>Même teinte assombrie, lisible sur le papier des cartes.</summary>
-        public static Color AccentInk => _accentInk;
+        public static Color AccentInk => Fade(_accentInk);
 
-        public static Color AccentOf(string id) => Accents.TryGetValue(id, out var pair) ? pair.Accent : _accent;
+        public static Color AccentOf(string id) => Fade(Vivid(id));
 
-        public static Color AccentInkOf(string id) => Accents.TryGetValue(id, out var pair) ? pair.Ink : _accentInk;
+        /// <summary>Accent du champion sans le délavage du silence : les haut-parleurs de la tour qui reprennent la couleur.</summary>
+        public static Color Vivid(string id) => Accents.TryGetValue(id, out var pair) ? pair.Accent : _accent;
+
+        private static float _grey;
+
+        /// <summary>Délavage des accents, 0 (couleurs pleines) à 1 (gris) : le silence de The Lull.</summary>
+        public static float Grey => _grey;
+
+        public static void SetGrey(float amount) => _grey = Mathf.Clamp01(amount);
+
+        private static Color Fade(Color c)
+        {
+            if (_grey <= 0f) return c;
+            float luma = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+            return Color.Lerp(c, new Color(luma, luma, luma, c.a), _grey);
+        }
+
+        public static Color AccentInkOf(string id) => Fade(Accents.TryGetValue(id, out var pair) ? pair.Ink : _accentInk);
 
         public static void SetChampion(string id)
         {
