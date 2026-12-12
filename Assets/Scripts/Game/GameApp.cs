@@ -131,7 +131,11 @@ namespace Lullbreakers.Game
         }
 
         private BandPlayer _band;
+        private SongPlayer _song;
         private bool _bandDone;
+
+        private bool SongMode => _s != null && _s.Champion == SongNames.Champion;
+        private bool SoundLive => SongMode ? _song != null && _song.Live : _band != null && _band.Live;
 
         /// <summary>Le groupe joue pendant un combat de la run ; ailleurs il se tait. Sans lecture (tests en éditeur) rien ne démarre.</summary>
         private void SyncBand()
@@ -142,9 +146,16 @@ namespace Lullbreakers.Game
             {
                 _bandDone = false;
                 if (_band != null && _band.Live) _band.Stop();
+                if (_song != null && _song.Live) _song.Stop();
                 return;
             }
-            if (_bandDone || (_band != null && _band.Live)) return;
+            if (_bandDone || SoundLive) return;
+            if (SongMode)
+            {
+                _song ??= gameObject.AddComponent<SongPlayer>();
+                _song.Begin();
+                return;
+            }
             _band ??= gameObject.AddComponent<BandPlayer>();
             _band.Begin(_s.Champion, _s.Run.Combat.Snapshot().Ally?.Id);
         }
@@ -153,7 +164,12 @@ namespace Lullbreakers.Game
         {
             Hear(e);
             if (e.Type == "victory" || e.Type == "defeat") Haptics.Pulse();
-            if (_band == null || !_band.Live) return;
+            if (!SoundLive) return;
+            if (SongMode)
+            {
+                HearSong(e);
+                return;
+            }
             switch (e.Type)
             {
                 case "play":
@@ -163,6 +179,18 @@ namespace Lullbreakers.Game
                 case "turn": _band.Turn(_s.Run.Combat.Snapshot().Ally?.Id); break;
                 case "victory": _bandDone = true; _band.Victory(); break;
                 case "defeat": _bandDone = true; _band.Stop(); break;
+            }
+        }
+
+        /// <summary>Mend : les cartes jouées choisissent les sections ; un Breakdown à trois Chain ou plus prend aussi la frontière d'après.</summary>
+        private void HearSong(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                case "play": _song.Card(e.Get<string>("cardId")); break;
+                case "breakdown": if (e.Get<int>("chain") >= SongNames.BigBreakdownChain) _song.BigBreakdown(); break;
+                case "victory": _bandDone = true; _song.Victory(); break;
+                case "defeat": _bandDone = true; _song.Stop(); break;
             }
         }
 
