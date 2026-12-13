@@ -133,7 +133,9 @@ namespace Lullbreakers.Game
             menuButton.onClick.AddListener(() => OpenOverlay("abandon"));
             _enemiesLayer = Layer(root, "Enemies");
             BuildEnemies(_enemiesLayer, snap);
-            BuildStage(root, snap);
+            var stageArea = Layer(root, "StageArea");
+            stageArea.anchoredPosition = new Vector2(0f, -StageShift * K);
+            BuildStage(stageArea, snap);
             BuildLog(root);
             _handLayer = Layer(root, "Hand");
             BuildHand(_handLayer, snap);
@@ -146,6 +148,10 @@ namespace Lullbreakers.Game
             ShowShuffle(root, snap);
         }
 
+        /// <summary>Descente de la scène (Rasp, ampli, planches) : l'affiche d'ennemi, devenue plus haute, prend la place gagnée sur le journal.</summary>
+        private const float StageShift = 8f;
+        private const float EnemyCardH = 154f;
+        private const float EnemyInset = 5f;
         private const float DrawCaseX = 46f;
         private const float DrawCaseY = 625.5f - TopPx;
         private const float DiscardCaseX = 104f;
@@ -267,7 +273,7 @@ namespace Lullbreakers.Game
         {
             bool target = _pendingCard != null;
             bool three = count == 3;
-            var poster = Sheet(root, "enemy:" + e.Uid, x, y, w, 142f, Cream, i % 2 == 0 ? -1.2f : 1f, false, true, 2f, 20 + i);
+            var poster = Sheet(root, "enemy:" + e.Uid, x, y, w, EnemyCardH, Cream, i % 2 == 0 ? -1.2f : 1f, false, true, 2f, 20 + i);
             Drop(poster.gameObject, 3f);
             if (_lastVoice.TryGetValue(e.Uid, out int before) && e.Voice < before) poster.gameObject.AddComponent<Shake>();
             _lastVoice[e.Uid] = e.Voice;
@@ -279,31 +285,39 @@ namespace Lullbreakers.Game
             }
             Ui.Tape(poster, new Vector2(0f, 1f), new Vector2(10f * K, -2f * K), 36f * K, 14f * K, -32f);
             Ui.Tape(poster, new Vector2(1f, 1f), new Vector2(-10f * K, -2f * K), 36f * K, 14f * K, 30f);
-            var name = Txt(poster, e.Name.ToUpperInvariant(), count == 3 ? 13.6f : 16f, Ui.Display, Pal.Ink, TextAnchor.MiddleCenter, 6f, 8f, w - 12f, 17f);
-            name.horizontalOverflow = HorizontalWrapMode.Wrap;
-            name.resizeTextForBestFit = true;
-            name.resizeTextMinSize = 20;
-            name.resizeTextMaxSize = name.fontSize;
-            float artH = three ? 56f : 66f;
-            var art = Photo(poster, Art.Portrait(e.Image), 6f, 29f, w - 12f, artH, Color.white);
-            if (art != null) Ink(art.gameObject, 1.6f, 0f);
+            float inner = w - 2f * EnemyInset;
+            float bandH = three ? 22f : 26f;
+            float stripH = three ? 54f : 41f;
+            float stripY = EnemyCardH - EnemyInset - stripH;
+            var art = Photo(poster, Art.Portrait(e.Image), EnemyInset, EnemyInset, inner, EnemyCardH - 2f * EnemyInset, Color.white);
+            if (art != null)
+            {
+                var rect = art.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+                rect.anchoredPosition = Vector2.zero;
+            }
             bool lull = e.Id == LullStaging.EnemyId;
             if (lull && art != null)
             {
                 LullArt.Frame(art);
                 LullArt.Light(art, e.Voice, Pal.Vivid(_s.Champion), LullDotSize * K);
             }
+            var band = Fill(poster, "NameBand", EnemyInset, EnemyInset, inner, bandH, new Color(Cream.r, Cream.g, Cream.b, 0.92f));
+            var name = Txt(band, e.Name.ToUpperInvariant(), three ? 13.6f : 16f, Ui.Display, Pal.Ink, TextAnchor.MiddleCenter, 1f, 0f, inner - 2f, bandH);
+            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 20;
+            name.resizeTextMaxSize = name.fontSize;
             if (e.Intent != null)
             {
-                float stampH = e.Intent.Text.Length * (count == 3 ? 0.7f : 1f) > 18f ? 47f : 25f;
-                var stamp = Fill(poster, "Intent", 12f, 32f, w - 22f, stampH, new Color(Cream.r, Cream.g, Cream.b, 0.9f), -2.5f);
+                float stampH = e.Intent.Text.Length * (three ? 0.7f : 1f) > 18f ? 47f : 25f;
+                var stamp = Fill(poster, "Intent", 12f, EnemyInset + bandH + 2f, w - 22f, stampH, new Color(Cream.r, Cream.g, Cream.b, 0.9f), -2.5f);
                 Ink(stamp.gameObject, 2f, 0f);
                 stamp.GetComponent<Outline>().effectColor = RedInk;
-                var t = Txt(stamp, e.Intent.Text.ToUpperInvariant(), count == 3 ? 11.4f : 15.2f, Ui.Display, RedInk, TextAnchor.MiddleCenter, 4f, 0f, w - 30f, stampH);
+                var t = Txt(stamp, e.Intent.Text.ToUpperInvariant(), three ? 11.4f : 15.2f, Ui.Display, RedInk, TextAnchor.MiddleCenter, 4f, 0f, w - 30f, stampH);
                 t.horizontalOverflow = HorizontalWrapMode.Wrap;
             }
-            float stripY = three ? 86f : 96f;
-            var strip = Sheet(poster, "Hp", 6f, stripY, w - 8f, three ? 54f : 41f, Cream2, 0f, true, false, 3f, 31 + i);
+            var strip = Sheet(poster, "Hp", EnemyInset, stripY, inner, stripH, Cream2, 0f, true, true, 2f, 31 + i);
             string brace = $"Brace {e.Brace}";
             string voice = $"{e.Voice}/{e.MaxVoice}";
             float meterY;
@@ -311,20 +325,20 @@ namespace Lullbreakers.Game
             {
                 // Colonne de 111 px : comme le proto, la ligne passe en trois rangées (Voice, Brace, jauge).
                 Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 3f, 34f, 14f);
-                FitOneLine(Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 47f, 1f, w - 8f - 50f, 20f), 18);
-                Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 22f, w - 8f - 12f, 14f);
+                FitOneLine(Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 47f, 1f, inner - 50f, 20f), 18);
+                Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 22f, inner - 12f, 14f);
                 meterY = 39f;
             }
             else
             {
                 Txt(strip, "Voice", 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 6f, 7f, 40f, 14f);
                 FitOneLine(Txt(strip, voice, 16.8f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 48f, 4f, 60f, 25f), 18);
-                Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleRight, w - 8f - 52f, 11f, 46f, 16f);
+                Txt(strip, brace, 12.16f, Ui.Font, Pal.Ink, TextAnchor.MiddleRight, inner - 52f, 11f, 46f, 16f);
                 meterY = 26f;
             }
-            var track = Fill(strip, "Meter", 6f, meterY, w - 20f, 11f, Pal.Ink);
+            var track = Fill(strip, "Meter", 6f, meterY, inner - 12f, 11f, Pal.Ink);
             float f = e.MaxVoice <= 0 ? 0f : Mathf.Clamp01((float)e.Voice / e.MaxVoice);
-            var fill = Fill(track, "Fill", 2f, 1.5f, (w - 24f) * f, 8f, e.Voice * 4 <= e.MaxVoice ? RedInk : Pal.Accent);
+            var fill = Fill(track, "Fill", 2f, 1.5f, (inner - 16f) * f, 8f, e.Voice * 4 <= e.MaxVoice ? RedInk : Pal.Accent);
             string status = string.Join("  ", new[]
             {
                 e.Crack > 0 ? $"Crack {e.Crack}" : null, e.Mute > 0 ? $"Mute {e.Mute}" : null, e.Muffles ? "Muffles" : null,
@@ -332,11 +346,15 @@ namespace Lullbreakers.Game
             }.Where(s => s != null));
             if (e.Phase != null)
             {
-                var banner = Fill(poster, "Phase", 6f, 29f + artH - 14f, w - 12f, 14f, Pal.Ink);
-                var phase = Txt(banner, "PHASE: " + e.Phase.ToUpperInvariant(), 10.5f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, w - 12f, 14f);
+                var banner = Fill(poster, "Phase", EnemyInset, stripY - 14f, inner, 14f, Pal.Ink);
+                var phase = Txt(banner, "PHASE: " + e.Phase.ToUpperInvariant(), 10.5f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, inner, 14f);
                 if (lull && LullStaging.StageOf(e.Voice) == LullStage.Announcements) LullArt.Banner(phase);
             }
-            if (status.Length > 0) Txt(poster, status, 10f, Zine.Marker, Cream, TextAnchor.LowerLeft, 10f, 80f, w - 20f, 14f);
+            if (status.Length > 0)
+            {
+                var chips = Txt(poster, status, 10f, Zine.Marker, Cream, TextAnchor.UpperLeft, 8f, EnemyCardH + 1f, w - 16f, 14f);
+                Ink(chips.gameObject, 1f, 0f);
+            }
             var button = poster.gameObject.AddComponent<Button>();
             button.targetGraphic = poster.GetComponent<Graphic>();
             button.targetGraphic.raycastTarget = true;
@@ -456,11 +474,11 @@ namespace Lullbreakers.Game
 
         private void BuildLog(Transform root)
         {
-            var strip = Sheet(root, "Log", 12f, 386f - TopPx, 366f, 36f, Zine.Tape, -0.4f, true, true, 2f, 3);
+            var strip = Sheet(root, "Log", 12f, 391f - TopPx, 366f, 31f, Zine.Tape, -0.4f, true, true, 2f, 3);
             var lines = RuleLines(_s.Run.Combat.Snapshot());
             if (lines.Count == 0) lines = _s.Log.Skip(Mathf.Max(0, _s.Log.Count - 2)).ToList();
-            float step = lines.Count > 2 ? 11f : 15f;
-            float px = lines.Count > 2 ? 10f : 12.16f;
+            float step = lines.Count > 2 ? 9.5f : 14f;
+            float px = lines.Count > 2 ? 9f : 11.5f;
             for (int i = 0; i < lines.Count; i++)
                 FitOneLine(Txt(strip, lines[i], px, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 14f, 2f + i * step, 340f, step), 8);
         }
