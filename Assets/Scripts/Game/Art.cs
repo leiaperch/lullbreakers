@@ -181,6 +181,30 @@ namespace Lullbreakers.Game
         /// <summary>Hock au comptoir : wait, buy, broke ou tear (proto : art/hock_wait|buy|broke|tear).</summary>
         public static Sprite Hock(string pose) => Load("places/hock_" + pose);
 
+        /// <summary>Décor d'écran sans personnage, 768x1376 (proto : art/campfire_bg, art/hock_bg).</summary>
+        public static Sprite Scene(string name) => Load("places/" + name + "_bg");
+
+        private const int ShadeSteps = 64;
+        private const float ShadeFrom = 0.55f, ShadeAlpha = 0.55f;
+        private static Sprite _shade;
+
+        /// <summary>Dégradé vertical transparent jusqu'à 55 % de la hauteur puis noir à 55 % d'opacité en bas (proto : .screen-backdrop::after).</summary>
+        public static Sprite BottomShade()
+        {
+            if (_shade != null) return _shade;
+            var tex = new Texture2D(1, ShadeSteps, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+            for (int y = 0; y < ShadeSteps; y++)
+            {
+                float fromTop = 1f - (y + 0.5f) / ShadeSteps;
+                float t = Mathf.Clamp01((fromTop - ShadeFrom) / (1f - ShadeFrom));
+                tex.SetPixel(0, y, new Color(13f / 255f, 13f / 255f, 13f / 255f, t * ShadeAlpha));
+            }
+            tex.Apply();
+            _shade = Sprite.Create(tex, new Rect(0, 0, 1, ShadeSteps), new Vector2(0.5f, 0.5f), 100f);
+            _shade.hideFlags = HideFlags.HideAndDontSave;
+            return _shade;
+        }
+
         /// <summary>Fond de la halte n (1 : sortie des Outskirts, 2 : sortie des Works).</summary>
         public static Sprite Halt(int number) => Load("places/halte_" + Mathf.Clamp(number, 1, 2));
 

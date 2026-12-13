@@ -281,6 +281,7 @@ namespace Lullbreakers.Game
         {
             var run = _s.Run;
             var col = NewScreen("Campfire", Place(StepType.Campfire));
+            if (!run.CampfireDone) CampfireScene(col);
             Hud(col);
             VoicePanel(col);
             Ui.Label(col, run.ForcedCampfire ? "LAST FIRE BEFORE THE BOSS" : "CAMPFIRE", Ui.Title, Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -290,7 +291,6 @@ namespace Lullbreakers.Game
                 Ui.Button(col, "continue", run.ForcedCampfire ? "Face the boss" : "Back to the road", () => Act(_s.LeaveCampfire), primary: true);
                 return;
             }
-            Ui.Size(Ui.ArtBox(col, Place(StepType.Campfire), Color.white, Pal.Paper2), h: 330f, flexH: 0f);
             Ui.Label(col, "Choose one.", Ui.Body, Concrete, TextAnchor.MiddleCenter);
             int heal = run.MaxVoice * run.Config.RestPercent / 100;
             Ui.Size(Ui.Button(col, "rest", $"Rest\nHeal {heal} Voice", () => Act(_s.Rest), primary: true, height: 150f), flexH: 1f);
@@ -298,6 +298,62 @@ namespace Lullbreakers.Game
             var full = Ui.Button(col, "full", $"Full Rest\nAll Voice for {run.FullRestCost} gold", () => Act(_s.FullRest), height: 150f);
             full.interactable = run.Gold >= run.FullRestCost;
             Ui.Size(full, flexH: 1f);
+        }
+
+        private const float CampfireSceneShare = 0.40f, CampfireChampionShare = 0.86f, CampfireBorderCss = 2f;
+
+        /// <summary>Décor du feu de camp sur 40 % de l'écran, le champion courant debout en bas au centre (proto : .campfire-scene).</summary>
+        private void CampfireScene(Transform col)
+        {
+            var scene = Ui.Node(col, "CampfireScene");
+            Ui.Size(scene, h: 0f, flexH: 0f);
+            var share = scene.gameObject.AddComponent<ScreenShareHeight>();
+            share.Share = CampfireSceneShare;
+            share.Fallback = ReferenceHeight;
+            share.Apply();
+            Backdrop(scene, "campfire");
+            Shade(scene);
+            var champion = Art.Champion(_s.Champion);
+            if (champion != null)
+            {
+                var figure = Ui.Node(scene, "CampfireChampion");
+                figure.anchorMin = new Vector2(0.5f, 0f);
+                figure.anchorMax = new Vector2(0.5f, CampfireChampionShare);
+                figure.pivot = new Vector2(0.5f, 0f);
+                figure.offsetMin = figure.offsetMax = Vector2.zero;
+                var fit = figure.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
+                fit.aspectRatio = champion.rect.width / champion.rect.height;
+                var image = figure.gameObject.AddComponent<Image>();
+                image.sprite = champion;
+                image.raycastTarget = false;
+                image.preserveAspect = true;
+                figure.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            }
+            Frame(scene, "Border", 0f, CampfireBorderCss * K, Pal.Ink);
+        }
+
+        private const float BackdropZoom = 1.05f;
+
+        /// <summary>Décor en fond (cover), agrandi de 5 % pour rogner la marge blanche de 2 % que portent les images sources.</summary>
+        private static bool Backdrop(Transform parent, string name)
+        {
+            var image = Ui.Cover(parent, Art.Scene(name), Color.white);
+            if (image == null) return false;
+            image.rectTransform.localScale = new Vector3(BackdropZoom, BackdropZoom, 1f);
+            return true;
+        }
+
+        /// <summary>Dégradé sombre en bas d'un décor, au-dessus de l'image et sous les personnages.</summary>
+        private static void Shade(Transform parent)
+        {
+            var shade = Ui.Node(parent, "Shade");
+            Ui.Stretch(shade);
+            shade.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var image = shade.gameObject.AddComponent<Image>();
+            image.sprite = Art.BottomShade();
+            image.raycastTarget = false;
+            shade.SetSiblingIndex(1);
         }
 
         // ---- receleur -------------------------------------------------------
@@ -344,6 +400,7 @@ namespace Lullbreakers.Game
             var run = _s.Run;
             var row = Ui.Row(col, "HockCounter", 10f);
             Ui.Size(row, h: HockCounterHeight, flexH: 0f);
+            if (Backdrop(row, "hock")) Shade(row);
             var left = run.Shop.Where(i => !i.Sold).ToList();
             string pose = _hockPose ?? (left.Count > 0 && left.All(i => i.Price > run.Gold) ? "broke" : "wait");
             var figure = Ui.Node(row, "Hock");

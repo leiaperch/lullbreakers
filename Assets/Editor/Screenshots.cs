@@ -454,6 +454,44 @@ namespace Lullbreakers.EditorTools
             finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
         }
 
+        /// <summary>Feu de camp (decor-campfire) et comptoir de Hock (decor-hock) en 1080x2400.</summary>
+        public static void CaptureBackdrops()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            Height = 2400;
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartForTest("rasp", 100000);
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                var run = app.Session.Run;
+                string shown = null;
+                for (int guard = 0; guard < 400 && shown != "done"; guard++)
+                {
+                    string screen = app.ScreenName;
+                    if (screen == "campfire" && shown == null) { Write(app, "decor-campfire"); shown = "camp"; run.Rest(); run.LeaveCampfire(); }
+                    else if (screen == "fence" && shown == "camp") { Click(app, "skip-intro"); app.RefreshForTest(); Write(app, "decor-hock"); shown = "done"; }
+                    else if (run.Stage == MapStage.Crossroad)
+                    {
+                        var type = shown == null ? StepType.Campfire : StepType.Fence;
+                        int pick = 0;
+                        for (int d = 0; d < run.Doors.Count; d++) if (run.Doors[d].Type == type) { pick = d; break; }
+                        run.ChooseDoor(pick);
+                    }
+                    else if (run.Stage == MapStage.Combat) { Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats()); run.FinishCombat(); }
+                    else if (run.Stage == MapStage.Reward) run.ClaimReward(run.RewardChoices.FirstOrDefault());
+                    else if (run.Stage == MapStage.Campfire) { run.Rest(); run.LeaveCampfire(); }
+                    else if (run.Stage == MapStage.Halt) run.LeaveHalt();
+                    else run.LeaveStep();
+                    app.RefreshForTest();
+                }
+                Debug.Log("[Screenshots] fait decors " + shown);
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         /// <summary>Planche de scène d'histoire en 1080x2400 (guide-scene), sans liseré blanc, avec la case active cernée.</summary>
         public static void CaptureStoryPlank()
         {
@@ -825,8 +863,10 @@ namespace Lullbreakers.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.scaleFactor = 1f;
             Canvas.ForceUpdateCanvases();
+            foreach (var share in app.GetComponentsInChildren<ScreenShareHeight>(true)) share.Apply();
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)canvas.transform);
             Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)canvas.transform);
             cam.Render();
             RenderTexture.active = rt;
             var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
