@@ -40,6 +40,7 @@ namespace Lullbreakers.Game
                 case "tarry": TarryPanel(amp, c, snap); return true;
                 case "crank": CrankPanel(amp, c); return true;
                 case "pager": PagerPanel(amp, c, snap); return true;
+                case "silt": SiltPanel(amp, c, snap); return true;
                 default: return false;
             }
         }

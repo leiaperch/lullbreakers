@@ -40,7 +40,7 @@ namespace Lullbreakers.Game
             ["coby"] = "coby", ["rattle"] = "rattle", ["old gasket"] = "gasket", ["hollis"] = "hollis", ["tamsin"] = "tamsin",
             ["young guard"] = "young_guard", ["brask"] = "brask", ["ottilie"] = "ottilie", ["old trader"] = "trader", ["moth"] = "moth",
             ["his sister"] = "sister", ["ebbe"] = "ebbe", ["wenna"] = "wenna", ["voice from block seven"] = "block7", ["hobb"] = "hobb",
-            ["nib"] = "nib", ["lag"] = "lag", ["shunt"] = "shunt",
+            ["nib"] = "nib", ["lag"] = "lag", ["shunt"] = "shunt", ["reed"] = "reed", ["the drill instructor"] = "drill_instructor",
         };
 
         /// <summary>La scène 1 ou 2 d'un champion, ou null.</summary>

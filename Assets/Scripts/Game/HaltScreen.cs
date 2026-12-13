@@ -20,6 +20,7 @@ namespace Lullbreakers.Game
             { "tarry", new[] { "When he fell, the whole street went flat. I liked it.", "The furnace hums lower now. Almost a lullaby. Lie down." } },
             { "crank", new[] { "Eviction notice? ...Nah. Return to sender. Sit down.", "Heat. ...Gone. Cold now. Eat something." } },
             { "pager", new[] { "Bailiff's offline. Wow. Tragic. Anyway, who wants snacks?", "Furnace boss rage-quit. Classic. Free loot, don't tell the city." } },
+            { "silt", new[] { "Bailiff's down? Sit. Water's warm, more or less.", "Furnace is out. Fish come back when it's quiet. Rest." } },
         };
 
         public static string Id(string champion, int halt) => $"{champion}_halt_{halt}";

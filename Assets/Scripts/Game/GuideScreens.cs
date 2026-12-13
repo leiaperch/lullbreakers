@@ -169,7 +169,7 @@ namespace Lullbreakers.Game
             unlock.interactable = can;
             if (!can) unlock.GetComponentInChildren<Text>().color = Disabled;
             Ui.Button(panel, "keep-later", "Later", CloseOverlay, size: Ui.Small, height: 110f);
-            Ui.Label(panel, $"Or reach Setlist tier {ProfileRules.TierOfChampion(id)} to open {name} for free.", Ui.Small, Pal.Ink);
+            Ui.Label(panel, ProfileRules.TierOfChampion(id) > 0 ? $"Or reach Setlist tier {ProfileRules.TierOfChampion(id)} to open {name} for free." : $"{name} is sold by the dealer only.", Ui.Small, Pal.Ink);
             if (Application.isPlaying && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(panel.Find("keep-later").gameObject);
         }
 

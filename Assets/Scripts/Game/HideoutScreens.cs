@@ -435,7 +435,7 @@ namespace Lullbreakers.Game
             int price = ProfileConstants.ChampionPrice;
             bool can = p.Cassettes >= price;
             var def = Cards.Champions[id];
-            var row = OfferRow(list, "offer:" + id, Art.Token(id), def.Name, $"Setlist tier {ProfileRules.TierOfChampion(id)}" + Short(p, price));
+            var row = OfferRow(list, "offer:" + id, Art.Token(id), def.Name, (ProfileRules.TierOfChampion(id) > 0 ? $"Setlist tier {ProfileRules.TierOfChampion(id)}" : "Dealer only") + Short(p, price));
             WithIcon(SideAction(row, "buy:" + id, $"Unlock for {price} cassettes", can, () => Spend(q => ProfileRules.BuyChampion(q, id), def.Name + " is yours.")), "cassette");
         }
 
@@ -533,7 +533,7 @@ namespace Lullbreakers.Game
         {
             int price = ProfileConstants.ChampionPrice;
             var box = Ui.Panel(info, "Lock", Pal.Paper2, Pal.Ink, 6f, 12);
-            Ui.Label(box, $"Locked. Reach Setlist tier {ProfileRules.TierOfChampion(id)}, or unlock now for {price} cassettes.", 22, Pal.Ink);
+            Ui.Label(box, ProfileRules.TierOfChampion(id) > 0 ? $"Locked. Reach Setlist tier {ProfileRules.TierOfChampion(id)}, or unlock now for {price} cassettes." : $"Locked. Unlock for {price} cassettes.", 22, Pal.Ink);
             bool can = p.Cassettes >= price;
             if (!can) Ui.Label(box, $"Need {price - p.Cassettes} more cassettes", 22, Pal.Danger, TextAnchor.UpperLeft, FontStyle.Bold);
             string key = "unlock:" + id;

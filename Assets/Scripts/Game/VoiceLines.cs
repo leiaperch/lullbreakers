@@ -24,7 +24,7 @@ namespace Lullbreakers.Game
         public const int LowVoice = 15, ChoirLineMin = 5, RallyChantMinCrowd = 5, BodgeChainAt = 4;
         public const double ChoirRepeatSeconds = 20.0;
 
-        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "rally", "fray", "tarry", "crank", "pager" };
+        private static readonly string[] Champions = { "rasp", "keena", "lathe", "bodge", "rally", "fray", "tarry", "crank", "pager", "silt" };
 
         /// <summary>Niveau minimal d'un Unplug de Pager, Starlight minimale d'une chute de Tarry, Heartache du Cri et de la jauge pleine de Fray.</summary>
         public const int PagerUnplugMinLevel = 2, TarryFallMin = 6, FrayFullAt = 10, FrayScreamMin = 5;
@@ -34,6 +34,7 @@ namespace Lullbreakers.Game
         private static readonly Dictionary<string, string> CrankCards = new Dictionary<string, string> { { "sampled", "crank_sampled" }, { "nib", "crank_nib" }, { "hobbDriver", "crank_hobb" } };
         private static readonly Dictionary<string, string> PagerCards = new Dictionary<string, string> { { "shunt", "pager_shunt" }, { "lag", "pager_lag" } };
         private static readonly string[] PagerEnemyEffects = { "lowPass", "bitcrush", "gate" };
+        private static readonly Dictionary<string, string> SiltCards = new Dictionary<string, string> { { "lowTide", "silt_lowtide" }, { "backDoor", "silt_backdoor" } };
 
         private static readonly Dictionary<string, string> EnemySpeaker = new Dictionary<string, string>
         {
@@ -60,7 +61,7 @@ namespace Lullbreakers.Game
         {
             { "rasp", "Rasp" }, { "keena", "Keena" }, { "lathe", "Lathe" }, { "bodge", "Bodge" }, { "rally", "Rally" }, { "nightjar", "Nightjar" },
             { "recruit", "Patrol Recruit" }, { "siren", "Curfew Siren" }, { "sergeant", "Whistle Sergeant" }, { "bailiff", "The Bailiff" },
-            { "hock", "Hock" }, { "fray", "Fray" }, { "tarry", "Tarry" }, { "crank", "Crank" }, { "pager", "Pager" },
+            { "hock", "Hock" }, { "fray", "Fray" }, { "tarry", "Tarry" }, { "crank", "Crank" }, { "pager", "Pager" }, { "silt", "Silt" }, { "reed", "Reed" }, { "drill_instructor", "Drill Instructor" },
         };
 
         public static string SpeakerOf(string id) => id.Substring(0, id.IndexOf('_'));
@@ -175,6 +176,13 @@ namespace Lullbreakers.Game
                         case "plug": return Array.IndexOf(PagerEnemyEffects, Dat<string>(e, "effect")) >= 0 ? "pager_plug" : null;
                         case "unplug": return Dat<int>(e, "level") >= PagerUnplugMinLevel ? "pager_unplug" : null;
                         case "rackFull": return "pager_rackfull";
+                        default: return null;
+                    }
+                case "silt":
+                    switch (e.Type)
+                    {
+                        case "play": return Pick(SiltCards, card) ?? (card != null && Cards.ById.TryGetValue(card, out CardDef def) && def.Heavy ? "silt_heavy" : null);
+                        case "bog": return "silt_bog";
                         default: return null;
                     }
                 default:

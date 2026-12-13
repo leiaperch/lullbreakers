@@ -24,6 +24,7 @@ namespace Lullbreakers.Game
             ["tarry"] = Variants("tarry"),
             ["crank"] = Variants("crank"),
             ["pager"] = Variants("pager"),
+            ["silt"] = Variants("silt"),
         };
 
         private static Dictionary<string, string> Variants(string champion) => new Dictionary<string, string>

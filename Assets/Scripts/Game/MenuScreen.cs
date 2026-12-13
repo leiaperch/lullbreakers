@@ -28,6 +28,7 @@ namespace Lullbreakers.Game
             ["tarry"] = new Face { Notice = "NOTICE 90-B", Lines = new[] { "SLEEP IS A DUTY", "THE LULL KEEPS YOU SAFE" }, Genre = "Trip-hop", Mechanic = "Cards wait in the Night Sky and fall a turn later, stronger." },
             ["crank"] = new Face { Notice = "NOTICE 97-B", Lines = new[] { "SIRENS PROTECT YOU", "SCRAP IS CITY PROPERTY" }, Genre = "Nu metal", Mechanic = "Sample the enemy's next move, Remix it, play it back at them." },
             ["pager"] = new Face { Notice = "NOTICE 104-B", Lines = new[] { "TUNE TO CITY RADIO", "NO UNLICENSED SIGNALS" }, Genre = "Electronicore", Mechanic = "Plug effects into the Rack: filters weaken enemies, effects boost you." },
+            ["silt"] = new Face { Notice = "NOTICE 111-B", Lines = new[] { "KEEP MOVING, CITIZEN", "NO STANDING IN THE TUNNEL" }, Genre = "Doom", Mechanic = "Sludge clings to enemies: at 4 or more, an enemy loses its next action. Heavy cards hit harder per Sludge." },
         };
 
 
@@ -43,6 +44,7 @@ namespace Lullbreakers.Game
             ["tarry"] = new[] { "The city snores in B flat. Did you know?", "I'm always a turn early. Sorry.", "Hear that? No? Later." },
             ["crank"] = new[] { "Never been in the city. Heard the parking's terrible.", "Don't touch my tools. Don't look at my tools.", "[grunts] Fine. I'll go. Complaining the whole way." },
             ["pager"] = new[] { "Last pirate on air. My ratings? Illegal.", "The city filters everything. I filter the city. Fair's fair.", "Silence? Sounds like a skill issue." },
+            ["silt"] = new[] { "No rush. River's not going anywhere.", "They always come running. I always sit.", "Fish don't bite if you shout." },
         };
 
         /// <summary>Fichiers de public/voix/slogans, dans l'ordre des deux slogans imprimés de chaque affiche.</summary>
@@ -58,6 +60,7 @@ namespace Lullbreakers.Game
             ["tarry"] = new[] { "slogan_sleep", "slogan_lull" },
             ["crank"] = new[] { "slogan_sirens", "slogan_scrap" },
             ["pager"] = new[] { "slogan_radio", "slogan_signals" },
+            ["silt"] = new[] { "slogan_keepmoving", "slogan_nostanding" },
         };
 
         private readonly ColumnState _column = new ColumnState();
@@ -172,7 +175,7 @@ namespace Lullbreakers.Game
         {
             bool can = _profile.Cassettes >= ProfileConstants.ChampionPrice;
             string key = "unlock:" + id;
-            string text = !can ? $"Locked: Setlist tier {ProfileRules.TierOfChampion(id)}" : _confirm == key ? $"Confirm: spend {ProfileConstants.ChampionPrice} cassettes" : $"Unlock for {ProfileConstants.ChampionPrice} cassettes";
+            string text = !can ? (ProfileRules.TierOfChampion(id) > 0 ? $"Locked: Setlist tier {ProfileRules.TierOfChampion(id)}" : "Locked: dealer only") : _confirm == key ? $"Confirm: spend {ProfileConstants.ChampionPrice} cassettes" : $"Unlock for {ProfileConstants.ChampionPrice} cassettes";
             var b = MenuButton(root, can ? "unlock" : "locked", text, 36f, 863f - TopPx, 378f, 77f, 16f, can, () =>
             {
                 if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), null);
@@ -183,7 +186,7 @@ namespace Lullbreakers.Game
         }
 
         private string LockedHint(string id) =>
-            _profile.Cassettes >= ProfileConstants.ChampionPrice ? "Press again to confirm the purchase." : $"Need {ProfileConstants.ChampionPrice - _profile.Cassettes} more cassettes, or reach tier {ProfileRules.TierOfChampion(id)}.";
+            _profile.Cassettes >= ProfileConstants.ChampionPrice ? "Press again to confirm the purchase." : (ProfileRules.TierOfChampion(id) > 0 ? $"Need {ProfileConstants.ChampionPrice - _profile.Cassettes} more cassettes, or reach tier {ProfileRules.TierOfChampion(id)}." : $"Sold by the dealer only: save {ProfileConstants.ChampionPrice - _profile.Cassettes} more cassettes.");
 
         /// <summary>La ligne « Bring » : un bouton par bonus de run en réserve, et la vie de réserve qui part avec la run.</summary>
         private void BuildBring(Transform root)

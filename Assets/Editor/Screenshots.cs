@@ -454,6 +454,43 @@ namespace Lullbreakers.EditorTools
             finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
         }
 
+        /// <summary>Silt : sélecteur verrouillé, combat d'essai guidé, panneau Sludge et pastilles d'ennemis (silt-*.png).</summary>
+        public static void CaptureSilt()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            Height = 2400;
+            var store = new MemoryStore();
+            var profile = ProfileRules.NewProfile(System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            profile.Cassettes = 640;
+            store.ProfileJson = ProfileRules.ToJson(profile);
+            store.IntroSeen = true;
+            var app = GameApp.Create(store);
+            try
+            {
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.SelectForTest("silt");
+                Write(app, "silt-selection");
+                Click(app, "try-fight");
+                Write(app, "silt-essai-1");
+                var s = app.Session;
+                s.Guide.Ack();
+                s.Guide.Ack();
+                app.RefreshForTest();
+                for (int i = 0; i < 2; i++)
+                {
+                    var snap = s.Run.Combat.Snapshot();
+                    var card = snap.Hand.FirstOrDefault(c => c.Id == "tarPit" && c.Playable);
+                    if (card != null) s.PlayCard(card.Uid, snap.Enemies[0].Uid);
+                }
+                app.RefreshForTest();
+                Write(app, "silt-sludge");
+                Debug.Log("[Screenshots] fait silt");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         /// <summary>Feu de camp (decor-campfire) et comptoir de Hock (decor-hock) en 1080x2400.</summary>
         public static void CaptureBackdrops()
         {

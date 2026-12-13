@@ -8,7 +8,7 @@ using Lullbreakers.Engine;
 namespace Lullbreakers.Game
 {
     /// <summary>
-    /// Panneaux de Fray (cœur cousu), Tarry (fenêtre de nuit), Crank (sampler) et Pager (rack) : un objet dessiné par champion,
+    /// Panneaux de Fray (cœur cousu), Tarry (fenêtre de nuit), Crank (sampler), Pager (rack) et Silt (Sludge par ennemi) : un objet dessiné par champion,
     /// avec le texte écrit en toutes lettres à côté (kitPanels.js du prototype).
     /// </summary>
     public sealed partial class GameApp
@@ -16,7 +16,7 @@ namespace Lullbreakers.Game
         private const float KitX = 211f, KitW = 163f, KitH = 125f;
         private static readonly Color PaperTone = new Color32(0xEF, 0xEC, 0xE4, 255);
 
-        private static bool IsKitChampion(string id) => id == "fray" || id == "tarry" || id == "crank" || id == "pager";
+        private static bool IsKitChampion(string id) => id == "fray" || id == "tarry" || id == "crank" || id == "pager" || id == "silt";
 
         private static Color AccentHi => Color.Lerp(Pal.Accent, Color.white, 0.4f);
 
@@ -322,6 +322,45 @@ namespace Lullbreakers.Game
                 Fill(knob.transform, "Pointer", 5f, 0.5f, 1.4f, 4.5f, Pal.Ink, (Int(plug, "level") - 1) * 60f - 30f);
                 for (int l = 0; l < maxLevel; l++)
                     Dot(ctl, 26f + l * 11f, (unitH - 4f) / 2f, 6.5f, l < Int(plug, "level") ? Pal.Accent : new Color(1f, 1f, 1f, 0.16f));
+            }
+        }
+
+        // ---- Silt : la Sludge de chaque ennemi ----------------------------------------------------------
+
+        private static string SludgeState(IReadOnlyDictionary<string, object> extras, int bogAt)
+        {
+            if (Flag(extras, "furious")) return "Free and furious: acts twice";
+            if (Flag(extras, "delayed")) return "Intent delayed";
+            if (Flag(extras, "bogging")) return "Bogged down at its next action";
+            return $"{Mathf.Max(0, bogAt - Int(extras, "sludge"))} more to bog";
+        }
+
+        private void SiltPanel(Transform parent, IReadOnlyDictionary<string, object> c, Snapshot snap)
+        {
+            var panel = KitPanel(parent, PaperTone);
+            int bogAt = Mathf.Max(1, Int(c, "bogAt"));
+            KitText(panel, $"Bog at {bogAt} Sludge", 12f, Pal.Ink, 6f, 2f, KitW - 12f, 15f);
+            var plate = Fill(panel, "Plate", 4f, 18f, KitW - 8f, 28f, new Color32(0xDD, 0xD8, 0xCB, 255));
+            KitText(plate, $"Bog: the enemy loses its action, Sludge -{Int(c, "bogCost")}, next intent -{Int(c, "bogMalus")}.", 9f, Pal.Ink, 4f, 2f, KitW - 16f, 24f);
+            var rows = snap.Enemies.Where(e => e.Extras != null && e.Extras.ContainsKey("sludge")).ToList();
+            if (rows.Count == 0)
+            {
+                KitText(plate, "No enemy left", 9f, Pal.Ink, 4f, 2f, KitW - 16f, 22f);
+                return;
+            }
+            const float rowH = 28f, rowGap = 1f, rowW = KitW - 8f;
+            for (int i = 0; i < rows.Count && i < 3; i++)
+            {
+                var e = rows[i];
+                bool bogging = Flag(e.Extras, "bogging");
+                float y = 49f + i * (rowH + rowGap), edge = bogging ? 3f : 1.6f;
+                var row = Frame(panel, 4f, y, rowW, rowH, Pal.Ink, PaperTone, edge);
+                KitText(row, e.Name, 9.5f, Pal.Ink, 4f, 1f, 92f, 11f);
+                KitText(row, $"Sludge {Int(e.Extras, "sludge")}", 9.5f, Pal.Ink, rowW - 62f, 1f, 58f, 11f, TextAnchor.UpperRight);
+                var gauge = Fill(row, "Gauge", 4f, 12f, rowW - 8f, 4.5f, Pal.Ink);
+                float fraction = Mathf.Clamp01(Int(e.Extras, "sludge") / (float)bogAt);
+                Fill(gauge, "Fill", 1f, 1f, (rowW - 10f) * fraction, 2.5f, Pal.Accent);
+                KitText(row, SludgeState(e.Extras, bogAt), 8f, Pal.Ink, 4f, 17f, rowW - 8f, 10f);
             }
         }
     }

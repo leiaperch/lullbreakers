@@ -582,6 +582,61 @@ namespace Lullbreakers.Game
                     },
                 },
             },
+            ["silt"] = new[]
+            {
+                new SceneData
+                {
+                    Panels = new[]
+                    {
+                        new ScenePanel { Number = 1, Bubbles = new[]
+                        {
+                            new SceneBubble { Who = "Reed", Line = "Don't move." },
+                            new SceneBubble { Who = "Silt", Line = "Relax... I'm sitting on a bucket." },
+                        } },
+                        new ScenePanel { Number = 2, Bubbles = new[]
+                        {
+                            new SceneBubble { Who = "Reed", Line = "You trained me." },
+                            new SceneBubble { Who = "Silt", Line = "Badly, looks like." },
+                        } },
+                        new ScenePanel { Number = 3, Bubbles = new[]
+                        {
+                            new SceneBubble { Who = "Reed", Line = "They'll throw me out." },
+                            new SceneBubble { Who = "Silt", Line = "They threw me out too. The fishing's better." },
+                        } },
+                    },
+                    Choices = new[]
+                    {
+                        new SceneChoice { Line = "Keep the keys, kid. Just look away.", Effect = "heal" },
+                        new SceneChoice { Line = "Come with me, then.", Effect = "card" },
+                    },
+                },
+                new SceneData
+                {
+                    Panels = new[]
+                    {
+                        new ScenePanel { Number = 1, Bubbles = new[]
+                        {
+                            new SceneBubble { Who = "The Drill Instructor", Line = "You're late, Silt." },
+                            new SceneBubble { Who = "Silt", Line = "I'm always late. You used to love that." },
+                        } },
+                        new ScenePanel { Number = 2, Bubbles = new[]
+                        {
+                            new SceneBubble { Who = "The Drill Instructor", Line = "Thirty seconds to get back in line." },
+                            new SceneBubble { Who = "Silt", Line = "Take your time... I'll wait." },
+                        } },
+                        new ScenePanel { Number = 3, Bubbles = new[]
+                        {
+                            new SceneBubble { Who = "The Drill Instructor", Line = "Your camp falls with or without you." },
+                            new SceneBubble { Who = "Silt", Line = "Probably. Not tonight, though." },
+                        } },
+                    },
+                    Choices = new[]
+                    {
+                        new SceneChoice { Line = "Open the gate and nobody gets muddy.", Effect = "heal" },
+                        new SceneChoice { Line = "Line up, then. Let's see who sinks first.", Effect = "rare" },
+                    },
+                },
+            },
         };
     }
 }

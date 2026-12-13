@@ -347,6 +347,7 @@ namespace Lullbreakers.Game
             {
                 e.Crack > 0 ? $"Crack {e.Crack}" : null, e.Mute > 0 ? $"Mute {e.Mute}" : null, e.Muffles ? "Muffles" : null,
                 e.Heat > 0 ? $"Heat {e.Heat}" : null, e.Cadence > 0 ? $"Cadence {e.Cadence}" : null,
+                e.Extras != null && e.Extras.ContainsKey("sludge") ? SludgeChip(e) : null,
             }.Where(s => s != null));
             if (e.Phase != null)
             {
@@ -364,6 +365,9 @@ namespace Lullbreakers.Game
             button.targetGraphic.raycastTarget = true;
             button.onClick.AddListener(() => OnEnemy(e.Uid));
         }
+
+        /// <summary>La Sludge d'un ennemi de Silt en une pastille ; un point d'exclamation quand sa prochaine action sera perdue.</summary>
+        private static string SludgeChip(EnemyView e) => $"Sludge {Int(e.Extras, "sludge")}{(Flag(e.Extras, "bogging") ? "!" : "")}";
 
         // ---- scène : Rasp, ampli ---------------------------------------------
 
