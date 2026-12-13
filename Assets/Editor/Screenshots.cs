@@ -102,6 +102,64 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>
+        /// Le mur des trophées, comme le proto lancé avec ?unlock=all : tous les champions ouverts, tous les trophées gagnés, Rasp au centre.
+        /// Écrit trophees-mur, -flyers, -retourne, -tiroir, -apercu, -verrouille, -vide dans Builds/Screens.
+        /// </summary>
+        public static void CaptureTrophies()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(TrophyStore());
+            try
+            {
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                WriteTrophies(app);
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
+        private static MemoryStore TrophyStore()
+        {
+            var p = Lullbreakers.Engine.ProfileRules.NewProfile(0);
+            foreach (string id in Lullbreakers.Engine.Cards.Champions.Keys)
+            {
+                if (!p.Unlocked.Contains(id)) p.Unlocked.Add(id);
+                p = Lullbreakers.Engine.ProfileRules.WinPoster2(Lullbreakers.Engine.ProfileRules.WinBack(Lullbreakers.Engine.ProfileRules.WinPoster(p, id), id), id);
+            }
+            return new MemoryStore { ProfileJson = Lullbreakers.Engine.ProfileRules.ToJson(p), IntroSeen = true };
+        }
+
+        private static void ScrollTo(GameApp app, float normalized)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var scroll in app.Content.GetComponentsInChildren<ScrollRect>(true)) scroll.verticalNormalizedPosition = normalized;
+        }
+
+        private static void WriteTrophies(GameApp app)
+        {
+            app.ShowForTest("trophies", "rasp");
+            Write(app, "trophees-mur");
+            ScrollTo(app, 0.45f);
+            Write(app, "trophees-flyers");
+            ScrollTo(app, 1f);
+            if (Click(app, "Poster")) Write(app, "trophees-retourne");
+            Click(app, "Poster");
+            Click(app, "equipment");
+            ScrollTo(app, 0.2f);
+            Write(app, "trophees-tiroir");
+            Click(app, "option:pose:alt");
+            Write(app, "trophees-apercu");
+            app.ShowForTest("trophies", "rasp");
+            app.ShowForTest("trophies", "mend");
+            Write(app, "trophees-mend");
+        }
+
         public static void CaptureMend()
         {
             Directory.CreateDirectory(OutDir);
@@ -162,6 +220,7 @@ namespace Lullbreakers.EditorTools
                 WriteCarousel(app);
                 Write(app, "menu");
                 if (Click(app, "help")) { Write(app, "help"); Click(app, "back"); }
+                WriteTrophies(app);
                 app.StartForTest(champion, 400);
                 PlayAndCapture(app);
                 Debug.Log("[Screenshots] fait");
@@ -373,7 +432,7 @@ namespace Lullbreakers.EditorTools
                 Write(app, "trophies-hub");
                 app.ShowForTest("trophies");
                 Write(app, "trophies-wall");
-                app.ShowForTest("trophies", "rasp");
+                app.ShowForTest("trophies", "keena");
                 Write(app, "trophies-sheet");
                 var second = Lullbreakers.Engine.ProfileRules.WinPoster2(Lullbreakers.Engine.ProfileRules.Load(store.ProfileJson, 0), "rasp");
                 second = Lullbreakers.Engine.ProfileRules.Equip(Lullbreakers.Engine.ProfileRules.Equip(second, "rasp", "backdrop", Lullbreakers.Engine.Equipment.Alt2), "rasp", "pose", Lullbreakers.Engine.Equipment.Alt2);

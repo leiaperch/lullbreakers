@@ -75,6 +75,45 @@ namespace Lullbreakers.Game
             return _stripes;
         }
 
+        private static Sprite _darkStripes, _halftone;
+
+        /// <summary>Égal au `referencePixelsPerUnit` du Canvas (100) : une tuile fait alors sa taille en pixels, sans quoi `Image.Type.Tiled` l'agrandit.</summary>
+        private const float TiledPpu = 100f;
+
+        /// <summary>Dos de carte d'origine du proto : fines rayures sombres à 45 degrés, à poser en `Image.Type.Tiled`.</summary>
+        public static Sprite DarkStripes()
+        {
+            if (_darkStripes != null) return _darkStripes;
+            const int size = 24, band = 12;
+            var dark = new Color32(0x12, 0x12, 0x17, 255);
+            var light = new Color32(0x30, 0x30, 0x3A, 255);
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    texture.SetPixel(x, y, (x + y) % size < band ? dark : light);
+            texture.Apply(false, true);
+            _darkStripes = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), TiledPpu, 0, SpriteMeshType.FullRect);
+            return _darkStripes;
+        }
+
+        /// <summary>Trame de points noirs à 26 % d'opacité en pointe (16 % dans le proto, avant adoucissement), pas de 14 unités (le radial-gradient de 5 px des flyers du proto), à poser en `Image.Type.Tiled`.</summary>
+        public static Sprite Halftone()
+        {
+            if (_halftone != null) return _halftone;
+            const int size = 14;
+            const float radius = 3.2f;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Mathf.Sqrt((x - size / 2f + 0.5f) * (x - size / 2f + 0.5f) + (y - size / 2f + 0.5f) * (y - size / 2f + 0.5f));
+                    texture.SetPixel(x, y, new Color(0f, 0f, 0f, 0.26f * Mathf.Clamp01(radius + 0.5f - d)));
+                }
+            texture.Apply(false, true);
+            _halftone = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), TiledPpu, 0, SpriteMeshType.FullRect);
+            return _halftone;
+        }
+
         private static string Suffix(string variant) => variant == Equipment.Alt ? "_alt" : variant == Equipment.Alt2 ? "_alt2" : "";
 
         /// <summary>Décor d'une variante (default, alt, alt2), sans personnage : la pose se pose dessus.</summary>

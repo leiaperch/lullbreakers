@@ -18,6 +18,8 @@ namespace Lullbreakers.Game
 
         /// <summary>Texte annoncé sous l'affiche, rempli par l'écran.</summary>
         public Text Caption;
+        /// <summary>Fond de la légende, montré et caché avec elle.</summary>
+        public GameObject CaptionBox;
         public bool Flipped { get; private set; }
         public bool Turning => _t >= 0f;
 
@@ -28,6 +30,9 @@ namespace Lullbreakers.Game
             _backName = backName;
             Apply(false);
         }
+
+        /// <summary>Remet la légende dans l'état de la face montrée (après l'avoir créée).</summary>
+        public void Hide() => Apply(Flipped);
 
         public void Toggle()
         {
@@ -61,6 +66,7 @@ namespace Lullbreakers.Game
             _front.SetActive(!flipped);
             _back.SetActive(flipped);
             if (Caption == null) return;
+            if (CaptionBox != null) CaptionBox.SetActive(flipped);
             Caption.gameObject.SetActive(flipped);
             Caption.text = $"Card back: {_backName}";
         }
