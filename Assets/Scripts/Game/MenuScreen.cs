@@ -185,15 +185,42 @@ namespace Lullbreakers.Game
             float x = 12f;
             foreach (string kind in owned)
             {
-                string key = kind;
-                bool on = _bring.Contains(kind);
-                var b = MenuButton(sheet, "bring:" + kind, $"{BonusName(kind)}\nx{p.Bonuses[kind]}  {(on ? "ON" : "off")}", x, 19f, 84f, 40f, 10f, on, () => { if (!_bring.Remove(key)) _bring.Add(key); Render(); });
-                x += 88f;
+                BringItem(sheet, kind, x, _bring.Contains(kind));
+                x += BringItemW + 4f;
             }
             bool bonusLife = _bring.Contains(ProfileConstants.ExtraLife) && p.Bonuses[ProfileConstants.ExtraLife] > 0;
             string note = p.Lives > 0 ? (bonusLife ? "One reserve life and one bonus life come with you." : "One reserve life comes with you.")
                 : bonusLife ? "No life in reserve, but the bonus life comes with you." : "No life in reserve: the run starts without one.";
             Txt(sheet, note, 11.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 12f, 65f, 366f, 18f);
+        }
+
+        private const float BringItemW = 118f;
+        private const float BringIconSize = 22f;
+
+        /// <summary>Case à cocher du proto (.bring-item) : case, icône de 22 px, nom et quantité ; l'état tient dans le remplissage de la case, pas dans la couleur seule.</summary>
+        private void BringItem(Transform sheet, string kind, float x, bool on)
+        {
+            var item = Box(sheet, "bring:" + kind, x, 19f, BringItemW, 40f);
+            var hit = item.gameObject.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            var button = item.gameObject.AddComponent<Button>();
+            button.targetGraphic = hit;
+            button.onClick.AddListener(() => { if (!_bring.Remove(kind)) _bring.Add(kind); Render(); });
+            var check = Fill(item, "Check", 0f, 12f, 16f, 16f, Cream);
+            Ink(check.gameObject, 1.6f, 0f);
+            if (on) Fill(check, "Mark", 3f, 3f, 10f, 10f, Pal.Ink);
+            var icon = Box(item, "Icon", 22f, 9f, BringIconSize, BringIconSize);
+            var img = icon.gameObject.AddComponent<Image>();
+            img.sprite = Art.Icon(BonusIcon(kind));
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            if (kind == ProfileConstants.ExtraLife)
+            {
+                var badge = Fill(item, "Plus", 36f, 21f, 14f, 14f, Pal.Ink);
+                Txt(badge, "+", 11f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, 14f, 14f);
+            }
+            var label = Txt(item, $"{BonusName(kind)} ×{_profile.Bonuses[kind]}", 10.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 52f, 0f, 64f, 40f);
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
         /// <summary>Page du titre plus haute que l'écran (814 px CSS) : le contenu défile sous le bandeau.</summary>

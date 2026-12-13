@@ -320,6 +320,27 @@ namespace Lullbreakers.Game
             return b;
         }
 
+        private const float ButtonIconInset = 22f;
+        private const float ButtonIconSize = 46f;
+        private const float ButtonIconGap = 10f;
+
+        /// <summary>Icône à gauche du texte d'un bouton ; le texte est décalé pour ne pas la recouvrir.</summary>
+        public static Image IconOn(Button button, Sprite sprite)
+        {
+            var rt = Node(button.transform, "Icon");
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = new Vector2(ButtonIconInset, 0f);
+            rt.sizeDelta = new Vector2(ButtonIconSize, ButtonIconSize);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            var label = button.GetComponentInChildren<Text>();
+            if (label != null) label.rectTransform.offsetMin = new Vector2(ButtonIconInset + ButtonIconSize + ButtonIconGap, label.rectTransform.offsetMin.y);
+            return img;
+        }
+
         private const float ShadowOffset = 6f;
 
         /// <summary>Trait d'encre autour de la forme et ombre dure décalée vers le bas à droite.</summary>

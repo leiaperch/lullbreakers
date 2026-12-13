@@ -149,8 +149,8 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Descente de la scène (Rasp, ampli, planches) : l'affiche d'ennemi, devenue plus haute, prend la place gagnée sur le journal.</summary>
-        private const float StageShift = 8f;
-        private const float EnemyCardH = 154f;
+        private const float StageShift = 18f;
+        private const float EnemyCardH = 164f;
         private const float EnemyInset = 5f;
         private const float DrawCaseX = 46f;
         private const float DrawCaseY = 625.5f - TopPx;
@@ -474,7 +474,7 @@ namespace Lullbreakers.Game
 
         private void BuildLog(Transform root)
         {
-            var strip = Sheet(root, "Log", 12f, 391f - TopPx, 366f, 31f, Zine.Tape, -0.4f, true, true, 2f, 3);
+            var strip = Sheet(root, "Log", 12f, 401f - TopPx, 366f, 31f, Zine.Tape, -0.4f, true, true, 2f, 3);
             var lines = RuleLines(_s.Run.Combat.Snapshot());
             if (lines.Count == 0) lines = _s.Log.Skip(Mathf.Max(0, _s.Log.Count - 2)).ToList();
             float step = lines.Count > 2 ? 9.5f : 14f;
