@@ -77,7 +77,8 @@ namespace Lullbreakers.Game
     {
         public static int FaceCount => GameText.Champions.Count;
         public static float FaceAngle => 360f / FaceCount;
-        public const float FaceW = 127f, FaceH = 190f;
+        /// <summary>Colonne du proto à 450 px de large : --pc-face-h 255 px et --pc-face-w 170 px (0,667).</summary>
+        public const float FaceW = 170f, FaceH = 255f;
         /// <summary>Rayon du prisme : 1,1 face à six affiches, 1,95 à dix, comme --pc-apothem du proto.</summary>
         private static float Apothem => FaceW * 0.5f / Mathf.Tan(Mathf.PI / FaceCount) * 1.27f;
         private const float OutZ = FaceW * 0.38f;
@@ -252,7 +253,7 @@ namespace Lullbreakers.Game
                 if (slotRect.gameObject.activeSelf != front) slotRect.gameObject.SetActive(front);
                 order[i] = (c, i);
                 if (!front) continue;
-                float s = Perspective / (Perspective + Apothem * (1f - c));
+                float s = Perspective / (Perspective - Apothem * c);
                 slotRect.anchoredPosition = new Vector2(s * Apothem * sn * _k, 0f);
                 slotRect.localScale = new Vector3(s * c, s, 1f);
             }
@@ -460,7 +461,7 @@ namespace Lullbreakers.Game
                 return;
             }
             if (!_dragging || Motion.Reduced) return;
-            float scale = Mathf.Max(0.01f, GetComponentInParent<Canvas>().rootCanvas.scaleFactor * _k);
+            float scale = Mathf.Max(0.01f, transform.lossyScale.x * _k);
             float angle = _dragAngle - (e.position.x - _dragStart) / scale * DegreesPerPx;
             float now = Time.unscaledTime;
             float dt = Mathf.Max(0.001f, now - _dragLastTime);

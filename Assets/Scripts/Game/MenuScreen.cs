@@ -105,37 +105,35 @@ namespace Lullbreakers.Game
         {
             var root = MenuScroller(_content);
             const float Y = 66f - TopPx;
-            var sheet = Sheet(root, "Sheet", 14f, Y, 362f, PageHeight - 66f - 25f, Cream, 0f, true, false, 4f, 5);
+            var sheet = Sheet(root, "Sheet", 14f, Y, 422f, PageHeight - 66f - 24f, Cream, 0f, true, false, 4f, 5);
             Ink(sheet.gameObject, 1.2f, 0f);
             Ui.Tape(sheet, new Vector2(0.5f, 1f), new Vector2(0f, -4f * K), 70f * K, 16f * K, 2f);
-            var band = Sheet(root, "TitleBand", 20f, 97f - TopPx, 351f, 66f, Zine.Tape, -1f, true, true, 3f, 6);
+            var band = Sheet(root, "TitleBand", 20f, 97f - TopPx, 411f, 66f, Zine.Tape, -1f, true, true, 3f, 6);
             var title = Ui.Ransom(root, "Lullbreaker", Mathf.RoundToInt(35.2f * K), 309f * K, 3f);
             title.anchorMin = title.anchorMax = new Vector2(0f, 1f);
             title.pivot = new Vector2(0.5f, 0.5f);
-            title.anchoredPosition = new Vector2(195f * K, -(129f - TopPx) * K);
+            title.anchoredPosition = new Vector2(225f * K, -(129f - TopPx) * K);
             title.localRotation = Quaternion.Euler(0f, 0f, 1f);
-            var lead = Txt(root, "Music is banned. Pick who plays anyway: three fights, one track.", 17.6f, Ui.Font, Pal.Ink, TextAnchor.UpperCenter, 30f, 170f - TopPx, 330f, 49f);
+            var lead = Txt(root, "Music is banned. Pick who plays anyway: three fights, one track.", 17.6f, Ui.Font, Pal.Ink, TextAnchor.UpperCenter, 30f, 170f - TopPx, 390f, 49f);
             lead.horizontalOverflow = HorizontalWrapMode.Wrap;
             bool saved = !string.IsNullOrEmpty(_store.Load());
-            MenuButton(root, "hub", "Hideout", 30f, 233f - TopPx, 80f, 44f, 13.6f, false, ToHub);
-            var helpButton = MenuButton(root, "help", "How to play", 118f, 233f - TopPx, 110f, 44f, 13.6f, false, () => OpenHelp(View.Menu));
-            if (saved) MenuButton(root, "continue", "Continue run", 236f, 233f - TopPx, 124f, 44f, 13.6f, true, ContinueRun);
+            var helpButton = MenuButton(root, "help", "How to play", 166f, 233f - TopPx, 117f, 44f, 14.4f, false, () => OpenHelp(View.Menu));
+            BuildBring(root);
             var info = GameText.Champions[ChampionIndex(_champion)];
             var face = Faces[info.Id];
-            var panel = Fill(root, "Select", 30f, 277f - TopPx, 330f, 468f + BringShift, Pal.Accent);
-            Ink(panel.gameObject, 2.4f, 0f);
+            var panel = Fill(root, "Select", 30f, PanelY - TopPx, 390f, 578f, Pal.Accent);
+            Ink(panel.gameObject, 3f, 0f);
             BuildPosters(root, info.Id);
             helpButton.transform.SetAsLastSibling();
-            var arrowL = MenuButton(root, "prev", "‹", 36f, 393f - TopPx, 44f, 44f, 30.4f, false, () => StepChampion(-1));
-            var arrowR = MenuButton(root, "next", "›", 310f, 393f - TopPx, 44f, 44f, 30.4f, false, () => StepChampion(1));
-            var bubble = Sheet(root, "Bubble", 36f, 552f - TopPx, 318f, 92f, Cream, 0f, false, false, 0f, 8);
+            MenuButton(root, "prev", "‹", 36f, 549f - TopPx, ArrowSize, ArrowSize, 30.4f, false, () => StepChampion(-1));
+            MenuButton(root, "next", "›", 370f, 549f - TopPx, ArrowSize, ArrowSize, 30.4f, false, () => StepChampion(1));
+            var bubble = Sheet(root, "Bubble", 36f, 763f - TopPx, 378f, 92f, Cream, 0f, false, false, 0f, 8);
             Ink(bubble.gameObject, 2.4f, 0f);
-            Words(bubble, BubbleLine(info.Id), 15.2f, 16f, 8f, 286f);
-            BuildBring(root);
+            Words(bubble, BubbleLine(info.Id), 15.2f, 16f, 12f, 346f);
             bool locked = !ProfileRules.IsUnlocked(_profile, info.Id);
             var action = locked
                 ? LockedAction(root, info.Id)
-                : MenuButton(root, "start", "", 36f, 652f - TopPx + BringShift, 318f, 77f, 16f, true, () => { VoicePlayer.Reply(_champion, _champion + "_pick"); BeginRun(_champion); });
+                : MenuButton(root, "start", "", 36f, 863f - TopPx, 378f, 77f, 16f, true, () => { VoicePlayer.Reply(_champion, _champion + "_pick"); BeginRun(_champion); });
             var label = action.GetComponentInChildren<Text>();
             if (!locked) label.text = $"Play as {Cards.Champions[info.Id].Name}";
             label.fontSize = Mathf.RoundToInt(16f * K);
@@ -143,21 +141,27 @@ namespace Lullbreakers.Game
             var rt = label.rectTransform;
             rt.offsetMin = new Vector2(0f, 0f);
             rt.offsetMax = new Vector2(0f, -10f * K);
-            var mech = Txt(action.transform, locked ? LockedHint(info.Id) : face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 17f, 36f, 285f, 32f);
+            var mech = Txt(action.transform, locked ? LockedHint(info.Id) : face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 16f, 36f, 346f, 32f);
             mech.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Txt(root, $"Runs {_store.Runs}   Wins {_store.Wins}", 11f, Ui.Font, Concrete, TextAnchor.MiddleCenter, 30f, 740f - TopPx + BringShift, 330f, 16f);
+            MenuButton(root, "hub", "Back to the hideout", 30f, 993f - TopPx, 194f, 44f, 14.4f, false, ToHub);
+            if (saved) MenuButton(root, "continue", "Continue run", 230f, 993f - TopPx, 190f, 44f, 14.4f, true, ContinueRun);
+            Txt(root, $"Runs {_store.Runs}   Wins {_store.Wins}", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 30f, 1043f - TopPx, 390f, 16f);
         }
 
-        /// <summary>Hauteur ajoutée sous la bulle pour la ligne « Bring » et sa note de vie.</summary>
-        private const float BringShift = 76f;
-        private const float PageHeight = 814f + BringShift;
+        /// <summary>Écran Play du proto à 450 px de large (colonne de 390 px) : la page est posée en pixels CSS puis réduite à la largeur du canevas.</summary>
+        private const float PageCssWidth = 450f;
+        private const float PageScale = 390f / PageCssWidth;
+        private const float PageHeight = 1091f;
+        private const float PanelY = 379f;
+        private const float ColumnY = 449.5f;
+        private const float ArrowSize = 44f;
 
         private Button LockedAction(Transform root, string id)
         {
             bool can = _profile.Cassettes >= ProfileConstants.ChampionPrice;
             string key = "unlock:" + id;
             string text = !can ? $"Locked: Setlist tier {ProfileRules.TierOfChampion(id)}" : _confirm == key ? $"Confirm: spend {ProfileConstants.ChampionPrice} cassettes" : $"Unlock for {ProfileConstants.ChampionPrice} cassettes";
-            var b = MenuButton(root, can ? "unlock" : "locked", text, 36f, 652f - TopPx + BringShift, 318f, 77f, 16f, can, () =>
+            var b = MenuButton(root, can ? "unlock" : "locked", text, 36f, 863f - TopPx, 378f, 77f, 16f, can, () =>
             {
                 if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), null);
                 else { _confirm = key; Render(); }
@@ -173,23 +177,23 @@ namespace Lullbreakers.Game
         private void BuildBring(Transform root)
         {
             var p = _profile;
-            var sheet = Sheet(root, "Bring", 36f, 650f - TopPx, 318f, 70f, Cream, 0f, false, false, 0f, 9);
+            var sheet = Sheet(root, "Bring", 30f, 291f - TopPx, 390f, 87f, Cream2, 0f, false, false, 0f, 9);
             Ink(sheet.gameObject, 2.4f, 0f);
             var owned = ProfileConstants.BonusKinds.Where(k => p.Bonuses[k] > 0).ToList();
-            Txt(sheet, "Bring", 11f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 8f, 3f, 44f, 44f);
-            if (owned.Count == 0) Txt(sheet, "No run bonus in reserve.", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 54f, 3f, 250f, 44f);
-            float x = 54f;
+            Txt(sheet, "Bring", 12f, Zine.Marker, Pal.Ink, TextAnchor.MiddleLeft, 12f, 3f, 60f, 16f);
+            if (owned.Count == 0) Txt(sheet, "No run bonus in reserve.", 15.2f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 12f, 22f, 366f, 30f);
+            float x = 12f;
             foreach (string kind in owned)
             {
                 string key = kind;
                 bool on = _bring.Contains(kind);
-                var b = MenuButton(sheet, "bring:" + kind, $"{BonusName(kind)}\nx{p.Bonuses[kind]}  {(on ? "ON" : "off")}", x, 3f, 84f, 44f, 10f, on, () => { if (!_bring.Remove(key)) _bring.Add(key); Render(); });
+                var b = MenuButton(sheet, "bring:" + kind, $"{BonusName(kind)}\nx{p.Bonuses[kind]}  {(on ? "ON" : "off")}", x, 19f, 84f, 40f, 10f, on, () => { if (!_bring.Remove(key)) _bring.Add(key); Render(); });
                 x += 88f;
             }
             bool bonusLife = _bring.Contains(ProfileConstants.ExtraLife) && p.Bonuses[ProfileConstants.ExtraLife] > 0;
             string note = p.Lives > 0 ? (bonusLife ? "One reserve life and one bonus life come with you." : "One reserve life comes with you.")
                 : bonusLife ? "No life in reserve, but the bonus life comes with you." : "No life in reserve: the run starts without one.";
-            Txt(sheet, note, 10.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 8f, 50f, 305f, 16f);
+            Txt(sheet, note, 11.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleLeft, 12f, 65f, 366f, 18f);
         }
 
         /// <summary>Page du titre plus haute que l'écran (814 px CSS) : le contenu défile sous le bandeau.</summary>
@@ -202,7 +206,7 @@ namespace Lullbreakers.Game
             content.anchorMin = new Vector2(0f, 1f);
             content.anchorMax = new Vector2(1f, 1f);
             content.pivot = new Vector2(0.5f, 1f);
-            content.sizeDelta = new Vector2(0f, (PageHeight - TopPx) * K);
+            content.sizeDelta = new Vector2(0f, (PageHeight - TopPx) * K * PageScale);
             content.anchoredPosition = Vector2.zero;
             var scroll = view.gameObject.AddComponent<ScrollRect>();
             scroll.content = content;
@@ -212,7 +216,12 @@ namespace Lullbreakers.Game
             scroll.scrollSensitivity = 60f;
             var back = view.gameObject.AddComponent<Image>();
             back.color = new Color(0f, 0f, 0f, 0f);
-            return content;
+            var page = Ui.Node(content, "Page");
+            page.anchorMin = page.anchorMax = page.pivot = new Vector2(0f, 1f);
+            page.sizeDelta = new Vector2(PageCssWidth * K, (PageHeight - TopPx) * K);
+            page.anchoredPosition = Vector2.zero;
+            page.localScale = new Vector3(PageScale, PageScale, 1f);
+            return page;
         }
 
         private Button MenuButton(Transform root, string name, string text, float x, float y, float w, float h, float px, bool primary, System.Action click)
@@ -259,7 +268,7 @@ namespace Lullbreakers.Game
                 _column.Target = ChampionIndex(id);
                 _column.Goal = _column.Target * PosterColumn.FaceAngle;
             }
-            var stage = Box(root, "Column", 30f, 327f - TopPx, 330f, PosterColumn.FaceH);
+            var stage = Box(root, "Column", 30f, ColumnY - TopPx, 390f, PosterColumn.FaceH);
             var hit = stage.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0f);
             _posters = stage.gameObject.AddComponent<PosterColumn>();
@@ -267,7 +276,7 @@ namespace Lullbreakers.Game
             for (int i = 0; i < n; i++) faces[i] = BuildFace(stage, GameText.Champions[i].Id);
             var flash = Ui.Node(stage, "Flash");
             flash.anchorMin = flash.anchorMax = new Vector2(0.5f, 0.5f);
-            flash.sizeDelta = new Vector2(230f * K, 230f * K);
+            flash.sizeDelta = new Vector2(310f * K, 310f * K);
             flash.anchoredPosition = Vector2.zero;
             var ink = FlashImage(flash, "Ink", FlashSprite(true), Pal.Ink, 1.08f);
             var white = FlashImage(flash, "White", FlashSprite(false), Color.white, 0.8f);
@@ -315,24 +324,25 @@ namespace Lullbreakers.Game
 
         private ColumnFace BuildFace(Transform stage, string id)
         {
-            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH;
+            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH, F = W / 127f;
             var face = new ColumnFace { Id = id };
             var slot = Ui.Node(stage, "Face:" + id);
             slot.anchorMin = slot.anchorMax = new Vector2(0.5f, 0.5f);
             slot.sizeDelta = new Vector2(W * K, H * K);
             face.Slot = slot;
-            Fill(slot, "Border", -1.5f, -1.5f, W + 3f, H + 3f, Pal.Ink);
+            Fill(slot, "Border", -1.5f * F, -1.5f * F, W + 3f * F, H + 3f * F, Pal.Ink);
             var flyer = Box(slot, "Flyer", 0f, 0f, W, H);
             var flyerImg = flyer.gameObject.AddComponent<Image>();
             flyerImg.sprite = Art.Flyer(id);
             flyerImg.color = Color.white;
             flyerImg.raycastTarget = false;
-            var nameBand = Fill(flyer, "FlyerName", 0f, H - 22f, W, 22f, Pal.Ink);
-            Txt(nameBand, Faces[id].Genre.ToUpperInvariant(), 13f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W, 22f);
+            var nameBand = Fill(flyer, "FlyerName", 0f, H - 22f * F, W, 22f * F, Pal.Ink);
+            Txt(nameBand, Faces[id].Genre.ToUpperInvariant(), 13f * F, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W, 22f * F);
             face.FlyerName = nameBand.gameObject;
             face.Left = Half(slot, id, false);
             face.Right = Half(slot, id, true);
-            var cut = Box(slot, "Cutout", (W - 112f) / 2f, (H - 169f) / 2f, 112f, 169f);
+            // Découpe : 112 % de la hauteur de l'affiche, calée en bas et centrée, elle dépasse en haut (.pc-cutout du proto).
+            var cut = Box(slot, "Cutout", -0.1f * W, -0.12f * H, 1.2f * W, 1.12f * H);
             face.Cutout = cut.gameObject.AddComponent<Image>();
             face.Cutout.sprite = Art.Champion(id);
             face.Cutout.preserveAspect = true;
@@ -340,17 +350,17 @@ namespace Lullbreakers.Game
             if (!ProfileRules.IsUnlocked(_profile, id))
             {
                 face.Cutout.color = new Color(0.22f, 0.22f, 0.24f, 1f);
-                var lockBand = Fill(slot, "Locked", 14f, 6f, W - 28f, 22f, Pal.Ink, -2f);
-                Txt(lockBand, "LOCKED", 14f, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W - 28f, 22f);
+                var lockBand = Fill(slot, "Locked", 14f * F, 6f * F, W - 28f * F, 22f * F, Pal.Ink, -2f);
+                Txt(lockBand, "LOCKED", 14f * F, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W - 28f * F, 22f * F);
             }
             var tagRoot = Box(slot, "Tag", 0f, 0f, W, H);
             face.Tag = tagRoot.gameObject.AddComponent<CanvasGroup>();
             face.Tag.alpha = 0f;
             face.Tag.blocksRaycasts = false;
-            var live = Fill(tagRoot, "Live", 18.5f, -3f, 90f, 14f, Cream);
-            Txt(live, "LIVE / NO PERMIT", 7.5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 90f, 14f);
-            var tag = Fill(tagRoot, "NameTag", 2.5f, 148f, 123f, 33f, Pal.Ink, -2f);
-            Txt(tag, Cards.Champions[id].Name.ToUpperInvariant(), 26f, Zine.Marker, Pal.AccentOf(id), TextAnchor.MiddleCenter, 0f, 0f, 123f, 33f);
+            var live = Fill(tagRoot, "Live", 18.5f * F, -3f * F, 90f * F, 14f * F, Cream);
+            Txt(live, "LIVE / NO PERMIT", 7.5f * F, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 90f * F, 14f * F);
+            var tag = Fill(tagRoot, "NameTag", 2.5f * F, 148f * F, 92f * F, 33f * F, Pal.AccentOf(id), -2f);
+            Txt(tag, Cards.Champions[id].Name.ToUpperInvariant(), 26f * F, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 92f * F, 33f * F);
             return face;
         }
 
@@ -360,7 +370,7 @@ namespace Lullbreakers.Game
         /// </summary>
         private RectTransform Half(Transform slot, string id, bool right)
         {
-            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH, SeamX = 0.46f;
+            const float W = PosterColumn.FaceW, H = PosterColumn.FaceH, SeamX = 0.46f, F = W / 127f;
             var half = Ui.Node(slot, right ? "Right" : "Left");
             half.anchorMin = half.anchorMax = new Vector2(0.5f, 0.5f);
             half.sizeDelta = new Vector2(W * K, H * K);
@@ -374,11 +384,11 @@ namespace Lullbreakers.Game
             var clip = content.gameObject.AddComponent<RectMask2D>();
             clip.padding = right ? new Vector4(SeamX * W * K, 0f, 0f, 0f) : new Vector4(0f, 0f, (1f - SeamX) * W * K, 0f);
             var info = Faces[id];
-            Txt(content, "OFFICE OF QUIET / " + info.Notice, 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, 7f, W - 6f, 10f);
-            Fill(content, "Rule", 5f, 19f, W - 10f, 1.5f, Pal.Ink);
-            var slogan = Txt(content, (info.Lines[0] + " " + info.Lines[1]).ToUpperInvariant(), 14f, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 8f, 40f, W - 14f, 100f);
+            Txt(content, "OFFICE OF QUIET / " + info.Notice, 5f * F, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f * F, 7f * F, W - 6f * F, 10f * F);
+            Fill(content, "Rule", 5f * F, 19f * F, W - 10f * F, 1.5f * F, Pal.Ink);
+            var slogan = Txt(content, (info.Lines[0] + " " + info.Lines[1]).ToUpperInvariant(), 14f * F, Ui.Display, Pal.Ink, TextAnchor.UpperLeft, 8f * F, 40f * F, W - 14f * F, 100f * F);
             slogan.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Txt(content, "NOISE IS A CRIME. REPORT IT.", 5f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f, H - 20f, W - 6f, 10f);
+            Txt(content, "NOISE IS A CRIME. REPORT IT.", 5f * F, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 3f * F, H - 20f * F, W - 6f * F, 10f * F);
             return half;
         }
     }
