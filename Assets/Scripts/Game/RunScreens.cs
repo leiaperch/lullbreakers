@@ -621,6 +621,7 @@ namespace Lullbreakers.Game
                 case OverlaySettings: SettingsOverlay(); break;
                 case OverlayPiles: PilesOverlay(); break;
                 case OverlayAbandon: AbandonOverlay(); break;
+                case OverlayKeep: KeepOverlay(); break;
                 case OverlayPreview: PreviewOverlay(); break;
                 case OverlayCut: PickerOverlay("Cut which card?", UniqueDeck(), id => Act(() => _s.Cut(id))); break;
                 case OverlayRehearse: PickerOverlay("Remove which card?", _s.Run.Deck.Select(c => (c.Uid, c.Name)).ToList(), uid => Act(() => RehearseWithHock(uid))); break;

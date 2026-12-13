@@ -249,7 +249,7 @@ namespace Lullbreakers.Game
 
         private void Persist()
         {
-            if (_s == null || _store == null) return;
+            if (_s == null || _store == null || _fight != null) return;
             if (_s.Run.Stage == MapStage.End)
             {
                 _store.Clear();
@@ -280,12 +280,6 @@ namespace Lullbreakers.Game
             _overlayKind = null;
             Persist();
             Render();
-        }
-
-        private void StartPractice(string champion)
-        {
-            StartRun(champion);
-            Act(() => _s.StartPractice());
         }
 
         private void ContinueRun()
@@ -323,7 +317,10 @@ namespace Lullbreakers.Game
         public void SettleForTest() => Persist();
 
         /// <summary>Pour les tests et les captures : ouvre l'écran de sélection sur ce champion, sans animation.</summary>
-        public void SelectForTest(string champion)
+        public void SelectForTest(string champion) => ShowSelect(champion);
+
+        /// <summary>Ouvre l'écran de sélection sur ce champion, sans animation d'entrée.</summary>
+        private void ShowSelect(string champion)
         {
             _champion = champion;
             _view = View.Menu;
@@ -420,6 +417,7 @@ namespace Lullbreakers.Game
         private string StageText()
         {
             if (_view != View.Run || _s == null) return "";
+            if (_fight != null) return "Practice";
             var run = _s.Run;
             if (run.Story) return run.Stage == MapStage.End ? "" : "Story";
             if (run.Challenge && run.Stage != MapStage.End) return ChallengeRules.Names[run.Champion];
@@ -489,7 +487,7 @@ namespace Lullbreakers.Game
             replayText.font = Ui.Font;
             replayText.fontStyle = FontStyle.Normal;
             replayText.color = Pal.Ink;
-            var practice = Ui.Button(col, "practice", $"Practice fight with {Cards.Champions[_champion].Name}", () => StartPractice(_champion), size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
+            var practice = Ui.Button(col, "practice", $"Practice fight with {Cards.Champions[_champion].Name}", () => StartGuided(_champion), size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
             Ui.Size(practice, flexW: 0f);
             var practiceText = practice.GetComponentInChildren<Text>();
             practiceText.font = Ui.Font;

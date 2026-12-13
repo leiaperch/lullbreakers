@@ -545,6 +545,7 @@ namespace Lullbreakers.Game
             Ui.IconOn(b, Art.Icon("cassette"));
             b.interactable = can;
             if (!can) b.GetComponentInChildren<Text>().color = Disabled;
+            if (Guides.Has(id)) Ui.Button(box, "try-" + id, Guides.TryLabel, () => StartGuided(id), size: 22, height: 76f);
         }
     }
 }

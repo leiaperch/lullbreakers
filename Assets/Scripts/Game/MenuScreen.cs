@@ -70,7 +70,11 @@ namespace Lullbreakers.Game
             return lines[_column.LastLine.TryGetValue(id, out int i) ? i % lines.Length : 1];
         }
 
-        private void OnColumnMove(int index) => VoicePlayer.StopMenu();
+        private void OnColumnMove(int index)
+        {
+            _note = null;
+            VoicePlayer.StopMenu();
+        }
 
         private void OnColumnArrive(int index)
         {
@@ -103,6 +107,8 @@ namespace Lullbreakers.Game
 
         private void BuildMenu()
         {
+            string shown = GameText.Champions[ChampionIndex(_champion)].Id;
+            _menuExtra = !ProfileRules.IsUnlocked(_profile, shown) && Guides.Has(shown) ? TryExtra : 0f;
             var root = MenuScroller(_content);
             const float Y = 66f - TopPx;
             var sheet = Sheet(root, "Sheet", 14f, Y, 422f, PageHeight - 66f - 24f, Cream, 0f, true, false, 4f, 5);
@@ -143,15 +149,21 @@ namespace Lullbreakers.Game
             rt.offsetMax = new Vector2(0f, -10f * K);
             var mech = Txt(action.transform, locked ? LockedHint(info.Id) : face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 16f, 36f, 346f, 32f);
             mech.horizontalOverflow = HorizontalWrapMode.Wrap;
-            MenuButton(root, "hub", "Back to the hideout", 30f, 993f - TopPx, 194f, 44f, 14.4f, false, ToHub);
-            if (saved) MenuButton(root, "continue", "Continue run", 230f, 993f - TopPx, 190f, 44f, 14.4f, true, ContinueRun);
-            Txt(root, $"Runs {_store.Runs}   Wins {_store.Wins}", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 30f, 1043f - TopPx, 390f, 16f);
+            if (_menuExtra > 0f) MenuButton(root, "try-fight", Guides.TryLabel, 36f, 947f - TopPx, 378f, 44f, 14.4f, false, () => StartGuided(info.Id));
+            else if (_note != null) Txt(root, _note, 13f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 30f, 947f - TopPx, 390f, 40f).horizontalOverflow = HorizontalWrapMode.Wrap;
+            MenuButton(root, "hub", "Back to the hideout", 30f, 993f + _menuExtra - TopPx, 194f, 44f, 14.4f, false, ToHub);
+            if (saved) MenuButton(root, "continue", "Continue run", 230f, 993f + _menuExtra - TopPx, 190f, 44f, 14.4f, true, ContinueRun);
+            Txt(root, $"Runs {_store.Runs}   Wins {_store.Wins}", 11f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 30f, 1043f + _menuExtra - TopPx, 390f, 16f);
         }
 
         /// <summary>Écran Play du proto à 450 px de large (colonne de 390 px) : la page est posée en pixels CSS puis réduite à la largeur du canevas.</summary>
         private const float PageCssWidth = 450f;
         private const float PageScale = 390f / PageCssWidth;
-        private const float PageHeight = 1091f;
+        private const float PageBaseHeight = 1091f;
+        /// <summary>Hauteur prise par « Try a fight » sous le bouton d'un champion verrouillé : 44 px et 10 px d'air.</summary>
+        private const float TryExtra = 54f;
+        private float _menuExtra;
+        private float PageHeight => PageBaseHeight + _menuExtra;
         private const float PanelY = 379f;
         private const float ColumnY = 449.5f;
         private const float ArrowSize = 44f;
@@ -224,7 +236,7 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Page du titre plus haute que l'écran (814 px CSS) : le contenu défile sous le bandeau.</summary>
-        private static RectTransform MenuScroller(Transform parent)
+        private RectTransform MenuScroller(Transform parent)
         {
             var view = Ui.Node(parent, "MenuView");
             Ui.Stretch(view);

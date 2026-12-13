@@ -647,14 +647,18 @@ namespace Lullbreakers.Game.Tests
             Assert.IsTrue(Click("practice"));
             Assert.AreEqual("combat", _app.ScreenName);
             Assert.IsTrue(_app.Session.Run.Practice);
-            for (int guard = 0; guard < 400 && _app.ScreenName != "end"; guard++)
+            for (int guard = 0; guard < 400 && _app.Session.Run.Combat.Result == null; guard++)
             {
                 var cards = Buttons("card:");
                 if (cards.Count > 0) { string card = cards[0].name; Click(card); Click(card); }
-                if (_app.ScreenName == "combat") Click("end");
+                if (_app.Session.Run.Combat.Result == null) Click("end");
             }
-            Assert.AreEqual("end", _app.ScreenName);
+            Assert.IsNotNull(_app.Session.Run.Combat.Result);
+            Assert.AreEqual("combat", _app.ScreenName, "le combat guidé reste à l'écran avec son mot de fin");
+            Assert.IsTrue(Click("guide-skip"));
+            Assert.AreEqual("menu", _app.ScreenName);
             Assert.AreEqual(0, store.Runs);
+            Assert.IsEmpty(store.Load() ?? "");
         }
     }
 }

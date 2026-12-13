@@ -126,11 +126,14 @@ namespace Lullbreakers.Game
             var dismissImage = dismiss.gameObject.AddComponent<Image>();
             dismissImage.color = new Color(0f, 0f, 0f, 0f);
             dismiss.gameObject.AddComponent<Button>().onClick.AddListener(LowerCard);
-            var menu = Fill(root, "menu", 193f, 8f - TopPx, 98f, 28f, new Color(0f, 0f, 0f, 0f));
-            menu.GetComponent<Image>().raycastTarget = true;
-            var menuButton = menu.gameObject.AddComponent<Button>();
-            menuButton.targetGraphic = menu.GetComponent<Image>();
-            menuButton.onClick.AddListener(() => OpenOverlay("abandon"));
+            if (_fight == null)
+            {
+                var menu = Fill(root, "menu", 193f, 8f - TopPx, 98f, 28f, new Color(0f, 0f, 0f, 0f));
+                menu.GetComponent<Image>().raycastTarget = true;
+                var menuButton = menu.gameObject.AddComponent<Button>();
+                menuButton.targetGraphic = menu.GetComponent<Image>();
+                menuButton.onClick.AddListener(() => OpenOverlay("abandon"));
+            }
             _enemiesLayer = Layer(root, "Enemies");
             BuildEnemies(_enemiesLayer, snap);
             var stageArea = Layer(root, "StageArea");
@@ -146,6 +149,7 @@ namespace Lullbreakers.Game
             BuildBubble(_bubbleLayer, snap);
             if (snap.State == ChoosingState) BuildChoice(snap.Choice);
             ShowShuffle(root, snap);
+            if (_fight != null) BuildGuide(root, snap);
         }
 
         /// <summary>Descente de la scène (Rasp, ampli, planches) : l'affiche d'ennemi, devenue plus haute, prend la place gagnée sur le journal.</summary>
