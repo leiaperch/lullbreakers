@@ -34,6 +34,7 @@ namespace Lullbreakers.Game
         private readonly List<string> _actions = new List<string>();
         private readonly List<string> _log = new List<string>();
         private bool _replaying;
+        private GuideFlow _guide;
 
         public GameSession(uint seed, string champion, int? startVoice = null, RunLoadout loadout = null, bool story = false, bool storyCard = false, bool challenge = false, bool challenge2 = false)
         {
@@ -52,6 +53,8 @@ namespace Lullbreakers.Game
         public event Action<GameEvent> Heard;
 
         public MapRun Run => _run;
+        /// <summary>Le fil du combat guidé en cours, ou null. Un combat guidé n'est ni rejoué ni sauvegardé.</summary>
+        public GuideFlow Guide => _guide;
         public uint Seed => _seed;
         public string Champion => _champion;
         public bool Story => _story;
@@ -164,13 +167,14 @@ namespace Lullbreakers.Game
 
         private void SettleCombat()
         {
-            if (_run.Stage == MapStage.Combat && _run.Combat.Result != null) _run.FinishCombat();
+            if (_run.Stage == MapStage.Combat && _run.Combat.Result != null && !_run.Guided) _run.FinishCombat();
         }
 
         private void Say(IEnumerable<GameEvent> events)
         {
             if (_replaying) return;
             var list = events as IList<GameEvent> ?? events.ToList();
+            if (_guide != null && _run.Stage == MapStage.Combat) _guide.Feed(list, _run.Combat.Snapshot().Turn);
             foreach (var e in list) Heard?.Invoke(e);
             foreach (var e in list.Where(e => !string.IsNullOrEmpty(e.Text)))
             {
@@ -184,6 +188,16 @@ namespace Lullbreakers.Game
             bool ok = Done(_run.StartPractice(), "practice");
             if (ok && _run.Stage == MapStage.Combat) Say(_run.Combat.OpeningEvents);
             return ok;
+        }
+
+        /// <summary>Lance le combat guidé du champion, avec son script ; faux si le champion n'en a pas.</summary>
+        public bool StartGuided()
+        {
+            var script = Guides.Of(_champion);
+            if (script == null || !_run.StartGuidedPractice(script)) return false;
+            _guide = new GuideFlow(script.Steps);
+            Say(_run.Combat.OpeningEvents);
+            return true;
         }
 
         public bool ChooseDoor(int index)

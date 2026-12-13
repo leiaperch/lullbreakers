@@ -165,6 +165,8 @@ namespace Lullbreakers.Engine
 
         /// <summary>Combat d'entraînement : le premier combat ordinaire, puis la partie s'arrête sans récompense (résultat « practice » ou « defeat »).</summary>
         public bool Practice { get; private set; }
+        /// <summary>Le combat d'essai suit un script (<see cref="Guides"/>) : sa fin n'est pas réglée toute seule.</summary>
+        public bool Guided { get; private set; }
 
         public bool StartPractice()
         {
@@ -173,6 +175,26 @@ namespace Lullbreakers.Engine
             if (door < 0) return false;
             Practice = true;
             return ChooseDoor(door);
+        }
+
+        /// <summary>Le combat d'essai guidé d'un champion : pioche fixe, un Recrue de patrouille, rien n'est compté ; <see cref="FinishCombat"/> ne s'en sert pas.</summary>
+        public bool StartGuidedPractice(Guide guide)
+        {
+            if (guide == null || _stage != MapStage.Crossroad || _combats > 0 || _path.Count > 0) return false;
+            Practice = true;
+            Guided = true;
+            _combat = new Combat(new CombatOptions
+            {
+                Rng = new Rng(Guides.PracticeSeed),
+                Champion = _champion.Id,
+                Deck = guide.Deck.Select(id => new DeckCard(id)).ToList(),
+                Enemies = new[] { new EnemySpec(Guides.PracticeEnemy, guide.EnemyVoice) },
+                Voice = _voice,
+                MaxVoice = _maxVoice,
+                ShuffleDeck = false,
+            });
+            _stage = MapStage.Combat;
+            return true;
         }
 
         public bool ChooseDoor(int index)
