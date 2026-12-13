@@ -47,3 +47,9 @@ node_modules/
 # Version du build (écrite par BuildApk)
 /Assets/Resources/BuildInfo.txt
 /Assets/Resources/BuildInfo.txt.meta
+
+# Signature et identifiants de sortie (écrits par BuildApk.BuildRelease)
+*.keystore
+*.jks
+/Assets/Resources/AdMobUnit.txt
+/Assets/Resources/AdMobUnit.txt.meta

@@ -422,6 +422,8 @@ namespace Lullbreakers.Game.Tests
                 _app.OpenSettings();
                 Named("privacy").onClick.Invoke();
                 Assert.AreEqual(1, consent.PrivacyCalls);
+                Assert.IsNotNull(Named("privacy-policy"), "Le lien vers la politique de confidentialité manque.");
+                Assert.AreEqual("https://lullbreaker.com/legal/#app", GameApp.PrivacyPolicyUrl);
                 Named("restore").onClick.Invoke();
                 Assert.AreEqual(1, purchases.Restores);
                 _app.ShowDebugMenuForTest();

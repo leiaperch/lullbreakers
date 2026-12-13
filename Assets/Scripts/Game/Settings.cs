@@ -62,6 +62,9 @@ namespace Lullbreakers.Game
         /// <summary>Test seulement : montre le menu de test comme en build de développement.</summary>
         public void ShowDebugMenuForTest() => _debugMenuForTest = true;
 
+        /// <summary>Page de la politique de confidentialité de l'application.</summary>
+        public const string PrivacyPolicyUrl = "https://lullbreaker.com/legal/#app";
+
         private void SettingsOverlay()
         {
             var window = Window("Settings");
@@ -84,6 +87,7 @@ namespace Lullbreakers.Game
             ToggleRow(list, "vibration", "Vibration", _store.Vibration, () => { _store.Vibration = !_store.Vibration; Levels.Vibration = _store.Vibration; });
             ToggleRow(list, "reduce-motion", "Reduce animations", _store.ReduceMotion, () => { _store.ReduceMotion = !_store.ReduceMotion; Levels.ReduceMotion = _store.ReduceMotion; });
             ActionButton(list, "privacy", "Privacy options", () => GameServices.Consent.ShowPrivacyOptions(error => Note(error ?? "Privacy choices saved.")));
+            ActionButton(list, "privacy-policy", "Privacy policy", () => Application.OpenURL(PrivacyPolicyUrl));
             ActionButton(list, "restore", "Restore purchases", () => GameServices.Purchases.Restore((count, error) => Note(error ?? (count == 0 ? "No purchase to restore." : $"{count} purchase(s) restored."))));
             EraseRows(list);
             if (DebugMenuVisible) DebugRows(list);

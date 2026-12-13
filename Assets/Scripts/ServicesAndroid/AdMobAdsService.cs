@@ -4,7 +4,7 @@ using Lullbreakers.Game;
 
 namespace Lullbreakers.Services.Android
 {
-    /// <summary>Pub récompensée AdMob, avec les identifiants de test.</summary>
+    /// <summary>Pub récompensée AdMob : identifiants de test, sauf dans le build de sortie.</summary>
     public sealed class AdMobAdsService : IAdsService
     {
         private RewardedAd _ad;
@@ -27,7 +27,7 @@ namespace Lullbreakers.Services.Android
             if (!IsInitialized) { done?.Invoke(false); return; }
             _ad?.Destroy();
             _ad = null;
-            RewardedAd.Load(AdMobIds.TestRewardedUnitId, new AdRequest(), (ad, error) =>
+            RewardedAd.Load(AdMobIds.RewardedUnitId, new AdRequest(), (ad, error) =>
             {
                 if (error != null || ad == null) { done?.Invoke(false); return; }
                 _ad = ad;

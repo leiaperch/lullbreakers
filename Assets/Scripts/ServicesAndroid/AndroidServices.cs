@@ -15,12 +15,25 @@ namespace Lullbreakers.Services.Android
         }
     }
 
-    /// <summary>Identifiants de TEST officiels de Google (exemples publics) : à remplacer par ceux d'AdMob avant toute publication.</summary>
+    /// <summary>Identifiants de TEST officiels de Google (exemples publics) pour les builds de test ; le build de sortie embarque ceux du compte AdMob.</summary>
     public static class AdMobIds
     {
         /// <summary>ID d'application de test, aussi écrit dans GoogleMobileAdsSettings par BuildApk.</summary>
         public const string TestAppId = "ca-app-pub-3940256099942544~3347511713";
         /// <summary>Bloc de pub récompensée de test.</summary>
         public const string TestRewardedUnitId = "ca-app-pub-3940256099942544/5224354917";
+
+        private const string UnitResource = "AdMobUnit";
+
+        /// <summary>Bloc de production lu dans Resources/AdMobUnit.txt, que seul le build de sortie écrit ; sinon, et en build de développement, le bloc de test.</summary>
+        public static string RewardedUnitId
+        {
+            get
+            {
+                var file = Resources.Load<TextAsset>(UnitResource);
+                bool real = file != null && !string.IsNullOrWhiteSpace(file.text) && !Debug.isDebugBuild;
+                return real ? file.text.Trim() : TestRewardedUnitId;
+            }
+        }
     }
 }
