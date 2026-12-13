@@ -392,6 +392,9 @@ namespace Lullbreakers.Game
             return rt;
         }
 
+        /// <summary>Hauteur d'une tuile en corps de police : <c>line-height: 1</c> plus le padding haut et la bordure du <c>.rz</c> du proto.</summary>
+        private const float RansomTileHeight = 1.07f;
+
         /// <summary>Mot en lettres découpées : chaque lettre sur sa tuile de papier ou d'encre, un peu de travers.</summary>
         private static readonly Dictionary<(int size, char ch), Vector2> LetterSizes = new Dictionary<(int, char), Vector2>();
 
@@ -429,15 +432,16 @@ namespace Lullbreakers.Game
                 img.raycastTarget = false;
                 var letter = Label(tile, ch.ToString(), size, fill == Pal.Ink ? Pal.Paper : Pal.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                 letter.horizontalOverflow = HorizontalWrapMode.Overflow;
+                letter.verticalOverflow = VerticalWrapMode.Overflow;
                 if (!LetterSizes.TryGetValue((size, ch), out var inner)) LetterSizes[(size, ch)] = inner = new Vector2(letter.preferredWidth, letter.preferredHeight);
-                float w = inner.x + 2f * (pad + 2), h = inner.y + 2f * pad;
+                float w = inner.x + 2f * (pad + 2), h = size * RansomTileHeight;
                 tile.anchorMin = tile.anchorMax = new Vector2(0f, 0.5f);
                 tile.sizeDelta = new Vector2(w, h);
                 tile.anchoredPosition = new Vector2(x + w / 2f, 0f);
                 tile.localRotation = Quaternion.Euler(0f, 0f, Zine.Tilt(n));
                 Stretch(letter.rectTransform);
-                letter.rectTransform.offsetMin = new Vector2(pad + 2, pad);
-                letter.rectTransform.offsetMax = new Vector2(-(pad + 2), -pad);
+                letter.rectTransform.offsetMin = new Vector2(pad + 2, 0f);
+                letter.rectTransform.offsetMax = new Vector2(-(pad + 2), 0f);
                 x += w;
                 height = Mathf.Max(height, h);
                 n++;

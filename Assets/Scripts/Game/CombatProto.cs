@@ -263,8 +263,24 @@ namespace Lullbreakers.Game
 
         // ---- ennemis ---------------------------------------------------------
 
+        private Combat _slamCombat;
+        private int _slamTurn;
+        private bool _slamNow;
+
+        /// <summary>Le tampon rouge de l'intention retombe au début de chaque tour du joueur (`is-slam` du proto, une seule fois par tour).</summary>
+        private bool TakeSlam(Snapshot snap)
+        {
+            var combat = _s.Run.Combat;
+            if (snap.State != "player" && snap.State != ChoosingState) return false;
+            if (_slamCombat == combat && _slamTurn == snap.Turn) return false;
+            _slamCombat = combat;
+            _slamTurn = snap.Turn;
+            return !Motion.Reduced;
+        }
+
         private void BuildEnemies(Transform root, Snapshot snap)
         {
+            _slamNow = TakeSlam(snap);
             int n = snap.Enemies.Count;
             float col = n == 1 ? 168f : n == 2 ? 168f : 111f;
             float step = n == 1 ? 0f : n == 2 ? 182f : 121f;
@@ -318,6 +334,14 @@ namespace Lullbreakers.Game
                 var stamp = Fill(poster, "Intent", 12f, EnemyInset + bandH + 2f, w - 22f, stampH, new Color(Cream.r, Cream.g, Cream.b, 0.9f), -2.5f);
                 Ink(stamp.gameObject, 2f, 0f);
                 stamp.GetComponent<Outline>().effectColor = RedInk;
+                if (_slamNow)
+                {
+                    var slam = stamp.gameObject.AddComponent<Stamp>();
+                    slam.FromScale = 2.2f;
+                    slam.UnderScale = 0.94f;
+                    slam.Landing = 0.7f;
+                    slam.Seconds = 0.3f;
+                }
                 var t = Txt(stamp, e.Intent.Text.ToUpperInvariant(), three ? 11.4f : 15.2f, Ui.Display, RedInk, TextAnchor.MiddleCenter, 4f, 0f, w - 30f, stampH);
                 t.horizontalOverflow = HorizontalWrapMode.Wrap;
             }

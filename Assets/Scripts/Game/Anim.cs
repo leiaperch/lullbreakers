@@ -167,10 +167,14 @@ namespace Lullbreakers.Game
         }
     }
 
-    /// <summary>Tampon : l'élément arrive grossi et opaque à zéro, retombe un peu sous sa taille puis se pose (`@keyframes stamp`, 0,35 s, ease-in).</summary>
+    /// <summary>Tampon : l'élément arrive grossi et opaque à zéro, retombe un peu sous sa taille puis se pose (`@keyframes stamp`, 0,35 s, ease-in ; `slam` : 2,2 → 0,94 à 70 %, 0,3 s).</summary>
     public sealed class Stamp : MonoBehaviour
     {
         public float Delay;
+        public float FromScale = 2.4f;
+        public float UnderScale = 0.93f;
+        public float Landing = 0.65f;
+        public float Seconds = 0.35f;
         private CanvasGroup _group;
         private float _t;
 
@@ -192,13 +196,13 @@ namespace Lullbreakers.Game
         public void Scrub(float t)
         {
             Init();
-            Apply(Mathf.Clamp01((t - Delay) / 0.35f));
+            Apply(Mathf.Clamp01((t - Delay) / Seconds));
         }
 
         private void Update()
         {
             _t += Time.unscaledDeltaTime;
-            float k = Mathf.Clamp01((_t - Delay) / 0.35f);
+            float k = Mathf.Clamp01((_t - Delay) / Seconds);
             Apply(k);
             if (k >= 1f) { transform.localScale = Vector3.one; _group.alpha = 1f; Destroy(this); }
         }
@@ -206,8 +210,8 @@ namespace Lullbreakers.Game
         private void Apply(float k)
         {
             float scale, alpha;
-            if (k < 0.65f) { float e = Motion.EaseIn(k / 0.65f); scale = Mathf.Lerp(2.4f, 0.93f, e); alpha = e; }
-            else { float e = Motion.EaseIn((k - 0.65f) / 0.35f); scale = Mathf.Lerp(0.93f, 1f, e); alpha = 1f; }
+            if (k < Landing) { float e = Motion.EaseIn(k / Landing); scale = Mathf.Lerp(FromScale, UnderScale, e); alpha = e; }
+            else { float e = Motion.EaseIn((k - Landing) / (1f - Landing)); scale = Mathf.Lerp(UnderScale, 1f, e); alpha = 1f; }
             transform.localScale = Vector3.one * scale;
             _group.alpha = alpha;
         }

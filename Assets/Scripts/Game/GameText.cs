@@ -95,12 +95,11 @@ namespace Lullbreakers.Game
             }
         }
 
-        public const string HowToPlay =
-            "Each run crosses three districts: five crossroads, a campfire, then a boss.\n\n" +
-            "At a crossroad you pick one of two or three doors. A door shows its place and its reward, nothing about what follows.\n\n" +
-            "In a fight you get 4 Beats each turn. Every card costs Beats. Spend all 4 for a Full Bar: you draw one more card next turn.\n\n" +
-            "Above each enemy is what it will do when you end your turn. Brace soaks up damage and resets every turn.\n\n" +
-            "Attacks need a target: tap the card, then the enemy. If you run out of Voice, the run is over.\n\n" +
-            "Between fights you win cards, allies, Voice and gold. Gold pays for cards at the Fence and for a full rest at the campfire.";
+        /// <summary>Les deux règles de la fenêtre « How to play » du proto (<c>RULES</c>, screens.js).</summary>
+        public static readonly string[] Rules =
+        {
+            "Each turn gives 4 Beats. Spend all of them for a Full Bar.",
+            "Each turn is recorded as a bar. At the end, play your track.",
+        };
     }
 }

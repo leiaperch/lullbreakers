@@ -465,42 +465,72 @@ namespace Lullbreakers.Game
             var dim = Ui.Block(_content, "Dim", new Color(0f, 0f, 0f, 0.6f));
             Ui.Stretch(dim.rectTransform);
             dim.raycastTarget = true;
-            var dlg = Box(_content, "Dialog", 16f, 120f - TopPx, 359f, 420f);
+            var dlg = Box(_content, "Dialog", 16f, (ViewportH - HelpDialogH) / 2f - TopPx, 359f, HelpDialogH);
             var bg = dlg.gameObject.AddComponent<Image>();
             bg.color = Cream;
             Ink(dlg.gameObject, 2.4f, 0f);
             var drop = dlg.gameObject.AddComponent<Shadow>();
             drop.effectColor = Pal.Accent;
             drop.effectDistance = new Vector2(6f * K, -6f * K);
-            var col = Ui.Column(dlg, "Col", 14f, Mathf.RoundToInt(20f * K));
+            var col = Ui.Column(dlg, "Col", HelpGap * K, Mathf.RoundToInt(20f * K));
             Ui.Stretch(col);
             var head = Ui.Label(col, "How to play", Mathf.RoundToInt(32f * K / 1.12f), Pal.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Ui.Size(head, h: 32f * K, flexH: 0f);
-            var build = Ui.Label(col, BuildLabel, Mathf.RoundToInt(12f * K), Pal.Ink, TextAnchor.MiddleLeft);
-            Ui.Size(build, h: 16f * K, flexH: 0f);
-            var scroll = Ui.Scroll(col, "HelpScroll", true);
-            Ui.Size(scroll.parent.parent, flexH: 1f);
-            Ui.Label(scroll, GameText.HowToPlay, Mathf.RoundToInt(16.8f * K), Pal.Ink);
-            var replay = Ui.Button(col, "replay-intro", "Replay intro", OpenIntro, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
-            Ui.Size(replay, flexW: 0f);
-            var replayText = replay.GetComponentInChildren<Text>();
-            replayText.font = Ui.Font;
-            replayText.fontStyle = FontStyle.Normal;
-            replayText.color = Pal.Ink;
-            var practice = Ui.Button(col, "practice", $"Practice fight with {Cards.Champions[_champion].Name}", () => StartGuided(_champion), size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
-            Ui.Size(practice, flexW: 0f);
-            var practiceText = practice.GetComponentInChildren<Text>();
-            practiceText.font = Ui.Font;
-            practiceText.fontStyle = FontStyle.Normal;
-            practiceText.color = Pal.Ink;
-            var got = Ui.Button(col, "back", "Got it", () => { _view = _helpFrom; Render(); }, primary: true, size: Mathf.RoundToInt(16.8f * K), height: 44f * K);
-            Ui.Size(got, w: 84f * K, flexW: 0f);
-            var text = got.GetComponentInChildren<Text>();
+            Ui.Size(head, h: HelpHeadH * K, flexH: 0f);
+            for (int i = 0; i < GameText.Rules.Length; i++)
+            {
+                string rule = GameText.Rules[i];
+                float lines = Mathf.Ceil(rule.Length / HelpCharsPerLine);
+                float height = lines * HelpTextPx * HelpLineHeight + (i == GameText.Rules.Length - 1 ? HelpListMargin : 0f);
+                var item = Ui.Node(col, "rule");
+                Ui.Size(item, h: height * K, flexH: 0f);
+                var bullet = Ui.Label(item, "\u2022", Mathf.RoundToInt(HelpTextPx * K), Pal.Ink, TextAnchor.UpperLeft);
+                bullet.rectTransform.anchorMin = new Vector2(0f, 1f);
+                bullet.rectTransform.anchorMax = new Vector2(0f, 1f);
+                bullet.rectTransform.pivot = new Vector2(0f, 1f);
+                bullet.rectTransform.sizeDelta = new Vector2(HelpIndent * K, lines * HelpTextPx * HelpLineHeight * K);
+                var text = Ui.Label(item, rule, Mathf.RoundToInt(HelpTextPx * K), Pal.Ink, TextAnchor.UpperLeft);
+                Ui.Stretch(text.rectTransform);
+                text.rectTransform.offsetMin = new Vector2(HelpIndent * K, 0f);
+            }
+            HelpButton(col, "back", "Got it", () => { _view = _helpFrom; Render(); }, 84f, true);
+            string practiceText = $"Practice fight with {Cards.Champions[_champion].Name}";
+            HelpButton(col, "practice", practiceText, () => StartGuided(_champion), Mathf.Min(317f, 24f + HelpCharPx * practiceText.Length), false);
+            HelpButton(col, "replay-intro", "Replay intro", OpenIntro, 24f + HelpCharPx * "Replay intro".Length, false);
+        }
+
+        // Cotes de .rules-dialog du proto à 390 px : boîte 359 x 301 (+ 53 pour « Replay intro »), titre 32, puce hors texte (19), liste à 1,4 de interligne, boutons de 44.
+        private const float ViewportH = 693f;
+        private const float HelpDialogH = 351f;
+        private const float HelpTextPx = 16.8f;
+        private const float HelpLineHeight = 1.4f;
+        private const float HelpCharsPerLine = 36f;
+        private const float HelpCharPx = 9.6f;
+        private const float HelpHeadH = 37f;
+        private const float HelpGap = 8f;
+        private const float HelpIndent = 19.2f;
+        private const float HelpListMargin = 8f;
+        private const float HelpButtonH = 44f;
+
+        /// <summary>Bouton de la fenêtre d'aide : largeur de son texte, aligné à gauche comme les boutons de <c>.rules-dialog .row</c> du proto.</summary>
+        private Button HelpButton(Transform parent, string name, string label, Action click, float widthPx, bool primary)
+        {
+            var holder = Ui.Node(parent, name + "-row");
+            Ui.Size(holder, h: HelpButtonH * K, flexH: 0f);
+            var button = Ui.Button(holder, name, label, click, primary: primary, size: Mathf.RoundToInt(HelpTextPx * K), height: HelpButtonH * K);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.sizeDelta = new Vector2(widthPx * K, 0f);
+            var text = button.GetComponentInChildren<Text>();
             text.font = Ui.Font;
             text.fontStyle = FontStyle.Normal;
-            text.fontSize = Mathf.RoundToInt(16.8f * K);
-            text.text = "Got it";
-            text.color = Color.white;
+            text.fontSize = Mathf.RoundToInt(HelpTextPx * K);
+            text.text = label;
+            text.color = primary ? Color.white : Pal.Ink;
+            return button;
         }
     }
 }

@@ -455,6 +455,35 @@ namespace Lullbreakers.EditorTools
         }
 
         /// <summary>Silt : sélecteur verrouillé, combat d'essai guidé, panneau Sludge et pastilles d'ennemis (silt-*.png).</summary>
+        /// <summary>Écrans à comparer au proto à 450 x 800 : sélection, aide, réglages, combat (cmp-*.png), intro passée, carrousel posé.</summary>
+        public static void CaptureCompare()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore { IntroSeen = true });
+            try
+            {
+                Click(app, "champion:rasp");
+                var column = app.Content.GetComponentsInChildren<PosterColumn>(true).FirstOrDefault();
+                column?.Scrub(1f);
+                Write(app, "cmp-menu");
+                if (Click(app, "help"))
+                {
+                    Write(app, "cmp-help");
+                    if (Click(app, "practice")) { Write(app, "cmp-practice"); }
+                }
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
         public static void CaptureSilt()
         {
             Directory.CreateDirectory(OutDir);
