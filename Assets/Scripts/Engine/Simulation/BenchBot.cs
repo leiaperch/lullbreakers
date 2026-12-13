@@ -14,6 +14,8 @@ namespace Lullbreakers.Engine.Simulation
         public int Crack;
         public int Mute;
         public double Attack;
+        /// <summary>Sludge de l'ennemi (Silt) ; fractionnaire pour la part d'un tirage au hasard.</summary>
+        public double Sludge;
         public string IntentKind;
         public string IntentText;
 
@@ -182,7 +184,7 @@ namespace Lullbreakers.Engine.Simulation
     }
 
     /// <summary>
-    /// Le bot de Fray, Tarry, Crank et Pager (port de makeRecorderBot dans simBots.js) : chaque carte jouable est notée en
+    /// Le bot de Fray, Tarry, Crank, Pager et Silt (port de makeRecorderBot dans simBots.js) : chaque carte jouable est notée en
     /// lançant son `Play` sur des verbes qui enregistrent ce qu'elle ferait, de sorte que le bot lit les chiffres du moteur.
     /// </summary>
     public sealed class BenchBot : IChampionBot
@@ -230,6 +232,7 @@ namespace Lullbreakers.Engine.Simulation
             var enemies = snap.Enemies.Select(e => new SimEnemy
             {
                 Uid = e.Uid, Voice = e.Voice, Brace = e.Brace, Crack = e.Crack, Mute = e.Mute, Attack = AttackOf(e),
+                Sludge = e.Extras != null && e.Extras.TryGetValue("sludge", out object sludge) ? Convert.ToDouble(sludge) : 0,
                 IntentKind = e.Intent.Kind, IntentText = e.Intent.Text,
             }).ToList();
             double incoming = enemies.Sum(e => e.Attack);
@@ -320,6 +323,7 @@ namespace Lullbreakers.Engine.Simulation
                 case "tarry": return new BenchBot(new TarryPlugin());
                 case "crank": return new BenchBot(new CrankPlugin());
                 case "pager": return new BenchBot(new PagerPlugin());
+                case "silt": return new BenchBot(new SiltPlugin());
                 default: return null;
             }
         }

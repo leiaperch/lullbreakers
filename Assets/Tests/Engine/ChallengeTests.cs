@@ -105,7 +105,7 @@ namespace Lullbreakers.Engine.Tests
                 Assert.IsNotEmpty(ChallengeRules.Texts[id], id);
                 Assert.IsNotEmpty(ChallengeRules.Hooks[id], id);
             }
-            Assert.AreEqual(10, ChallengeRules.Names.Count);
+            Assert.AreEqual(11, ChallengeRules.Names.Count);
         }
 
         [Test]

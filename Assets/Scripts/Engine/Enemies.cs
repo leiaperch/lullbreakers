@@ -41,6 +41,9 @@ namespace Lullbreakers.Engine
         {
             return new Intent { Kind = kind, Amount = amount, Times = times, Brace = brace, To = to, All = all };
         }
+
+        /// <summary>Une copie de cette intention avec un autre montant.</summary>
+        public Intent WithAmount(int amount) => new Intent { Kind = Kind, Amount = amount, Times = Times, Brace = Brace, To = To, All = All, Ally = Ally, Also = Also };
     }
 
     /// <summary>Définition d'un ennemi : la boucle `Loop` se répète dans l'ordre.</summary>
@@ -276,7 +279,7 @@ namespace Lullbreakers.Engine
             ("rasp", "soundEngineer", "The Sound Engineer"), ("keena", "exhumer", "The Exhumer"), ("lathe", "smelter", "The Smelter"),
             ("bodge", "repoMan", "The Repo Man"), ("rally", "riotLine", "The Riot Line"), ("mend", "mediator", "The Mediator"),
             ("fray", "mascot", "The Mascot"), ("tarry", "curfewWarden", "The Curfew Warden"), ("crank", "paradeMarshal", "The Parade Marshal"),
-            ("pager", "jammer", "The Jammer"),
+            ("pager", "jammer", "The Jammer"), ("silt", "drillInstructor", "The Drill Instructor"),
         };
 
         private const string RallyId = "rally";

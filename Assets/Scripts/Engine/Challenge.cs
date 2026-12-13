@@ -25,6 +25,8 @@ namespace Lullbreakers.Engine
         public const double CrankSampleShare = 1.0;
         public const int PagerPlugs = 2;
         public const int PagerTries = 10;
+        public const int SiltFuryActions = 1;
+        public const int SiltFuryMalus = 17;
         /// <summary>Mélangé à la graine : les tirages de défi (les branchements de Pager) ne déplacent aucun autre tirage.</summary>
         public const uint Salt = 0x3c0a17;
 
@@ -33,7 +35,7 @@ namespace Lullbreakers.Engine
         {
             ["rasp"] = "Hunger Strike", ["keena"] = "Cities in Dust", ["lathe"] = "Head Like a Hole", ["bodge"] = "Smash It Up",
             ["rally"] = "Out of Step", ["mend"] = "My Curse", ["fray"] = "Misery Business", ["tarry"] = "Teardrop",
-            ["crank"] = "Break Stuff", ["pager"] = "Firestarter",
+            ["crank"] = "Break Stuff", ["pager"] = "Firestarter", ["silt"] = "Death Penalty",
         };
 
         /// <summary>Règle de chaque défi, en une phrase.</summary>
@@ -49,6 +51,7 @@ namespace Lullbreakers.Engine
             ["tarry"] = "Every card gets 1 more Delay, but everything that falls hits 50% harder.",
             ["crank"] = "Sampled cards don't stay past your turn, but they copy all of the damage.",
             ["pager"] = "At the start of each fight, 2 random effects plug in, on you or on the enemy.",
+            ["silt"] = $"An enemy that was bogged down breaks free furious, and acts twice on the next turn. Its second attack deals {SiltFuryMalus} less.",
         };
 
         /// <summary>Accroches de la run d'histoire de chaque champion.</summary>
@@ -64,6 +67,7 @@ namespace Lullbreakers.Engine
             ["tarry"] = "Ebbe picked up another sleepless voice calling from the city. Tarry goes to find them.",
             ["crank"] = "Crank just wants to take the parade apart and win the city over.",
             ["pager"] = "Lag found where one of the jailed pirates is kept. Pager goes for the first of many.",
+            ["silt"] = "The patrol caught up with him. Silt is locked in the barracks and has to walk back out.",
         };
 
         /// <summary>`pool` sans les cartes que le défi du champion retire : Rasp perd Unplugged, Fray ne garde que ses attaques Scream.</summary>
@@ -99,11 +103,13 @@ namespace Lullbreakers.Engine
         public const double CrankSampleShare = 0.1;
         public const int PagerRackSize = 2;
         public const int PagerLevelMax = 4;
+        public const int SiltLoneWear = 2;
+        public const double SiltDriftShare = 0.5;
         public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
         {
             ["rasp"] = "Black Hole Sun", ["keena"] = "This Corrosion", ["lathe"] = "The Hand That Feeds", ["bodge"] = "Blitzkrieg Bop",
             ["rally"] = "Bulls on Parade", ["mend"] = "Shadow Moses", ["fray"] = "Sugar, We're Goin Down", ["tarry"] = "Angel",
-            ["crank"] = "Freak on a Leash", ["pager"] = "Breathe",
+            ["crank"] = "Freak on a Leash", ["pager"] = "Breathe", ["silt"] = "Planet Caravan",
         };
 
         /// <summary>Règle de chaque second défi, en une phrase ; les chiffres viennent des constantes.</summary>
@@ -119,6 +125,7 @@ namespace Lullbreakers.Engine
             ["tarry"] = $"Every star falls {TarryDelay} turn later, and each star set gives every enemy {TarryEnemyBrace} Brace.",
             ["crank"] = $"Sample costs no Beat, but each Sampled card hits a random enemy for {(int)Math.Round(CrankSampleShare * 100)}% of the copied attack.",
             ["pager"] = $"The Rack has {PagerRackSize} slots, but every effect and filter can reach level {PagerLevelMax}.",
+            ["silt"] = $"Each turn, {(int)Math.Round(SiltDriftShare * 100)}% of the Sludge of every enemy drifts onto the next one and the rest is lost, while a lone enemy loses {SiltLoneWear} Sludge instead of 1.",
         };
 
         /// <summary>Le second défi retire de la réserve et du deck de départ les cartes Breakdown de Mend.</summary>

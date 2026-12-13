@@ -29,6 +29,7 @@ namespace Lullbreakers.Engine
         public const int MascotBracePerHeartache = 1;
         public const double LightsOutFactor = 0.5;
         public const int JammerUnplugsPerTurn = 1;
+        public const int DoubleTimeExtraActions = 1;
 
         /// <summary>Appliqué à la graine : le tirage de l'élite laisse intacts les autres tirages.</summary>
         public const uint EliteSalt = 0x1e117e;
@@ -42,7 +43,7 @@ namespace Lullbreakers.Engine
         {
             ["rasp"] = "Pirate Signal", ["keena"] = "Her Name Again", ["lathe"] = "Mentor's Metronome", ["bodge"] = "Car Stereo Tape",
             ["rally"] = "Lay Down Arms", ["mend"] = "Two Voices", ["fray"] = "Allowed to Cry", ["tarry"] = "Wake Call",
-            ["crank"] = "Siren Bank", ["pager"] = "Jailbreak",
+            ["crank"] = "Siren Bank", ["pager"] = "Jailbreak", ["silt"] = "Back Door",
         };
 
         /// <summary>Carte d'histoire de chaque champion.</summary>
@@ -50,7 +51,7 @@ namespace Lullbreakers.Engine
         {
             ["rasp"] = "pirateSignal", ["keena"] = "herNameAgain", ["lathe"] = "mentorsMetronome", ["bodge"] = "carStereoTape",
             ["rally"] = "layDownArms", ["mend"] = "twoVoices", ["fray"] = "allowedToCry", ["tarry"] = "wakeCall",
-            ["crank"] = "sirenBank", ["pager"] = "jailbreak",
+            ["crank"] = "sirenBank", ["pager"] = "jailbreak", ["silt"] = "backDoor",
         };
     }
 
@@ -91,6 +92,7 @@ namespace Lullbreakers.Engine
             ["mascot"] = new Rule { Name = "Pep Rally", Text = $"Gains {StoryConstants.MascotBracePerHeartache} Brace per Heartache you have at the start of its turn." },
             ["curfewWarden"] = new Rule { Name = "Lights Out", Alternating = true, Text = "Every other turn, the stars that fall deal half their damage and give half their Brace." },
             ["paradeMarshal"] = new Rule { Name = "Crank It", Alternating = true, Text = "Every other turn, its intent is hidden and cannot be Sampled." },
+            ["drillInstructor"] = new Rule { Name = "Double Time", Alternating = true, Text = "Every other turn, sheds all its Sludge and acts twice. Bogging down delays only one of the two actions." },
             ["jammer"] = new Rule { Name = "Jamming", Text = "Each turn, unplugs your most recent effect from the Rack." },
         };
 
@@ -99,6 +101,8 @@ namespace Lullbreakers.Engine
         private readonly string _champion;
         /// <summary>Cartes que le Repo Man a prises, dans le camion.</summary>
         private readonly List<Card> _truck = new List<Card>();
+        /// <summary>Tour du joueur où le Drill Instructor a déjà pris sa seconde action.</summary>
+        private int _doubledTurn;
 
         public StoryBossRules(ICombatHost host, IKit kit, string championId)
         {
@@ -161,6 +165,17 @@ namespace Lullbreakers.Engine
             if (!AlternateOn()) return;
             if (Standing("curfewWarden") != null) Say("Lights Out: the stars that fall this turn deal half their damage and give half their Brace");
             if (Standing("paradeMarshal") != null) Say("The Parade Marshal hides its intent this turn: it cannot be Sampled");
+            if (Standing("drillInstructor") != null) Say("Double Time: the Drill Instructor sheds its Sludge and acts twice this turn");
+        }
+
+        /// <summary>Actions que l'ennemi reprend après la sienne : le Drill Instructor lâche sa Sludge et agit encore un tour de Double Time.</summary>
+        public int ExtraActions(Enemy e)
+        {
+            int turn = _host.Turn();
+            if (e.Def.Id != "drillInstructor" || !Applies(e) || !AlternateOn() || _doubledTurn == turn) return 0;
+            _doubledTurn = turn;
+            _kit.ShedSludge(e);
+            return StoryConstants.DoubleTimeExtraActions;
         }
 
         /// <summary>L'ennemi va agir.</summary>

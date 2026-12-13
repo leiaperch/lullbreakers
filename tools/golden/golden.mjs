@@ -54,7 +54,7 @@ function barText(bar) {
 const PLAYER_BASE_KEYS = new Set([
   'voice', 'maxVoice', 'brace', 'mute', 'beats', 'spent', 'slots', 'lull', 'accentNext', 'feedback', 'feedbackMax', 'posture',
 ]);
-const CHAMPION_BASE_KEYS = new Set(['id']);
+const CHAMPION_BASE_KEYS = new Set(['id', 'goLoudSpent']);
 
 /** Valeur d'un champ propre au champion : tableaux `[a;b]`, objets `{k=v,...}` à clés triées, null `null`. */
 function plain(value) {

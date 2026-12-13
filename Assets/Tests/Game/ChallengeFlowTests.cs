@@ -49,12 +49,12 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
-        public void TheWallIsACarouselWithTenDotsAndEachDotShowsItsChampion()
+        public void TheWallIsACarouselWithElevenDotsAndEachDotShowsItsChampion()
         {
             _app = GameApp.Create(_store, false);
             _app.ShowForTest("trophies");
             Assert.AreEqual("trophies", _app.ScreenName);
-            Assert.AreEqual(10, _app.Content.GetComponentsInChildren<Button>(true).Count(b => b.name.StartsWith("dot:")));
+            Assert.AreEqual(11, _app.Content.GetComponentsInChildren<Button>(true).Count(b => b.name.StartsWith("dot:")));
             Assert.IsNotNull(Named("challenge"));
             Assert.IsNotNull(Named("story"));
             Named("dot:keena").onClick.Invoke();

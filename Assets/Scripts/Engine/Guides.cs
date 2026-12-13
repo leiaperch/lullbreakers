@@ -159,6 +159,13 @@ namespace Lullbreakers.Engine
                 Play("compressor", "Compressor gives 4 Brace and plugs into you: 3 more Brace at the start of every turn. Play it."),
                 EndTurn("End your turn."),
                 Play("lowPass", "Plugging an effect that is already in the Rack raises its level instead of taking a slot. A fifth new effect pushes out the oldest. Play Low-pass on the enemy again.", 2)),
+            Make("silt", 34, "tarPit murk greatcoat hit cover downtuned tarPit wadeIn hit cover",
+                Beats(), Intent(),
+                Play("tarPit", "Tar Pit hits for 3 and puts 2 Sludge on the enemy. Play it on them."),
+                Play("murk", "Murk adds 3 more Sludge. At 4, an enemy about to act gets bogged down: it loses that action."),
+                Next("meter", "Watch the Sludge panel. Bogging costs the enemy 3 Sludge, and its delayed attack hits 5 weaker."),
+                EndTurn("End your turn. The enemy tries to act, and sinks."),
+                Play("downtuned", "Downtuned is Heavy: 3 more damage for each Sludge on the target, and it keeps the Sludge. Pose first, then hit.", 2)),
         }.ToDictionary(g => g.Champion);
     }
 

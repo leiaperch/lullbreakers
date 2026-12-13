@@ -112,6 +112,14 @@ namespace Lullbreakers.Engine
         /// <summary>Fin du tour du joueur, après EndTurn et avant les ennemis ; peut finir le combat.</summary>
         void BeforeEnemies() { }
         void BeforePlay(CardDef def, PlayRecord record, bool wasLoud, Card card, Enemy target) { }
+        /// <summary>Silt : vrai retient l'action de l'ennemi ; rien ne se passe, son intention reste et peut être réécrite avant.</summary>
+        bool BeforeEnemyAct(Enemy enemy) => false;
+        /// <summary>Silt : actions que l'ennemi reprend juste après la sienne ; appelé une fois par phase ennemie.</summary>
+        int ExtraActions(Enemy enemy) => 0;
+        /// <summary>Silt : champs ajoutés à la vue de l'ennemi (Sludge, enlisement) ; null sans extra.</summary>
+        Dictionary<string, object> EnemyExtras(Enemy enemy) => null;
+        /// <summary>Silt, boss d'histoire (Double Time) : l'ennemi lâche toute sa Sludge.</summary>
+        void ShedSludge(Enemy enemy) { }
         /// <summary>Vrai garde la carte en main à la fin du tour au lieu de la défausser.</summary>
         bool KeepsInHand(Card card) => false;
         /// <summary>Dégâts ajoutés à un coup de 1 ou plus avant Crack et Mute ; `playerCard` est faux pour un allié ou un Requiem.</summary>

@@ -384,6 +384,7 @@ namespace Lullbreakers.Engine
                 Phase = e.Def.Phases != null ? e.Def.Phases[e.Phase].Name : null,
                 SecondTarget = e.Def.SecondTarget,
                 Rule = _story.View(e),
+                Extras = _kit.EnemyExtras(e),
                 Intent = new IntentView
                 {
                     Kind = shown.Kind, Text = hidden ? Enemies.IntentText(HiddenIntent) : IntentLabel(e, e.Intent, damage),
@@ -1148,9 +1149,18 @@ namespace Lullbreakers.Engine
             }
         }
 
+        /// <summary>L'ennemi agit une fois, puis une fois de plus pour chaque action que le kit et le boss d'histoire lui accordent.</summary>
         private void ActEnemy(Enemy e)
         {
-            if (e.Def.SecondTarget) return;
+            ActOnce(e);
+            if (e.Dead || e.Def.SecondTarget || _state != "enemy") return;
+            int extra = _kit.ExtraActions(e) + _story.ExtraActions(e);
+            for (int i = 0; i < extra && !e.Dead && _state == "enemy"; i++) ActOnce(e);
+        }
+
+        private void ActOnce(Enemy e)
+        {
+            if (e.Def.SecondTarget || _kit.BeforeEnemyAct(e)) return;
             var intent = e.Intent;
             string label = IntentLabel(e, intent, AttackValue(e, intent.Amount));
             string shownKind = ShownIntent(e).Kind;

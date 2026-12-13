@@ -30,6 +30,9 @@ namespace Lullbreakers.Engine
 
         public static readonly IReadOnlyList<string> StarterChampions = new[] { "rasp", "keena" };
 
+        /// <summary>Champions que le receleur seul vend : ils n'ont aucun palier de la route.</summary>
+        public static readonly IReadOnlyList<string> PurchaseOnlyChampions = new[] { "silt" };
+
         public const int XpPerFight = 20;
         public const int XpWinBonus = 20;
         public const int CassettesPerFightWon = 10;

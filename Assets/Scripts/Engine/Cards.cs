@@ -50,6 +50,7 @@ namespace Lullbreakers.Engine
             { "tarry", TarryChampion.Def },
             { "crank", CrankChampion.Def },
             { "pager", PagerChampion.Def },
+            { "silt", SiltChampion.Def },
         };
 
         public static readonly IReadOnlyDictionary<string, CardDef> ById = Build();

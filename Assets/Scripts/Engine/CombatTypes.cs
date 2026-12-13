@@ -136,6 +136,8 @@ namespace Lullbreakers.Engine
         public bool SecondTarget;
         /// <summary>Règle du boss contre ce champion, ou null.</summary>
         public RuleView Rule;
+        /// <summary>Champs du kit propres à cet ennemi (Silt : sludge, bogging, delayed, furious), ou null.</summary>
+        public Dictionary<string, object> Extras;
         public IntentView Intent;
     }
 

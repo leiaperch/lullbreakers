@@ -130,7 +130,7 @@ namespace Lullbreakers.Engine
     /// <summary>Calculs du compte : fonctions pures sur un Profile, l'heure (`now`, en millisecondes Unix) est un paramètre. Un achat ou une réclamation impossible rend null.</summary>
     public static class ProfileRules
     {
-        private static readonly string[] LockedChampions = ProfileConstants.TierRewards.Where(r => r.Kind == TierReward.Champion).Select(r => r.Id).ToArray();
+        private static readonly string[] LockedChampions = ProfileConstants.TierRewards.Where(r => r.Kind == TierReward.Champion).Select(r => r.Id).Concat(ProfileConstants.PurchaseOnlyChampions).ToArray();
 
         public static Profile NewProfile(long now) => new Profile { LivesAt = now };
 

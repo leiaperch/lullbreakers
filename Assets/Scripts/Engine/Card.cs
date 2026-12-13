@@ -37,6 +37,8 @@ namespace Lullbreakers.Engine
         public string Image;
         public bool Unplayable;
         public bool Burn;
+        /// <summary>Carte Heavy de Silt : ses dégâts montent avec la Sludge de la cible et Let It Ring.</summary>
+        public bool Heavy;
         /// <summary>Carte de Fray qui dépense du Heartache en Scream ; le défi de Fray ne garde que celles-là parmi ses attaques.</summary>
         public bool Scream;
         public bool Smash;

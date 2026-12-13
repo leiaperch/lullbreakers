@@ -542,7 +542,7 @@ namespace Lullbreakers.Game.Tests
             var expected = new Dictionary<string, string>
             {
                 ["rasp"] = "FeedbackLabel", ["bodge"] = "Cards this turn", ["keena"] = "Choir", ["lathe"] = "Machine", ["rally"] = "Crowd", ["mend"] = "Chain",
-                ["fray"] = "Heartache", ["tarry"] = "Night Sky", ["crank"] = "Sampled", ["pager"] = "Rack",
+                ["fray"] = "Heartache", ["tarry"] = "Night Sky", ["crank"] = "Sampled", ["pager"] = "Rack", ["silt"] = "Bog at",
             };
             foreach (string champion in ChampionIds())
             {

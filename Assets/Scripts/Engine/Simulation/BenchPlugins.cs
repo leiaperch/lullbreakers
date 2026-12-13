@@ -633,4 +633,116 @@ namespace Lullbreakers.Engine.Simulation
             }
         }
     }
+
+    /// <summary>Silt : la Sludge vaut un peu par point, et beaucoup quand elle amène un ennemi qui attaque au seuil d'enlisement.</summary>
+    internal sealed class SiltPlugin : BenchPlugin
+    {
+        private const double SludgePointValue = 0.8;
+        private const double SludgeOverBogValue = 0.3;
+        private const double SludgeBogAt = 4;
+        private const double BogExtraValue = 2;
+        private const double HoldSludgeValue = 0.5;
+        private const double RingValue = 2;
+        private const int HeavyPerSludge = 2;
+
+        internal sealed class Data
+        {
+            public int HeavyCounted;
+        }
+
+        public SiltPlugin()
+        {
+            Priority = new[]
+            {
+                "ironMud", "sinking", "riptide", "warBogs", "tenTonRiff", "undertow", "patrolBoots", "lowTide", "bogDown",
+                "wadeIn", "murk", "lowE", "siltLine", "slowHand", "letItRing", "castTheLine", "bottomFeeder", "waitItOut",
+                "patient", "greatcoat", "deadCalm", "wallOfAmps", "stagnantWater",
+            };
+            Skip = new HashSet<string>();
+        }
+
+        public override object State(Snapshot snap) => new Data();
+
+        public override double DamageBonus(BenchLocal local, SimEnemy e, bool playerCard)
+        {
+            int counted = ((Data)local.Champ).HeavyCounted;
+            return counted > 0 ? HeavyPerSludge * counted * e.Sludge : 0;
+        }
+
+        public override Fx CreateFx(BenchRecorder rec, BenchLocal local, SimEnemy target, CardView card) =>
+            new SiltFx(new Api(rec, local, (Data)local.Champ), target?.Target());
+
+        public override double CardScore(CardView card, Snapshot snap, SimContext ctx, BenchLocal local) => AnthemAndAlly(card, snap);
+
+        private sealed class Api : ISiltApi
+        {
+            private readonly BenchRecorder _rec;
+            private readonly BenchLocal _local;
+            private readonly Data _s;
+
+            public Api(BenchRecorder rec, BenchLocal local, Data s)
+            {
+                _rec = rec;
+                _local = local;
+                _s = s;
+            }
+
+            private SimEnemy Of(FxTarget t) => _local.Find(t?.Uid);
+
+            private void Add(SimEnemy e, double n)
+            {
+                if (e == null || e.Voice <= 0 || n <= 0) return;
+                double before = e.Sludge;
+                e.Sludge += n;
+                _local.Value += n * (before >= SludgeBogAt ? SludgeOverBogValue : SludgePointValue);
+                if (before < SludgeBogAt && e.Sludge >= SludgeBogAt) _local.Value += e.Attack * _local.Ctx.DefWeight + BogExtraValue;
+            }
+
+            private void Heavy(SimEnemy e, int n, int counted)
+            {
+                _s.HeavyCounted = counted;
+                _rec.Strike(e, n);
+                _s.HeavyCounted = 0;
+            }
+
+            public int SludgeOn(FxTarget target) => (int)(Of(target)?.Sludge ?? 0);
+            public void Sludge(FxTarget target, int n) => Add(Of(target), n);
+
+            public void SludgeAll(int n)
+            {
+                foreach (var e in _local.Alive()) Add(e, n);
+            }
+
+            public void SludgeRandom(int n)
+            {
+                var list = _local.Alive();
+                foreach (var e in list) Add(e, (double)n / list.Count);
+            }
+
+            public void DoubleSludge(FxTarget target) => Add(Of(target), Of(target)?.Sludge ?? 0);
+            public void HoldSludge(FxTarget target) => _local.Value += HoldSludgeValue;
+            public void ArmHeavy(int n) => _local.Value += RingValue;
+            public void HeavyHit(FxTarget target, int n, int counted) => Heavy(Of(target), n, counted);
+
+            public void HeavyHitAll(int n)
+            {
+                foreach (var e in _local.Alive()) Heavy(e, n, 1);
+            }
+
+            public int EnemiesWithSludge() => _local.Alive().Count(e => e.Sludge > 0);
+            public int TotalSludge() => (int)_local.Alive().Sum(e => e.Sludge);
+            public bool BoggedThisTurn() => _local.Alive().Any(e => e.Sludge >= SludgeBogAt);
+
+            public void LowTide()
+            {
+                foreach (var e in _local.Alive().Where(x => x.Sludge > 0))
+                {
+                    _local.Value += e.Attack * _local.Ctx.DefWeight + BogExtraValue;
+                    e.Sludge = 0;
+                }
+            }
+
+            public void MoveSludge(FxTarget target) { }
+        }
+    }
 }

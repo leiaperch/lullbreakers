@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const protoRoot = resolve(process.argv[2] ?? join(here, '..', '..', '..', 'roguelike-cartes', 'proto'));
 const OUT_FILE = join(here, '..', '..', 'Assets', 'Tests', 'Engine', 'Golden', 'sim-rates.json');
-const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally', 'fray', 'tarry', 'crank', 'pager'];
+const CHAMPION_IDS = ['rasp', 'keena', 'lathe', 'bodge', 'mend', 'rally', 'fray', 'tarry', 'crank', 'pager', 'silt'];
 const RUNS = 150;
 const FIRST_SEED = 1000;
 const CUT_MARKER = 'function runTurns(r)';
