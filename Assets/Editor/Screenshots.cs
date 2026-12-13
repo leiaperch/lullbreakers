@@ -412,6 +412,75 @@ namespace Lullbreakers.EditorTools
             finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
         }
 
+        /// <summary>Lot 11 en 1080x2400 : fenêtre Keep (guide-keep), guide de Crank à l'étape 5 (guide-crank-5), planche de scène (guide-scene).</summary>
+        public static void CaptureGuides()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            Height = 2400;
+            var store = new MemoryStore();
+            long now = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var profile = ProfileRules.NewProfile(now);
+            profile.Cassettes = 640;
+            store.ProfileJson = ProfileRules.ToJson(profile);
+            store.IntroSeen = true;
+            var app = GameApp.Create(store);
+            try
+            {
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                app.SelectForTest("lathe");
+                Click(app, "try-fight");
+                Click(app, "guide-skip");
+                Write(app, "guide-keep");
+                Click(app, "keep-later");
+
+                app.SelectForTest("crank");
+                Click(app, "try-fight");
+                var s = app.Session;
+                s.Guide.Ack();
+                s.Guide.Ack();
+                var snap = s.Run.Combat.Snapshot();
+                s.PlayCard(snap.Hand.First(c => c.Id == "needleDrop").Uid, snap.Enemies[0].Uid);
+                snap = s.Run.Combat.Snapshot();
+                s.PlayCard(snap.Hand.First(c => c.Id == "sampled").Uid, snap.Enemies[0].Uid);
+                app.RefreshForTest();
+                Write(app, "guide-crank-5");
+                s.Guide.Ack();
+                app.RefreshForTest();
+                Write(app, "guide-crank-6");
+                Debug.Log("[Screenshots] fait guides");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
+        /// <summary>Planche de scène d'histoire en 1080x2400 (guide-scene), sans liseré blanc, avec la case active cernée.</summary>
+        public static void CaptureStoryPlank()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            Height = 2400;
+            var app = GameApp.Create(new MemoryStore());
+            try
+            {
+                app.StartStoryForTest("rasp", 100000);
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                var run = app.Session.Run;
+                for (int guard = 0; guard < 100 && run.Stage != MapStage.Scene; guard++)
+                {
+                    if (run.Stage == MapStage.Combat) { Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats()); run.FinishCombat(); }
+                    else if (run.Stage == MapStage.Reward) run.ClaimReward(run.RewardChoices.FirstOrDefault());
+                    else run.LeaveStep();
+                }
+                app.RefreshForTest();
+                Click(app, "scene-next");
+                Write(app, "guide-scene");
+                Debug.Log("[Screenshots] fait planche");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { Object.DestroyImmediate(app.gameObject); EditorApplication.Exit(0); }
+        }
+
         /// <summary>Mur des trophées (trophies-hub, trophies-wall, trophies-sheet), combat de défi avec pioche retournée et mélange (challenge-deal, challenge-shuffle), fin de défi (challenge-end).</summary>
         public static void CaptureChallenge()
         {

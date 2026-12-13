@@ -157,6 +157,21 @@ namespace Lullbreakers.Game.Tests
             _app.RefreshForTest();
             Assert.AreEqual("scene", _app.ScreenName);
             Assert.IsNotNull(_app.Content.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Caption"), "la réplique est dans un cadre sous la planche");
+            var art = _app.Content.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "Art");
+            Assert.AreEqual(1.07f, art.localScale.x, 0.0001f, "la planche est agrandie de 7 % pour rogner sa marge blanche");
+            var plate = art.parent;
+            Assert.IsNotNull(plate.Find("GutterH"), "ruban d'encre sur la gouttière horizontale");
+            Assert.IsNotNull(plate.Find("GutterV"), "ruban d'encre sur la gouttière verticale");
+            var horizontal = (RectTransform)plate.Find("GutterH");
+            Assert.AreEqual(0.553f - 0.03f, horizontal.anchorMin.y, 0.0001f);
+            Assert.AreEqual(0.553f, horizontal.anchorMax.y, 0.0001f);
+            var vertical = (RectTransform)plate.Find("GutterV");
+            Assert.AreEqual(0.482f, vertical.anchorMin.x, 0.0001f);
+            Assert.AreEqual(0.482f + 0.036f, vertical.anchorMax.x, 0.0001f);
+            var mark = (RectTransform)plate.Find("Mark");
+            Assert.IsNotNull(mark, "la case qui parle est cernée");
+            Assert.IsNotNull(mark.Find("Ring"), "d'un trait d'accent, plus du double cadre de papier");
+            Assert.IsNull(mark.Find("Top"), "l'ancien cadre papier a disparu");
             Assert.IsNull(_app.Content.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Bubble"));
             int beats = StoryScenes.Beats(StoryScenes.Of("rasp", 1)).Count;
             for (int i = 0; i < beats; i++)

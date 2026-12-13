@@ -145,12 +145,20 @@ namespace Lullbreakers.Game
             Ui.Stretch(fit);
             fit.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             fit.GetComponent<AspectRatioFitter>().aspectRatio = PlateRatio;
-            var art = fit.gameObject.AddComponent<Image>();
-            art.sprite = Art.Scene(_s.Champion, _s.Run.Scene);
-            art.color = art.sprite == null ? Color.black : Color.white;
+            var back = fit.gameObject.AddComponent<Image>();
+            back.color = Color.black;
+            fit.gameObject.AddComponent<RectMask2D>();
+            var art = Ui.Node(fit, "Art");
+            Ui.Stretch(art);
+            art.localScale = Vector3.one * PlateZoom;
+            var picture = art.gameObject.AddComponent<Image>();
+            picture.sprite = Art.Scene(_s.Champion, _s.Run.Scene);
+            picture.color = picture.sprite == null ? Color.black : Color.white;
+            picture.raycastTarget = false;
+            Gutters(fit);
             Ui.Hard(fit.gameObject, 4f, 8f);
             var tap = fit.gameObject.AddComponent<Button>();
-            tap.targetGraphic = art;
+            tap.targetGraphic = back;
             tap.transition = Selectable.Transition.None;
             tap.interactable = !_sceneDone;
             tap.onClick.AddListener(SceneAdvance);
@@ -164,34 +172,40 @@ namespace Lullbreakers.Game
             else SceneChoices(bar, scene);
         }
 
-        private static (float x0, float y0, float x1, float y1) PanelRect(int panel)
+        /// <summary>Les planches ont une marge de papier blanc de 2,5 à 3 % : l'image est agrandie de 7 % pour la rogner (proto : `.scene-art`).</summary>
+        private const float PlateZoom = 1.07f;
+        /// <summary>Ruban d'encre posé sur les gouttières blanches : l'horizontale à 44,7 % de la hauteur sur 3 %, la verticale à 48,2 % de la largeur sur 3,6 % (proto : `.scene-frame::before/::after`).</summary>
+        private const float GutterTop = 0.447f, GutterHeight = 0.03f, GutterLeft = 0.482f, GutterWidth = 0.036f;
+        private const float PanelMarkCss = 4f;
+
+        private static void Gutters(Transform plate)
         {
-            if (panel == 2) return (0.025f, 0.02f, 0.49f, 0.525f);
-            if (panel == 3) return (0.51f, 0.02f, 0.975f, 0.525f);
-            return (0.025f, 0.545f, 0.975f, 0.985f);
+            Ink(plate, "GutterH", new Vector2(0f, 1f - GutterTop - GutterHeight), new Vector2(1f, 1f - GutterTop));
+            Ink(plate, "GutterV", new Vector2(GutterLeft, 0f), new Vector2(GutterLeft + GutterWidth, 1f - GutterTop - GutterHeight));
         }
 
-        /// <summary>Cadre papier autour de la case qui parle.</summary>
+        private static void Ink(Transform plate, string name, Vector2 min, Vector2 max)
+        {
+            var band = Ui.Node(plate, name);
+            band.anchorMin = min;
+            band.anchorMax = max;
+            band.offsetMin = band.offsetMax = Vector2.zero;
+            var img = band.gameObject.AddComponent<Image>();
+            img.color = Pal.Ink;
+            img.raycastTarget = false;
+        }
+
+        /// <summary>Anneau de 4 px à l'accent autour de la case qui parle (proto : `.scene-panel-mark`).</summary>
         private static void PanelMark(Transform plate, int panel)
         {
-            var (x0, y0, x1, y1) = PanelRect(panel);
+            float lower = 1f - GutterTop - GutterHeight;
+            var min = panel == 3 ? new Vector2(GutterLeft + GutterWidth, 0f) : panel == 2 ? Vector2.zero : new Vector2(0f, 1f - GutterTop);
+            var max = panel == 3 ? new Vector2(1f, lower) : panel == 2 ? new Vector2(GutterLeft, lower) : Vector2.one;
             var mark = Ui.Node(plate, "Mark");
-            mark.anchorMin = new Vector2(x0, y0);
-            mark.anchorMax = new Vector2(x1, y1);
+            mark.anchorMin = min;
+            mark.anchorMax = max;
             mark.offsetMin = mark.offsetMax = Vector2.zero;
-            const float t = 7f;
-            void Edge(string n, Vector2 a0, Vector2 a1, Vector2 o0, Vector2 o1)
-            {
-                var e = Ui.Node(mark, n);
-                e.anchorMin = a0; e.anchorMax = a1; e.offsetMin = o0; e.offsetMax = o1;
-                var img = e.gameObject.AddComponent<Image>();
-                img.color = Pal.Paper;
-                img.raycastTarget = false;
-            }
-            Edge("Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -t), Vector2.zero);
-            Edge("Bottom", Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, t));
-            Edge("Left", Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(t, 0));
-            Edge("Right", new Vector2(1, 0), Vector2.one, new Vector2(-t, 0), Vector2.zero);
+            Frame(mark, "Ring", 0f, PanelMarkCss * 1080f / 390f, Pal.Accent);
         }
 
         /// <summary>Hauteur minimale du cadre de réplique : 6,4 rem du proto (16 px la rem, 390 px de large), pour que la planche ne saute pas d'une réplique à l'autre.</summary>
