@@ -43,8 +43,12 @@ namespace Lullbreakers.Game
     {
         private const string OverlaySettings = "settings";
         private const float SettingsRow = 44f;
-        private const float SliderWidth = 420f;
-        private const float ToggleWidth = 220f;
+        private const float ToggleWidth = 80f;
+        private const float RowGap = 10f;
+        private const float NameMinWidth = 104f;
+        private const float ValueWidth = 48f;
+        private const float ControlGap = 12f;
+        private const float MaskBleed = 8f;
         private string _settingsNote;
         private bool _eraseArmed;
         private bool _debugMenuForTest;
@@ -68,8 +72,10 @@ namespace Lullbreakers.Game
         private void SettingsOverlay()
         {
             var window = Window("Settings");
-            var list = Ui.Scroll(window, "Items", true, 14f, 10);
+            var list = Ui.Scroll(window, "Items", true, RowGap * K, 0);
             Ui.Size(list.parent.parent, flexH: 1f);
+            float bleed = -MaskBleed * K;
+            list.parent.GetComponent<RectMask2D>().padding = new Vector4(bleed, 0f, bleed, bleed);
             if (!string.IsNullOrEmpty(_settingsNote))
             {
                 var note = Ui.Label(list, _settingsNote, Ui.Small, Pal.AccentInk, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -104,36 +110,40 @@ namespace Lullbreakers.Game
             Render();
         }
 
-        private static RectTransform LabeledRow(Transform parent, string name, string label)
+        private RectTransform LabeledRow(Transform parent, string name, string label)
         {
-            var row = Ui.Row(parent, name + "-row", 16f, 0);
+            var row = Ui.Row(parent, name + "-row", ControlGap * K, 0);
             Ui.Size(row, h: SettingsRow * K, flexH: 0f);
-            var text = Ui.Label(row, label, Ui.Body, Pal.Ink, TextAnchor.MiddleLeft);
-            Ui.Size(text, flexW: 1f);
+            var text = Ui.Label(row, label, Mathf.RoundToInt(HelpTextPx * K), Pal.Ink, TextAnchor.MiddleLeft);
+            var width = text.gameObject.GetComponent<LayoutElement>() ?? text.gameObject.AddComponent<LayoutElement>();
+            width.minWidth = NameMinWidth * K;
+            width.flexibleWidth = 0f;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
             return row;
         }
 
         private void ToggleRow(Transform parent, string name, string label, bool on, Action flip)
         {
             var row = LabeledRow(parent, name, label);
-            var button = Ui.Button(row, name, on ? "On" : "Off", () => { flip(); Render(); }, primary: on, size: Ui.Small, height: SettingsRow * K);
-            Ui.Size(button, w: ToggleWidth, flexW: 0f);
+            var button = HelpButton(row, name, on ? "On" : "Off", () => { flip(); Render(); }, ToggleWidth, on);
+            Ui.Size((RectTransform)button.transform.parent, w: ToggleWidth * K, flexW: 0f);
         }
 
         private void ActionButton(Transform parent, string name, string text, Action click)
         {
-            var button = Ui.Button(parent, name, text, click, size: Ui.Small, height: SettingsRow * K);
-            Ui.Size(button, flexW: 1f);
-            button.targetGraphic.color = Pal.Ink;
-            button.GetComponentInChildren<Text>().color = Pal.Paper;
+            var button = HelpButton(parent, name, text, click, 0f, false);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         /// <summary>Curseur de 0 à 1 : la valeur s'applique pendant le glissé, sans reconstruire l'écran.</summary>
-        private static Slider SliderRow(Transform parent, string name, string label, float value, Action<float> changed)
+        private Slider SliderRow(Transform parent, string name, string label, float value, Action<float> changed)
         {
             var row = LabeledRow(parent, name, label);
             var node = Ui.Node(row, name);
-            Ui.Size(node, w: SliderWidth, h: SettingsRow * K, flexW: 0f);
+            Ui.Size(node, h: SettingsRow * K, flexW: 1f);
             var hit = node.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0f);
             var track = Ui.Node(node, "Track");
@@ -172,7 +182,10 @@ namespace Lullbreakers.Game
             slider.minValue = 0f;
             slider.maxValue = 1f;
             slider.value = value;
-            slider.onValueChanged.AddListener(v => changed(v));
+            var percent = Ui.Label(row, Mathf.RoundToInt(value * 100f) + "%", Mathf.RoundToInt(HelpTextPx * K), Pal.Ink, TextAnchor.MiddleRight);
+            percent.name = name + "-value";
+            Ui.Size(percent, w: ValueWidth * K, flexW: 0f);
+            slider.onValueChanged.AddListener(v => { percent.text = Mathf.RoundToInt(v * 100f) + "%"; changed(v); });
             return slider;
         }
 

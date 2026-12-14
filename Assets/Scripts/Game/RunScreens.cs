@@ -691,10 +691,10 @@ namespace Lullbreakers.Game
             Ui.Stretch(shade);
             var img = shade.gameObject.AddComponent<Image>();
             img.color = Pal.Shade;
-            var panel = Ui.Panel(shade, "Window", Pal.Paper, Pal.Ink, 12f, 24);
+            var panel = Ui.Panel(shade, "Window", Pal.Paper, Pal.Ink, 12f, Mathf.RoundToInt(DialogPadding * K));
             Ui.Stretch(panel);
-            panel.offsetMin = new Vector2(30, 120);
-            panel.offsetMax = new Vector2(-30, -120);
+            panel.offsetMin = new Vector2(DialogMargin * K, 120);
+            panel.offsetMax = new Vector2(-DialogMargin * K, -120);
             Ui.Label(panel, title, Ui.Heading, Pal.Ink, TextAnchor.UpperLeft, FontStyle.Bold);
             var drop = panel.gameObject.AddComponent<Shadow>();
             drop.effectColor = Pal.Accent;
@@ -702,7 +702,12 @@ namespace Lullbreakers.Game
             return panel;
         }
 
-        private void CloseButton(Transform window) => Ui.Button(window, "close", "Close", CloseOverlay, primary: true, height: 110f);
+        /// <summary>`.pile-dialog` du proto à 390 px : 359 de large (marge 16), 20 de marge intérieure ; bouton Close de 77 x 44.</summary>
+        private const float DialogMargin = 16f;
+        private const float DialogPadding = 20f;
+        private const float CloseWidth = 77f;
+
+        private void CloseButton(Transform window) => HelpButton(window, "close", "Close", CloseOverlay, CloseWidth, false);
 
         private List<(string Key, string Name)> UniqueDeck() =>
             _s.Run.Deck.GroupBy(c => c.Id).Select(g => (g.Key, g.Count() > 1 ? $"{g.First().Name}  x{g.Count()}" : g.First().Name)).ToList();

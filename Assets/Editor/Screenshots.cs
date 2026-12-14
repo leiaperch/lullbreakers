@@ -178,6 +178,99 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>Écrit dans Builds/Screens/dump-*.txt les cotes (px CSS, page entière) des rectangles du combat d'essai et de Settings.</summary>
+        public static void DumpRects()
+        {
+            Directory.CreateDirectory(OutDir);
+            var app = GameApp.Create(new MemoryStore { IntroSeen = true });
+            try
+            {
+                app.StartForTest("rasp", 400);
+                Click(app, "door:");
+                Write(app, "dump-combat");
+                File.WriteAllText(Path.Combine(OutDir, "dump-combat.txt"), Rects(app));
+                app.OpenSettings();
+                Write(app, "dump-settings");
+                File.WriteAllText(Path.Combine(OutDir, "dump-settings.txt"), Rects(app));
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
+        private static string Rects(GameApp app)
+        {
+            var corners = new Vector3[4];
+            app.Content.GetWorldCorners(corners);
+            float k = (corners[2].x - corners[0].x) / 390f;
+            float top = corners[1].y, left = corners[0].x;
+            var sb = new System.Text.StringBuilder();
+            var root = app.GetComponentInChildren<Canvas>().transform;
+            foreach (var r in root.GetComponentsInChildren<RectTransform>(false))
+            {
+                r.GetWorldCorners(corners);
+                float w = (corners[2].x - corners[0].x) / k, h = (corners[1].y - corners[0].y) / k;
+                if (w < 20f || h < 14f) continue;
+                int depth = 0;
+                for (var t = r.parent; t != null && t != root; t = t.parent) depth++;
+                sb.AppendLine($"{new string(' ', depth)}{r.name}:{Mathf.Round((corners[1].x - left) / k)},{Mathf.Round((top - corners[1].y) / k + 50f)},{Mathf.Round(w)},{Mathf.Round(h)}");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Captures finales du point 2 : combat avec tampon d'intention, Settings, aperçu des trophées en fondu, bulle de BD en fondu.</summary>
+        public static void CaptureFinal()
+        {
+            Directory.CreateDirectory(OutDir);
+            VoicePlayer.Muted = true;
+            var app = GameApp.Create(new MemoryStore { IntroSeen = true });
+            try
+            {
+                app.StartForTest("rasp", 400);
+                Click(app, "door:");
+                var stamp = app.Content.GetComponentsInChildren<Stamp>(true).FirstOrDefault();
+                stamp?.Scrub(0.12f);
+                Write(app, "fin-tampon");
+                stamp?.Scrub(1f);
+                Write(app, "fin-combat");
+                app.OpenSettings();
+                Write(app, "fin-settings");
+                app.ShowForTest("trophies", "rasp");
+                Click(app, "equipment");
+                ScrollTo(app, 0.2f);
+                Click(app, "option:pose:alt");
+                foreach (var enter in app.GetComponentsInChildren<Entrance>(true)) enter.Scrub(0.08f);
+                Write(app, "fin-trophees-apercu");
+                Object.DestroyImmediate(app.gameObject);
+                app = GameApp.Create(new MemoryStore());
+                app.StartStoryForTest("rasp", 100000);
+                var run = app.Session.Run;
+                void Fight() { Lullbreakers.Engine.Simulation.Simulator.PlayFight(run.Combat, Lullbreakers.Engine.Simulation.Simulator.NewContext(run.Champion), new Lullbreakers.Engine.Simulation.SimStats()); run.FinishCombat(); }
+                for (int guard = 0; guard < 100 && run.Stage != MapStage.Scene; guard++)
+                    if (run.Stage == MapStage.Combat) Fight(); else if (run.Stage == MapStage.Reward) run.ClaimReward(run.RewardChoices.FirstOrDefault()); else run.LeaveStep();
+                app.RefreshForTest();
+                foreach (var enter in app.GetComponentsInChildren<Entrance>(true)) enter.Scrub(0.08f);
+                Write(app, "fin-bd");
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Screenshots] echec : " + e);
+            }
+            finally
+            {
+                Object.DestroyImmediate(app.gameObject);
+                EditorApplication.Exit(0);
+            }
+        }
+
         public static void CaptureSettings()
         {
             Directory.CreateDirectory(OutDir);

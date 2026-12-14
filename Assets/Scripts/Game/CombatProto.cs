@@ -153,7 +153,9 @@ namespace Lullbreakers.Game
         }
 
         /// <summary>Descente de la scène (Rasp, ampli, planches) : l'affiche d'ennemi, devenue plus haute, prend la place gagnée sur le journal.</summary>
-        private const float StageShift = 18f;
+        private const float StageShift = 10f;
+        /// <summary>Haut de l'affiche d'ennemi dans la page : `.zone` du proto à 390 px, 58 + 8 de marge.</summary>
+        private const float EnemyTop = 58f;
         private const float EnemyCardH = 164f;
         private const float EnemyInset = 5f;
         private const float DrawCaseX = 46f;
@@ -286,7 +288,7 @@ namespace Lullbreakers.Game
             float step = n == 1 ? 0f : n == 2 ? 182f : 121f;
             float first = 195f - (n - 1) * step / 2f - col / 2f;
             for (int i = 0; i < n; i++)
-                EnemyPoster(root, snap.Enemies[i], i, first + i * step, 66f - TopPx, col, n);
+                EnemyPoster(root, snap.Enemies[i], i, first + i * step, EnemyTop - TopPx, col, n);
         }
 
         private void EnemyPoster(Transform root, EnemyView e, int i, float x, float y, float w, int count)

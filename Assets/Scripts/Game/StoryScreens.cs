@@ -212,9 +212,14 @@ namespace Lullbreakers.Game
         private const float CaptionMinHeight = 6.4f * 16f * 1080f / 390f;
 
         /// <summary>La réplique dans un cadre sous la planche : nom du locuteur, puis la ligne (proto : `.scene-card`).</summary>
+        private const float SceneBubbleRise = 6f * 1080f / 390f;
+
         private static void Caption(Transform col, SceneBeat beat)
         {
             var card = Ui.Panel(col, "Caption", Pal.Paper, Pal.Ink, 4f, 16);
+            var enter = card.gameObject.AddComponent<Entrance>();
+            enter.Seconds = 0.16f;
+            enter.Rise = SceneBubbleRise;
             var layout = card.gameObject.AddComponent<LayoutElement>();
             layout.minHeight = CaptionMinHeight;
             var drop = card.gameObject.AddComponent<Shadow>();

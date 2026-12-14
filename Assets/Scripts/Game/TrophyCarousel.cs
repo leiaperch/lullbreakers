@@ -140,7 +140,8 @@ namespace Lullbreakers.Game
         {
             _rt = (RectTransform)transform;
             _home = _rt.anchoredPosition;
-            _group = gameObject.GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            _group = gameObject.GetComponent<CanvasGroup>();
+            if (_group == null) _group = gameObject.AddComponent<CanvasGroup>();
             _from = direction * Offset * width;
             Apply(0f);
         }

@@ -746,6 +746,7 @@ namespace Lullbreakers.Game
             var shade = Ui.Node(_overlay, "Shade");
             Ui.Stretch(shade);
             shade.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.78f);
+            shade.gameObject.AddComponent<Entrance>().Seconds = 0.16f;
             var window = Ui.Panel(shade, "Window", Pal.Paper, Pal.Ink, 14, 26);
             window.anchorMin = window.anchorMax = window.pivot = new Vector2(0.5f, 0.5f);
             window.sizeDelta = new Vector2(940f, 0f);

@@ -234,6 +234,57 @@ namespace Lullbreakers.Game
         }
     }
 
+    /// <summary>Apparition en fondu, avec une montée facultative (`tw-preview-in` : 0,16 s ; `scene-bubble-in` : 160 ms, départ 6 px plus bas, ease-out).</summary>
+    public sealed class Entrance : MonoBehaviour
+    {
+        public float Seconds = 0.16f;
+        public float Rise;
+        private RectTransform _rt;
+        private CanvasGroup _group;
+        private Vector2 _home;
+        private float _t;
+        private bool _ready;
+
+        private void Init()
+        {
+            if (_ready) return;
+            _ready = true;
+            _rt = (RectTransform)transform;
+            _group = gameObject.GetComponent<CanvasGroup>();
+            if (_group == null) _group = gameObject.AddComponent<CanvasGroup>();
+            _home = _rt.anchoredPosition;
+        }
+
+        private void Start()
+        {
+            if (Motion.Reduced) { Destroy(this); return; }
+            Init();
+            Apply(0f);
+        }
+
+        /// <summary>Banc et captures : place l'apparition à l'instant t (secondes).</summary>
+        public void Scrub(float t)
+        {
+            Init();
+            Apply(Mathf.Clamp01(t / Seconds));
+        }
+
+        private void Apply(float k)
+        {
+            float e = Motion.EaseOut(k);
+            _group.alpha = e;
+            _rt.anchoredPosition = _home + new Vector2(0f, -Rise * (1f - e));
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime;
+            float k = Mathf.Clamp01(_t / Seconds);
+            Apply(k);
+            if (k >= 1f) Destroy(this);
+        }
+    }
+
     /// <summary>Apparition d'une carte piochée : elle grossit en quelques centièmes de seconde.</summary>
     public sealed class Pop : MonoBehaviour
     {
