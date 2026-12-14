@@ -55,3 +55,7 @@ node_modules/
 /Assets/Resources/AdMobUnit.txt.meta
 
 /release.log
+
+# Dépôt local que le Android Resolver régénère à chaque résolution (srcaar de Firebase convertis en aar)
+/Assets/GeneratedLocalRepo/
+/Assets/GeneratedLocalRepo.meta
