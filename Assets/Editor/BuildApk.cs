@@ -150,7 +150,7 @@ namespace Lullbreakers.EditorTools
         private static readonly Regex TikTokAppIdPattern = new Regex(@"^\d{10,20}$");
         private static readonly Regex AndroidAppIdPattern = new Regex(@"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$");
 
-        private const string DefaultGoogleServices = "Assets/Editor/Release/google-services.json";
+        private const string DefaultGoogleServices = "Release/google-services.json";
         private const string GoogleServicesVariable = "LB_GOOGLE_SERVICES";
         private const string ProjectGoogleServices = "Assets/google-services.json";
         private const string AttributionIdsFile = "Assets/Resources/AttributionIds.txt";
