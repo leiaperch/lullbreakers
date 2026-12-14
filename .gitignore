@@ -53,3 +53,5 @@ node_modules/
 *.jks
 /Assets/Resources/AdMobUnit.txt
 /Assets/Resources/AdMobUnit.txt.meta
+
+/release.log
