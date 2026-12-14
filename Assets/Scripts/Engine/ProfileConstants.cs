@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Lullbreakers.Engine
@@ -37,7 +38,6 @@ namespace Lullbreakers.Engine
         public const int XpWinBonus = 20;
         public const int CassettesPerFightWon = 10;
         public const int CassettesWinBonus = 20;
-        public const int XpPerTier = 100;
 
         public static readonly IReadOnlyList<string> BonusKinds = new[] { RareCard, ExtraLife, StartGoldBonus };
 
@@ -50,6 +50,24 @@ namespace Lullbreakers.Engine
             TierReward.OfCassettes(200), TierReward.OfChampion("crank"), TierReward.OfBonus(RareCard), TierReward.OfChampion("pager"),
         };
         public static int TierCount => TierRewards.Count;
+
+        public const int TierXpFirst = 200;
+        public const int TierXpLast = 1500;
+        public const int TierXpRounding = 10;
+
+        /// <summary>XP que coûte chaque palier, le palier 1 en tête : de 200 à 1500, croissant, arrondi à 10 ; 13 600 au total, environ 50 runs pour toute la Setlist.</summary>
+        public static readonly IReadOnlyList<int> TierXpCosts = BuildTierXpCosts();
+
+        private static int[] BuildTierXpCosts()
+        {
+            var costs = new int[TierRewards.Count];
+            for (int i = 0; i < costs.Length; i++)
+            {
+                double raw = TierXpFirst + i * (double)(TierXpLast - TierXpFirst) / (costs.Length - 1);
+                costs[i] = (int)Math.Round(raw / TierXpRounding, MidpointRounding.AwayFromZero) * TierXpRounding;
+            }
+            return costs;
+        }
 
         public const int DuplicateChampionRefund = 150;
         public const int ChampionPrice = 500;

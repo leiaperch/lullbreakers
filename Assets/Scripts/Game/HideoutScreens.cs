@@ -209,7 +209,7 @@ namespace Lullbreakers.Game
             Ui.Hard(bar.gameObject, 3f, 0f);
             Ui.Size(bar, h: AccountHeight);
             int tier = ProfileRules.TierReached(p);
-            string xp = tier >= ProfileConstants.TierCount ? $"{p.Xp} XP" : $"{ProfileRules.XpInTier(p)}/{ProfileConstants.XpPerTier} XP";
+            string xp = tier >= ProfileConstants.TierCount ? $"{p.Xp} XP" : $"{ProfileRules.XpInTier(p)}/{ProfileRules.NextTierCost(p)} XP";
             AccountCell(bar, "life", "Lives", $"{p.Lives}/{ProfileConstants.MaxReserveLives}{LivesText(p)}");
             AccountCell(bar, "cassette", "Cassettes", p.Cassettes.ToString());
             AccountCell(bar, "tier", "Setlist tier", $"{tier}/{ProfileConstants.TierCount}  {xp}");
@@ -335,7 +335,7 @@ namespace Lullbreakers.Game
 
         private void BuildSetlist()
         {
-            var sheet = HideoutSheet("Setlist", "Setlist", "Every run earns XP, even a lost one. A tier comes every 100 XP.");
+            var sheet = HideoutSheet("Setlist", "Setlist", "Every run earns XP, even a lost one. Each tier asks a little more than the last.");
             var list = ScrollArea(sheet, "Tiers");
             var p = _profile;
             int reached = ProfileRules.TierReached(p);
@@ -373,10 +373,10 @@ namespace Lullbreakers.Game
             Ui.Size(box, w: 230f, flexW: 0f);
             if (tier == reached + 1)
             {
-                Ui.Bar(box, ProfileRules.XpInTier(p) / (float)ProfileConstants.XpPerTier, Pal.Accent);
-                Ui.Label(box, $"{ProfileRules.XpInTier(p)}/{ProfileConstants.XpPerTier} XP", 22, Pal.Ink, TextAnchor.MiddleCenter);
+                Ui.Bar(box, ProfileRules.XpInTier(p) / (float)ProfileRules.NextTierCost(p), Pal.Accent);
+                Ui.Label(box, $"{ProfileRules.XpInTier(p)}/{ProfileRules.NextTierCost(p)} XP", 22, Pal.Ink, TextAnchor.MiddleCenter);
             }
-            else Ui.Label(box, $"{tier * ProfileConstants.XpPerTier - p.Xp} XP to go", 22, Pal.Ink, TextAnchor.MiddleCenter);
+            else Ui.Label(box, $"{ProfileRules.XpToReach(tier) - p.Xp} XP to go", 22, Pal.Ink, TextAnchor.MiddleCenter);
         }
 
         // ---- Dealer ---------------------------------------------------------

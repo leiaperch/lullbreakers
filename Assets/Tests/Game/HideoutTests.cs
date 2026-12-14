@@ -78,7 +78,7 @@ namespace Lullbreakers.Game.Tests
         [Test]
         public void SetlistClaimsReachedTiersOnce()
         {
-            Give(p => p.Xp = 250);
+            Give(p => p.Xp = ProfileRules.XpToReach(2) + 10);
             Open();
             _app.ShowForTest("setlist");
             Assert.IsTrue(Click("claim:1"));

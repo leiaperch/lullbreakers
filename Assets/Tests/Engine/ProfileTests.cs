@@ -118,11 +118,12 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void TierComesEveryHundredXpAndIsClaimedOnce()
+        public void TiersAreReachedByTheirCostAndClaimedOnce()
         {
-            var p = WithXp(2 * ProfileConstants.XpPerTier + 30);
+            var p = WithXp(ProfileRules.XpToReach(2) + 30);
             Assert.AreEqual(2, ProfileRules.TierReached(p));
             Assert.AreEqual(30, ProfileRules.XpInTier(p));
+            Assert.AreEqual(ProfileConstants.TierXpCosts[2], ProfileRules.NextTierCost(p));
             CollectionAssert.AreEqual(new[] { 1, 2 }, ProfileRules.ClaimableTiers(p));
             p = ProfileRules.ClaimTier(p, 1);
             Assert.AreEqual(50, p.Cassettes);
@@ -134,11 +135,35 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
+        public void TierCostsRiseFromTwoHundredToFifteenHundred()
+        {
+            var costs = ProfileConstants.TierXpCosts;
+            Assert.AreEqual(16, costs.Count);
+            Assert.AreEqual(200, costs[0]);
+            Assert.AreEqual(1500, costs[15]);
+            for (int i = 1; i < costs.Count; i++) Assert.Greater(costs[i], costs[i - 1], "palier " + (i + 1));
+            CollectionAssert.AreEqual(new[] { 200, 290, 370, 460, 550, 630, 720, 810, 890, 980, 1070, 1150, 1240, 1330, 1410, 1500 }, costs);
+            Assert.AreEqual(0, ProfileRules.XpToReach(0));
+            Assert.AreEqual(13600, ProfileRules.XpToReach(16));
+        }
+
+        [Test]
+        public void TierIsNotReachedOneXpBeforeItsThreshold()
+        {
+            for (int tier = 1; tier <= 16; tier++)
+            {
+                Assert.AreEqual(tier - 1, ProfileRules.TierReached(WithXp(ProfileRules.XpToReach(tier) - 1)), "palier " + tier);
+                Assert.AreEqual(tier, ProfileRules.TierReached(WithXp(ProfileRules.XpToReach(tier))), "palier " + tier);
+            }
+        }
+
+        [Test]
         public void RouteStopsAtTierSixteenAndGivesEveryReward()
         {
             var p = WithXp(99999);
             Assert.AreEqual(16, ProfileRules.TierReached(p));
-            Assert.AreEqual(ProfileConstants.XpPerTier, ProfileRules.XpInTier(p));
+            Assert.AreEqual(1500, ProfileRules.XpInTier(p));
+            Assert.AreEqual(1500, ProfileRules.NextTierCost(p));
             foreach (int tier in ProfileRules.ClaimableTiers(p)) p = ProfileRules.ClaimTier(p, tier);
             Assert.AreEqual(2, p.Bonuses["rareCard"]);
             Assert.AreEqual(1, p.Bonuses["extraLife"]);
@@ -152,7 +177,7 @@ namespace Lullbreakers.Engine.Tests
         {
             var p = ProfileRules.BuyChampion(Rich(ProfileConstants.ChampionPrice), "lathe");
             Assert.AreEqual(0, p.Cassettes);
-            p.Xp = 2 * ProfileConstants.XpPerTier;
+            p.Xp = ProfileRules.XpToReach(2);
             p = ProfileRules.ClaimTier(p, 2);
             Assert.AreEqual(ProfileConstants.DuplicateChampionRefund, p.Cassettes);
             CollectionAssert.AreEqual(new[] { "lathe" }, p.Unlocked);
@@ -162,7 +187,7 @@ namespace Lullbreakers.Engine.Tests
         [Test]
         public void ClaimedChampionTierRecordsTheChampion()
         {
-            var p = ProfileRules.ClaimTier(WithXp(200), 2);
+            var p = ProfileRules.ClaimTier(WithXp(ProfileRules.XpToReach(2)), 2);
             Assert.IsTrue(p.ClaimedRewards[2].SameAs(TierReward.OfChampion("lathe")));
         }
 

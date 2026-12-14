@@ -400,10 +400,30 @@ namespace Lullbreakers.Engine
             Cassettes = r.Won * ProfileConstants.CassettesPerFightWon + (r.Victory ? ProfileConstants.CassettesWinBonus : 0),
         };
 
-        public static int TierReached(Profile p) => Math.Min(ProfileConstants.TierCount, p.Xp / ProfileConstants.XpPerTier);
+        /// <summary>XP total qu'il faut pour atteindre <paramref name="tier"/> : la somme des coûts jusqu'à lui, 0 pour le palier 0.</summary>
+        public static int XpToReach(int tier)
+        {
+            int sum = 0;
+            for (int i = 0; i < Math.Min(tier, ProfileConstants.TierCount); i++) sum += ProfileConstants.TierXpCosts[i];
+            return sum;
+        }
 
-        /// <summary>XP amassé vers le palier suivant ; la largeur pleine d'un palier quand la route est finie.</summary>
-        public static int XpInTier(Profile p) => TierReached(p) >= ProfileConstants.TierCount ? ProfileConstants.XpPerTier : p.Xp % ProfileConstants.XpPerTier;
+        public static int TierReached(Profile p)
+        {
+            int tier = 0;
+            while (tier < ProfileConstants.TierCount && p.Xp >= XpToReach(tier + 1)) tier++;
+            return tier;
+        }
+
+        /// <summary>Coût du palier en cours ; celui du dernier palier quand la route est finie.</summary>
+        public static int NextTierCost(Profile p) => ProfileConstants.TierXpCosts[Math.Min(TierReached(p), ProfileConstants.TierCount - 1)];
+
+        /// <summary>XP amassé vers le palier suivant ; le coût du dernier palier quand la route est finie.</summary>
+        public static int XpInTier(Profile p)
+        {
+            int tier = TierReached(p);
+            return tier >= ProfileConstants.TierCount ? NextTierCost(p) : p.Xp - XpToReach(tier);
+        }
 
         public static List<int> ClaimableTiers(Profile p)
         {
