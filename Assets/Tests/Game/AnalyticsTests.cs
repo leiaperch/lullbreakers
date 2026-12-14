@@ -140,6 +140,31 @@ namespace Lullbreakers.Game.Tests
             Assert.IsEmpty(client.Purchases);
         }
 
+        // --- build de sortie sans identifiants TikTok ---
+
+        [Test]
+        public void TikTokStaysInactiveWhileItsIdsAreMissing()
+        {
+            Assert.IsFalse(Lullbreakers.EditorTools.BuildApk.TikTokActive("", "", out string warning));
+            StringAssert.Contains("tiktokAppId", warning);
+            Assert.IsFalse(Lullbreakers.EditorTools.BuildApk.TikTokActive(null, null, out _));
+            Assert.IsFalse(Lullbreakers.EditorTools.BuildApk.TikTokActive("REMPLACER_TIKTOK_APP_ID", "com.exemple.jeu", out _));
+            Assert.IsFalse(Lullbreakers.EditorTools.BuildApk.TikTokActive("7000000000000000001", " ", out _), "un seul identifiant ne suffit pas");
+        }
+
+        [Test]
+        public void TikTokIsActiveOnceBothIdsAreFilled()
+        {
+            Assert.IsTrue(Lullbreakers.EditorTools.BuildApk.TikTokActive("7000000000000000001", "com.exemple.jeu", out string warning));
+            Assert.IsNull(warning);
+        }
+
+        [Test]
+        public void WithoutAttributionIdsResourceNoAttributionClientIsBuilt()
+        {
+            Assert.IsNull(Resources.Load<TextAsset>("AttributionIds"), "le fichier n'existe que pendant un build de sortie avec les deux identifiants");
+        }
+
         // --- branchement dans GameServices ---
 
         [Test]

@@ -267,9 +267,30 @@ namespace Lullbreakers.EditorTools
             var config = JsonUtility.FromJson<ReleaseConfig>(File.ReadAllText(path));
             Validate("appId", config?.appId, AppIdPattern, "ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX", path);
             Validate("rewardedUnitId", config.rewardedUnitId, UnitIdPattern, "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX", path);
-            Validate("tiktokAppId", config.tiktokAppId, TikTokAppIdPattern, "TikTok App ID de l'Events Manager, 10 à 20 chiffres", path);
-            Validate("tiktokAndroidAppId", config.tiktokAndroidAppId, AndroidAppIdPattern, "App ID Android de l'Events Manager, de la forme com.exemple.jeu", path);
+            if (TikTokActive(config.tiktokAppId, config.tiktokAndroidAppId, out string warning))
+            {
+                Validate("tiktokAppId", config.tiktokAppId, TikTokAppIdPattern, "TikTok App ID de l'Events Manager, 10 à 20 chiffres", path);
+                Validate("tiktokAndroidAppId", config.tiktokAndroidAppId, AndroidAppIdPattern, "App ID Android de l'Events Manager, de la forme com.exemple.jeu", path);
+            }
+            else
+            {
+                Debug.LogWarning($"[BuildRelease] {warning} Le build part sans attribution TikTok : le SDK n'est jamais démarré.");
+                config.tiktokAppId = config.tiktokAndroidAppId = "";
+            }
             return config;
+        }
+
+        /// <summary>
+        /// TikTok n'est actif que si les deux identifiants sont renseignés. Vides ou encore <c>REMPLACER_*</c> (identifiants disponibles après la publication de l'app),
+        /// le build de sortie continue sans lui ; un identifiant renseigné reste validé.
+        /// </summary>
+        public static bool TikTokActive(string tiktokAppId, string tiktokAndroidAppId, out string warning)
+        {
+            bool Missing(string v) => string.IsNullOrWhiteSpace(v) || v.StartsWith(PlaceholderPrefix);
+            warning = Missing(tiktokAppId) || Missing(tiktokAndroidAppId)
+                ? "tiktokAppId ou tiktokAndroidAppId est vide ou factice."
+                : null;
+            return warning == null;
         }
 
         /// <summary>Chemin du google-services.json du build de sortie : refuse un fichier absent, illisible ou d'une autre application.</summary>
@@ -307,7 +328,7 @@ namespace Lullbreakers.EditorTools
         /// <summary>Écrit les identifiants TikTok lus à l'exécution par <c>AttributionIds</c> ; null supprime le fichier (builds de test : aucun envoi à TikTok).</summary>
         private static void WriteAttributionIds(ReleaseConfig config)
         {
-            if (config == null)
+            if (config == null || string.IsNullOrEmpty(config.tiktokAppId))
             {
                 if (File.Exists(AttributionIdsFile)) AssetDatabase.DeleteAsset(AttributionIdsFile);
                 return;

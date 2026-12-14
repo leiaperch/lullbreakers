@@ -4,6 +4,7 @@
     "references": [
         "Lullbreakers.Engine",
         "Lullbreakers.Game",
+        "Lullbreakers.Editor",
         "UnityEngine.UI",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
