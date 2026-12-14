@@ -28,6 +28,8 @@ namespace Lullbreakers.EditorTools
             EnsureAlwaysIncludedShaders();
             SetAdMobAppId(TestAdMobAppId);
             WriteRewardedUnit(null);
+            WriteAttributionIds(null);
+            RemoveFirebaseConfig();
             EnsureScene();
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
             var options = new BuildPlayerOptions
@@ -145,6 +147,15 @@ namespace Lullbreakers.EditorTools
         private const string MergedManifest = "Library/Bee/Android/Prj/IL2CPP/Gradle/launcher/build/intermediates/packaged_manifests/release/processReleaseManifestForPackage/AndroidManifest.xml";
         private static readonly Regex AppIdPattern = new Regex(@"^ca-app-pub-\d{16}~\d{10}$");
         private static readonly Regex UnitIdPattern = new Regex(@"^ca-app-pub-\d{16}/\d{10}$");
+        private static readonly Regex TikTokAppIdPattern = new Regex(@"^\d{10,20}$");
+        private static readonly Regex AndroidAppIdPattern = new Regex(@"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$");
+
+        private const string DefaultGoogleServices = "Assets/Editor/Release/google-services.json";
+        private const string GoogleServicesVariable = "LB_GOOGLE_SERVICES";
+        private const string ProjectGoogleServices = "Assets/google-services.json";
+        private const string AttributionIdsFile = "Assets/Resources/AttributionIds.txt";
+        /// <summary>Fichiers que les outils Firebase tirent de google-services.json au moment du build.</summary>
+        private static readonly string[] GeneratedFirebaseFiles = { "Assets/StreamingAssets/google-services-desktop.json", "Assets/Plugins/Android/FirebaseApp.androidlib" };
 
         /// <summary>Permissions que le jeu demande lui-même.</summary>
         private static readonly string[] ExpectedPermissions =
@@ -159,6 +170,8 @@ namespace Lullbreakers.EditorTools
             "android.permission.VIBRATE", "android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE",
             "android.permission.ACCESS_ADSERVICES_AD_ID", "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
             "android.permission.ACCESS_ADSERVICES_TOPICS",
+            // Bibliothèque Install Referrer (TikTok et Firebase) : lit la campagne d'origine de l'installation auprès du Play Store.
+            "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
         };
 
         [Serializable]
@@ -166,7 +179,15 @@ namespace Lullbreakers.EditorTools
         {
             public string appId;
             public string rewardedUnitId;
+            public string tiktokAppId;
+            public string tiktokAndroidAppId;
         }
+
+        [Serializable] private sealed class GoogleServices { public GoogleProjectInfo project_info; public GoogleClient[] client; }
+        [Serializable] private sealed class GoogleProjectInfo { public string project_id; }
+        [Serializable] private sealed class GoogleClient { public GoogleClientInfo client_info; }
+        [Serializable] private sealed class GoogleClientInfo { public string mobilesdk_app_id; public GoogleAndroidInfo android_client_info; }
+        [Serializable] private sealed class GoogleAndroidInfo { public string package_name; }
 
         /// <summary>
         /// AAB signé pour Google Play : IL2CPP, ARM64, API 36, identifiants AdMob de production, aucune option de développement.
@@ -175,10 +196,12 @@ namespace Lullbreakers.EditorTools
         public static void BuildRelease()
         {
             string previousAppId = null;
+            bool failed = false;
             try
             {
                 var signing = ReadSigning();
                 var config = ReadReleaseConfig();
+                string googleServices = ReadGoogleServices();
                 ConfigurePlayer();
                 ConfigureRelease(signing);
                 WriteBuildInfo();
@@ -186,6 +209,8 @@ namespace Lullbreakers.EditorTools
                 previousAppId = TestAdMobAppId;
                 SetAdMobAppId(config.appId);
                 WriteRewardedUnit(config.rewardedUnitId);
+                WriteAttributionIds(config);
+                InstallGoogleServices(googleServices);
                 EnsureScene();
                 Directory.CreateDirectory(Path.GetDirectoryName(ReleaseOutputPath));
                 var options = new BuildPlayerOptions
@@ -205,15 +230,18 @@ namespace Lullbreakers.EditorTools
             catch (Exception e)
             {
                 Debug.LogError("[BuildRelease] ECHEC : " + e.Message);
-                EditorApplication.Exit(1);
+                failed = true;
             }
             finally
             {
                 ClearSigning();
                 if (previousAppId != null) SetAdMobAppId(previousAppId);
                 WriteRewardedUnit(null);
+                WriteAttributionIds(null);
+                RemoveFirebaseConfig();
                 AssetDatabase.SaveAssets();
             }
+            if (failed) EditorApplication.Exit(1);
         }
 
         private sealed class Signing
@@ -239,7 +267,53 @@ namespace Lullbreakers.EditorTools
             var config = JsonUtility.FromJson<ReleaseConfig>(File.ReadAllText(path));
             Validate("appId", config?.appId, AppIdPattern, "ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX", path);
             Validate("rewardedUnitId", config.rewardedUnitId, UnitIdPattern, "ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX", path);
+            Validate("tiktokAppId", config.tiktokAppId, TikTokAppIdPattern, "TikTok App ID de l'Events Manager, 10 à 20 chiffres", path);
+            Validate("tiktokAndroidAppId", config.tiktokAndroidAppId, AndroidAppIdPattern, "App ID Android de l'Events Manager, de la forme com.exemple.jeu", path);
             return config;
+        }
+
+        /// <summary>Chemin du google-services.json du build de sortie : refuse un fichier absent, illisible ou d'une autre application.</summary>
+        private static string ReadGoogleServices()
+        {
+            string path = Environment.GetEnvironmentVariable(GoogleServicesVariable);
+            if (string.IsNullOrEmpty(path)) path = DefaultGoogleServices;
+            if (!File.Exists(path))
+                throw new InvalidOperationException($"google-services.json introuvable : {path}. Créer le projet Firebase, y ajouter l'application Android {ApplicationId}, télécharger le fichier et le déposer là (ou pointer {GoogleServicesVariable} dessus).");
+            var data = JsonUtility.FromJson<GoogleServices>(File.ReadAllText(path));
+            if (data?.project_info == null || string.IsNullOrWhiteSpace(data.project_info.project_id) || data.project_info.project_id.StartsWith(PlaceholderPrefix))
+                throw new InvalidOperationException($"{path} n'a pas de project_info.project_id valable : renseigner le fichier téléchargé depuis la console Firebase.");
+            var client = data.client?.FirstOrDefault(c => c?.client_info?.android_client_info?.package_name == ApplicationId);
+            if (client == null)
+                throw new InvalidOperationException($"{path} ne contient aucune application Android {ApplicationId} : ajouter cette application au projet Firebase et retélécharger le fichier.");
+            if (string.IsNullOrWhiteSpace(client.client_info.mobilesdk_app_id) || !client.client_info.mobilesdk_app_id.StartsWith("1:"))
+                throw new InvalidOperationException($"{path} : mobilesdk_app_id absent ou mal formé.");
+            return path;
+        }
+
+        /// <summary>Dépose le fichier à la racine d'Assets, où les outils Firebase le trouvent pour générer les ressources Android.</summary>
+        private static void InstallGoogleServices(string source)
+        {
+            File.Copy(source, ProjectGoogleServices, true);
+            AssetDatabase.ImportAsset(ProjectGoogleServices, ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        /// <summary>Retire le fichier Firebase et ce qu'il a fait générer : un build de test ne doit rien en garder, Analytics y est alors éteint.</summary>
+        private static void RemoveFirebaseConfig()
+        {
+            foreach (string path in new[] { ProjectGoogleServices }.Concat(GeneratedFirebaseFiles))
+                if (File.Exists(path) || Directory.Exists(path)) AssetDatabase.DeleteAsset(path);
+        }
+
+        /// <summary>Écrit les identifiants TikTok lus à l'exécution par <c>AttributionIds</c> ; null supprime le fichier (builds de test : aucun envoi à TikTok).</summary>
+        private static void WriteAttributionIds(ReleaseConfig config)
+        {
+            if (config == null)
+            {
+                if (File.Exists(AttributionIdsFile)) AssetDatabase.DeleteAsset(AttributionIdsFile);
+                return;
+            }
+            File.WriteAllText(AttributionIdsFile, JsonUtility.ToJson(new ReleaseConfig { tiktokAppId = config.tiktokAppId, tiktokAndroidAppId = config.tiktokAndroidAppId }));
+            AssetDatabase.Refresh();
         }
 
         private static void Validate(string field, string value, Regex pattern, string format, string path)
