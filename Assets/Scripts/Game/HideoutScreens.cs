@@ -58,12 +58,16 @@ namespace Lullbreakers.Game
             return true;
         }
 
-        private void Spend(Func<Profile, Profile> change, string done = null)
+        private void Spend(Func<Profile, Profile> change, string done = null, Action spent = null)
         {
-            _note = Mutate(change) ? done : "Not possible right now.";
+            bool ok = Mutate(change);
+            if (ok) spent?.Invoke();
+            _note = ok ? done : "Not possible right now.";
             _confirm = null;
             Render();
         }
+
+        private static void TrackChampionPurchase(string id) => GameServices.Track(AnalyticsEvents.ChampionPurchase, new AnalyticsParam(AnalyticsEvents.Champion, id));
 
         /// <summary>Compte une run finie (hors entraînement) : XP, cassettes, vie de réserve consommée, cartes croisées.</summary>
         private void SettleAccount()
@@ -108,10 +112,15 @@ namespace Lullbreakers.Game
             StartRun(champion, null, prep.Loadout, story, challenge, challenge2);
         }
 
-        private void WatchAd(Action reward)
+        private void WatchAd(string placement, Action reward)
         {
             var ads = GameServices.Ads;
-            void Show() => ads.ShowRewarded(reward, error => { _note = "Ad failed: " + error; Render(); });
+            void Rewarded()
+            {
+                GameServices.Track(AnalyticsEvents.RewardedAdWatched, new AnalyticsParam(AnalyticsEvents.Placement, placement));
+                reward();
+            }
+            void Show() => ads.ShowRewarded(Rewarded, error => { _note = "Ad failed: " + error; Render(); });
             if (ads.IsLoaded) { Show(); return; }
             ads.Load(loaded =>
             {
@@ -299,7 +308,7 @@ namespace Lullbreakers.Game
             Ui.Size(trophies, w: 0f, flexW: 1f);
             if (saved) Ui.Button(list, "continue", "Continue run", ContinueRun, primary: true, size: Ui.Body, height: 100f);
             if (p.Lives < ProfileConstants.MaxReserveLives)
-                WithIcon(Ui.Button(list, "life-ad", "Watch an ad: get a life back", () => WatchAd(() => { Mutate(q => ProfileRules.AddReserveLife(q, NowMs())); _note = "A life is back."; Render(); }), size: Ui.Small, height: 90f), "ad");
+                WithIcon(Ui.Button(list, "life-ad", "Watch an ad: get a life back", () => WatchAd("life", () => { Mutate(q => ProfileRules.AddReserveLife(q, NowMs())); _note = "A life is back."; Render(); }), size: Ui.Small, height: 90f), "ad");
             var note = Note(list);
             note.color = Pal.Text;
             Ui.Button(list, "help", "How to play", () => OpenHelp(View.Hub), size: Ui.Small, height: 90f);
@@ -313,7 +322,7 @@ namespace Lullbreakers.Game
             var line = Ui.Label(panel, $"+{_gains.Xp} XP   +{_gains.Cassettes} cassettes", Ui.Small, Pal.Ink);
             line.name = "gains";
             if (_gains.Cassettes <= 0 || _doubled) return;
-            WithIcon(Ui.Button(panel, "double", "Double the cassettes (watch an ad)", () => WatchAd(() =>
+            WithIcon(Ui.Button(panel, "double", "Double the cassettes (watch an ad)", () => WatchAd("double", () =>
             {
                 _doubled = true;
                 Mutate(q => ProfileRules.AddCassettes(q, _gains.Cassettes));
@@ -379,7 +388,7 @@ namespace Lullbreakers.Game
             var p = _profile;
             Shelf(list, "Daily offer", "ad");
             if (ProfileRules.FreeOfferAvailable(p, NowMs()))
-                WithIcon(Ui.Button(list, "daily", $"{ProfileConstants.FreeOfferCassettes} cassettes, watch an ad", () => WatchAd(() => Spend(q => ProfileRules.ClaimFreeOffer(q, NowMs()), "Cassettes added.")), primary: true, size: Ui.Small, height: 90f), "ad");
+                WithIcon(Ui.Button(list, "daily", $"{ProfileConstants.FreeOfferCassettes} cassettes, watch an ad", () => WatchAd("daily", () => Spend(q => ProfileRules.ClaimFreeOffer(q, NowMs()), "Cassettes added.")), primary: true, size: Ui.Small, height: 90f), "ad");
             else SideAction(list, "daily", "Taken today, come back tomorrow", false, null, true, 0f);
             Shelf(list, "Champions", "champion");
             var locked = GameText.Champions.Where(c => !ProfileRules.IsUnlocked(p, c.Id)).Select(c => c.Id).ToList();
@@ -436,7 +445,7 @@ namespace Lullbreakers.Game
             bool can = p.Cassettes >= price;
             var def = Cards.Champions[id];
             var row = OfferRow(list, "offer:" + id, Art.Token(id), def.Name, (ProfileRules.TierOfChampion(id) > 0 ? $"Setlist tier {ProfileRules.TierOfChampion(id)}" : "Dealer only") + Short(p, price));
-            WithIcon(SideAction(row, "buy:" + id, $"Unlock for {price} cassettes", can, () => Spend(q => ProfileRules.BuyChampion(q, id), def.Name + " is yours.")), "cassette");
+            WithIcon(SideAction(row, "buy:" + id, $"Unlock for {price} cassettes", can, () => Spend(q => ProfileRules.BuyChampion(q, id), def.Name + " is yours.", () => TrackChampionPurchase(id))), "cassette");
         }
 
         private void BonusOffer(Transform list, Profile p, string kind)
@@ -539,7 +548,7 @@ namespace Lullbreakers.Game
             string key = "unlock:" + id;
             var b = Ui.Button(box, key, _confirm == key ? $"Confirm: spend {price} cassettes" : $"Unlock for {price} cassettes", () =>
             {
-                if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), Cards.Champions[id].Name + " is yours.");
+                if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), Cards.Champions[id].Name + " is yours.", () => TrackChampionPurchase(id));
                 else { _confirm = key; _note = $"Press again to spend {price} cassettes on {Cards.Champions[id].Name}."; Render(); }
             }, primary: can, size: 22, height: 76f);
             Ui.IconOn(b, Art.Icon("cassette"));

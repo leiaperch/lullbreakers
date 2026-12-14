@@ -26,6 +26,8 @@ namespace Lullbreakers.Game
             public bool Trial;
             public View From;
             public string Detail;
+            /// <summary>L'événement de fin de tutoriel a déjà été envoyé pour ce combat.</summary>
+            public bool Reported;
         }
 
         private GuidedFight _fight;
@@ -120,7 +122,8 @@ namespace Lullbreakers.Game
             string name = Cards.Champions[id].Name;
             _overlayKind = null;
             _keepFor = null;
-            if (!Mutate(p => ProfileRules.BuyChampion(p, id)))
+            if (Mutate(p => ProfileRules.BuyChampion(p, id))) TrackChampionPurchase(id);
+            else
             {
                 _note = $"{name} could not be unlocked: not enough cassettes.";
                 Render();
@@ -217,6 +220,11 @@ namespace Lullbreakers.Game
             combat.offsetMax = new Vector2(0f, -(GuideBandCss + GuideGapCss) * K);
             combat.localScale = Vector3.one * Mathf.Min(1f, below / CombatDesignCss);
             BuildGuideBand(mode, now);
+            if (mode == GuideMode.Won && !_fight.Reported)
+            {
+                _fight.Reported = true;
+                GameServices.Track(AnalyticsEvents.TutorialComplete, new AnalyticsParam(AnalyticsEvents.Champion, _fight.Champion));
+            }
             if (mode == GuideMode.Won && _fight.Trial && _holdTimer == null && Application.isPlaying) _holdTimer = StartCoroutine(HoldThenKeep());
             if (mode != GuideMode.Step) return;
             var target = GuideTarget(combat, now.Step.Target, snap);

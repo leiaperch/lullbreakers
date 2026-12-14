@@ -10,9 +10,21 @@ namespace Lullbreakers.Services.Android
         private static void Install()
         {
 #if !UNITY_EDITOR
-            GameServices.Install(new UmpConsentService(), new AdMobAdsService(), new PlayBillingPurchaseService(), null);
+            GameServices.Install(new UmpConsentService(), new AdMobAdsService(), new PlayBillingPurchaseService(), null, Analytics());
 #endif
         }
+
+#if !UNITY_EDITOR
+        /// <summary>Firebase si le build porte sa configuration, TikTok si le build de sortie porte ses identifiants ; chacun attend la réponse UMP.</summary>
+        private static IAnalyticsSink Analytics()
+        {
+            var sinks = new System.Collections.Generic.List<IAnalyticsSink>();
+            if (FirebaseAnalyticsSink.Configured) sinks.Add(new FirebaseAnalyticsSink());
+            var ids = AttributionIds.Load();
+            if (ids != null) sinks.Add(new AttributionGate(new TikTokAttributionClient(ids)));
+            return sinks.Count == 0 ? null : new CompositeAnalyticsSink(sinks.ToArray());
+        }
+#endif
     }
 
     /// <summary>Identifiants de TEST officiels de Google (exemples publics) pour les builds de test ; le build de sortie embarque ceux du compte AdMob.</summary>

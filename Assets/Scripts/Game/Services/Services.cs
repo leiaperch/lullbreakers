@@ -9,6 +9,9 @@ namespace Lullbreakers.Game
         public string Id;
         public int Coins;
         public string Price = "";
+        /// <summary>Prix payé, tel que le magasin le localise, et son code ISO 4217 ; 0 et « » tant que le magasin n'a rien rendu.</summary>
+        public double Amount;
+        public string Currency = "";
     }
 
     /// <summary>Identifiants placeholder des paquets de monnaie, à remplacer par ceux de la Play Console.</summary>
@@ -36,6 +39,8 @@ namespace Lullbreakers.Game
         bool CanRequestAds { get; }
         /// <summary>Vrai quand l'entrée « Confidentialité » doit rouvrir le formulaire.</summary>
         bool PrivacyOptionsRequired { get; }
+        /// <summary>La réponse du joueur traduite en signaux du Consent Mode v2.</summary>
+        ConsentChoices Choices { get; }
         /// <summary>Met à jour l'état puis montre le formulaire s'il est requis ; rend CanRequestAds.</summary>
         void Gather(Action<bool> done);
         /// <summary>Rouvre le formulaire de choix ; rend un message d'erreur ou null.</summary>
@@ -71,7 +76,7 @@ namespace Lullbreakers.Game
         void SetKey(string key, string value);
     }
 
-    /// <summary>Adaptateur vide : le projet Firebase n'existe pas encore.</summary>
+    /// <summary>Adaptateur vide : Crashlytics n'est pas installé.</summary>
     public sealed class NullCrashReporter : ICrashReporter
     {
         public void Log(string message) { }
@@ -86,19 +91,43 @@ namespace Lullbreakers.Game
         public static IAdsService Ads { get; private set; } = new FakeAdsService();
         public static IPurchaseService Purchases { get; private set; } = new FakePurchaseService();
         public static ICrashReporter Crash { get; private set; } = new NullCrashReporter();
+        /// <summary>Mesures de jeu (Firebase) et attribution des campagnes (TikTok) ; chacun suit le consentement par <see cref="IAnalyticsSink.ApplyConsent"/>.</summary>
+        public static IAnalyticsSink Analytics { get; private set; } = new NullAnalyticsSink();
         private static bool _started;
 
-        public static void Install(IConsentService consent, IAdsService ads, IPurchaseService purchases, ICrashReporter crash)
+        public static void Install(IConsentService consent, IAdsService ads, IPurchaseService purchases, ICrashReporter crash, IAnalyticsSink analytics = null)
         {
             Consent = consent ?? Consent;
             Ads = ads ?? Ads;
             Purchases = purchases ?? Purchases;
             Crash = crash ?? Crash;
+            Analytics = analytics ?? Analytics;
             _started = false;
         }
 
         /// <summary>Remet les faux (tests).</summary>
-        public static void UseFakes() => Install(new FakeConsentService(), new FakeAdsService(), new FakePurchaseService(), new NullCrashReporter());
+        public static void UseFakes() => Install(new FakeConsentService(), new FakeAdsService(), new FakePurchaseService(), new NullCrashReporter(), new FakeAnalyticsSink());
+
+        public static void Track(string name, params AnalyticsParam[] parameters) => Analytics.Log(name, parameters);
+
+        /// <summary>Un paquet de cassettes payé : l'événement du jeu, puis l'achat avec son montant pour les destinataires de revenu.</summary>
+        public static void TrackPackPurchase(string packId, double amount, string currency)
+        {
+            Track(AnalyticsEvents.CassettePackPurchase, new AnalyticsParam(AnalyticsEvents.PackId, packId));
+            Analytics.Purchase(packId, amount, currency);
+        }
+
+        /// <summary>Rouvre le formulaire de choix, puis transmet la nouvelle réponse aux destinataires : un accord retiré arrête l'attribution.</summary>
+        public static void OpenPrivacyOptions(Action<string> done)
+        {
+            Consent.ShowPrivacyOptions(error =>
+            {
+                ApplyConsent();
+                done?.Invoke(error);
+            });
+        }
+
+        private static void ApplyConsent() => Analytics.ApplyConsent(Consent.Choices);
 
         /// <summary>Premier lancement : consentement d'abord, puis seulement les pubs et les achats. Sans effet au deuxième appel.</summary>
         public static void Start()
@@ -108,6 +137,7 @@ namespace Lullbreakers.Game
             Purchases.Initialize(_ => { });
             Consent.Gather(canRequestAds =>
             {
+                ApplyConsent();
                 if (canRequestAds) Ads.Initialize(() => Ads.Load(_ => { }));
             });
         }
@@ -118,6 +148,9 @@ namespace Lullbreakers.Game
         public ConsentStatus Status { get; private set; } = ConsentStatus.Unknown;
         public bool CanRequestAds => Status == ConsentStatus.Obtained || Status == ConsentStatus.NotRequired;
         public bool PrivacyOptionsRequired { get; set; } = true;
+        /// <summary>Ce que rend <see cref="Choices"/> une fois le formulaire passé ; tout accordé par défaut.</summary>
+        public ConsentChoices Answer = new ConsentChoices(true, true, true, true, true);
+        public ConsentChoices Choices => Status == ConsentStatus.Unknown ? ConsentChoices.Denied : Answer;
         public int GatherCalls, PrivacyCalls;
 
         public void Gather(Action<bool> done)
@@ -182,6 +215,7 @@ namespace Lullbreakers.Game
         {
             var pack = _packs.Find(p => p.Id == productId);
             if (!IsReady || pack == null) { done?.Invoke(0, "unknown product"); return; }
+            GameServices.TrackPackPurchase(pack.Id, pack.Amount, pack.Currency);
             done?.Invoke(pack.Coins, null);
         }
 

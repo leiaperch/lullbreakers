@@ -178,7 +178,7 @@ namespace Lullbreakers.Game
             string text = !can ? (ProfileRules.TierOfChampion(id) > 0 ? $"Locked: Setlist tier {ProfileRules.TierOfChampion(id)}" : "Locked: dealer only") : _confirm == key ? $"Confirm: spend {ProfileConstants.ChampionPrice} cassettes" : $"Unlock for {ProfileConstants.ChampionPrice} cassettes";
             var b = MenuButton(root, can ? "unlock" : "locked", text, 36f, 863f - TopPx, 378f, 77f, 16f, can, () =>
             {
-                if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), null);
+                if (_confirm == key) Spend(q => ProfileRules.BuyChampion(q, id), null, () => TrackChampionPurchase(id));
                 else { _confirm = key; Render(); }
             });
             b.interactable = can;

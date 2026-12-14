@@ -92,7 +92,7 @@ namespace Lullbreakers.Game
             SliderRow(list, "voice", "Voice", _store.VoiceVolume, v => { _store.VoiceVolume = v; Levels.Voice = v; });
             ToggleRow(list, "vibration", "Vibration", _store.Vibration, () => { _store.Vibration = !_store.Vibration; Levels.Vibration = _store.Vibration; });
             ToggleRow(list, "reduce-motion", "Reduce animations", _store.ReduceMotion, () => { _store.ReduceMotion = !_store.ReduceMotion; Levels.ReduceMotion = _store.ReduceMotion; });
-            ActionButton(list, "privacy", "Privacy options", () => GameServices.Consent.ShowPrivacyOptions(error => Note(error ?? "Privacy choices saved.")));
+            ActionButton(list, "privacy", "Privacy options", () => GameServices.OpenPrivacyOptions(error => Note(error ?? "Privacy choices saved.")));
             ActionButton(list, "privacy-policy", "Privacy policy", () => Application.OpenURL(PrivacyPolicyUrl));
             ActionButton(list, "restore", "Restore purchases", () => GameServices.Purchases.Restore((count, error) => Note(error ?? (count == 0 ? "No purchase to restore." : $"{count} purchase(s) restored."))));
             EraseRows(list);

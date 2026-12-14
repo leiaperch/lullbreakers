@@ -260,6 +260,7 @@ namespace Lullbreakers.Game
                     {
                         _store.Runs += 1;
                         if (_s.Run.Result == "victory") _store.Wins += 1;
+                        TrackRunEnd();
                         SettleAccount();
                     }
                 }
@@ -278,8 +279,22 @@ namespace Lullbreakers.Game
             _recorded = false;
             _view = View.Run;
             _overlayKind = null;
+            GameServices.Track(AnalyticsEvents.RunStart, new AnalyticsParam(AnalyticsEvents.Champion, champion), new AnalyticsParam(AnalyticsEvents.Mode, ModeOf(_s)));
             Persist();
             Render();
+        }
+
+        private static string ModeOf(GameSession s) => s.Story ? "story" : s.Challenge ? "challenge" : s.Challenge2 ? "challenge2" : "run";
+
+        private void TrackRunEnd()
+        {
+            var run = _s.Run;
+            GameServices.Track(AnalyticsEvents.RunEnd,
+                new AnalyticsParam(AnalyticsEvents.Champion, run.Champion),
+                new AnalyticsParam(AnalyticsEvents.Mode, ModeOf(_s)),
+                new AnalyticsParam(AnalyticsEvents.Result, run.Result == "victory" ? AnalyticsEvents.ResultVictory : AnalyticsEvents.ResultDefeat),
+                new AnalyticsParam(AnalyticsEvents.District, run.District + 1),
+                new AnalyticsParam(AnalyticsEvents.Crossroad, run.Crossroad));
         }
 
         private void ContinueRun()

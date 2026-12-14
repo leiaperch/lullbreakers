@@ -44,7 +44,7 @@ namespace Lullbreakers.Services.Android
             foreach (var pack in _packs)
             {
                 var product = controller.products.WithID(pack.Id);
-                if (product != null && product.metadata != null) pack.Price = product.metadata.localizedPriceString;
+                if (product != null && product.metadata != null) Price(pack, product);
             }
             Finish(true);
         }
@@ -58,8 +58,20 @@ namespace Lullbreakers.Services.Android
             var pack = _packs.Find(p => p.Id == args.purchasedProduct.definition.id);
             var done = _pending;
             _pending = null;
+            if (pack != null)
+            {
+                if (args.purchasedProduct.metadata != null) Price(pack, args.purchasedProduct);
+                GameServices.TrackPackPurchase(pack.Id, pack.Amount, pack.Currency);
+            }
             done?.Invoke(pack?.Coins ?? 0, pack == null ? "unknown product" : null);
             return PurchaseProcessingResult.Complete;
+        }
+
+        private static void Price(CoinPack pack, Product product)
+        {
+            pack.Price = product.metadata.localizedPriceString;
+            pack.Amount = (double)product.metadata.localizedPrice;
+            pack.Currency = product.metadata.isoCurrencyCode ?? "";
         }
 
         public void OnPurchaseFailed(Product product, PurchaseFailureReason reason) => Fail(reason.ToString());

@@ -1,5 +1,6 @@
 using System;
 using Lullbreakers.Game;
+using UnityEngine;
 using Ump = GoogleMobileAds.Ump.Api;
 
 namespace Lullbreakers.Services.Android
@@ -24,6 +25,24 @@ namespace Lullbreakers.Services.Android
         public bool CanRequestAds => Ump.ConsentInformation.CanRequestAds();
 
         public bool PrivacyOptionsRequired => Ump.ConsentInformation.PrivacyOptionsRequirementStatus == Ump.PrivacyOptionsRequirementStatus.Required;
+
+        private const string PurposeConsentsKey = "IABTCF_PurposeConsents";
+
+        /// <summary>La réponse UMP en signaux Consent Mode ; les finalités sont lues dans les préférences par défaut, où l'UMP écrit la chaîne TCF.</summary>
+        public ConsentChoices Choices => ConsentChoices.From(Status, ReadPurposes());
+
+        private static string ReadPurposes()
+        {
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var manager = new AndroidJavaClass("android.preference.PreferenceManager"))
+                using (var prefs = manager.CallStatic<AndroidJavaObject>("getDefaultSharedPreferences", activity))
+                    return prefs.Call<string>("getString", PurposeConsentsKey, "");
+            }
+            catch (Exception) { return ""; }
+        }
 
         public void Gather(Action<bool> done)
         {
