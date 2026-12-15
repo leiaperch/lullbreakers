@@ -13,8 +13,8 @@ namespace Lullbreakers.Game
     {
         private const double StartLead = 0.25;
         private const double ScheduleAhead = 3.0;
-        private const float LayerFade = 0.03f;
-        private const float CutFade = 0.02f;
+        private const float LayerFade = (float)BandGrid.FadeSeconds;
+        private const float DuckFade = 0.05f;
         private const float StopFade = 0.4f;
         private const float BusVolume = 0.8f;
         private const string LoopsPath = "Loops/";
@@ -28,6 +28,10 @@ namespace Lullbreakers.Game
             public readonly AudioSource[] Sources = new AudioSource[2];
             public int Next;
             public float Volume;
+            public float From;
+            public float Goal;
+            public float RampTime;
+            public float RampSeconds = LayerFade;
         }
 
         private sealed class OneShot
@@ -52,7 +56,7 @@ namespace Lullbreakers.Game
 
         /// <summary>Part du son du joueur qu'on laisse passer (0 à 1) : le silence de The Lull l'efface, la bascule le rend.</summary>
         public void SetDuck(float share) => _duck = Mathf.Clamp01(share);
-        private float _fade = LayerFade;
+        private bool _ducked;
         private bool _live;
         private bool _ringing;
         private AudioSource _scene;
@@ -67,12 +71,12 @@ namespace Lullbreakers.Game
             Halt();
             _champion = champion;
             _plan = new LivePlan(champion);
-            _plan.ResetTurn(allyCardId);
+            _plan.StartTurn(allyCardId);
             foreach (var name in BandNames.Base(champion)) _layers[name] = NewLayer(name);
             _gridStart = AudioSettings.dspTime + StartLead;
             _nextSpanBar = 1;
             _nextOneShotBar = 1;
-            _fade = LayerFade;
+            _ducked = false;
             _master = 1f;
             _live = true;
             _ringing = true;
@@ -83,7 +87,7 @@ namespace Lullbreakers.Game
         public void Turn(string allyCardId)
         {
             if (!_live) return;
-            _plan.ResetTurn(allyCardId);
+            _plan.StartTurn(allyCardId);
         }
 
         /// <summary>Une carte jouée : sa couche entre au prochain temps de la grille, ou après la coupure si ce temps y tombe.</summary>
@@ -111,7 +115,6 @@ namespace Lullbreakers.Game
         {
             if (!_live) return;
             _live = false;
-            _fade = StopFade;
             _pending.Clear();
             foreach (var shot in _oneShots) if (!shot.Keep && shot.Source != null) shot.Source.Stop();
         }
@@ -269,24 +272,33 @@ namespace Lullbreakers.Game
             var (bar, beat) = BandGrid.Position(now, _gridStart);
             float dt = Time.unscaledDeltaTime;
             bool hasDrop = Clip(BandNames.Drop(_champion)) != null;
-            float masterTarget = _live && !BandGrid.CutActive(bar, beat, hasDrop) ? 1f : 0f;
-            _master = Mathf.MoveTowards(_master, masterTarget, dt / (_live ? CutFade : _fade));
+            bool cut = _live && BandGrid.CutActive(bar, beat, hasDrop);
+            float masterTarget = _live && !cut ? 1f : (_live ? (float)LivePlan.CutMasterGain : 0f);
+            float masterSpeed = _live ? (1f - (float)LivePlan.CutMasterGain) / LayerFade : 1f / StopFade;
+            _master = Mathf.MoveTowards(_master, masterTarget, dt * masterSpeed);
             var wanted = new Dictionary<string, float>();
+            bool ducked = _live && IsDucked(now);
             if (_live)
             {
-                bool ducked = IsDucked(now);
-                foreach (var target in _plan.Targets(BandGrid.DrumsOut(bar)))
+                foreach (var target in _plan.Targets())
                 {
                     if (ducked && BandNames.TypeOf(target.Name) == "attack") continue;
                     wanted[target.Name] = (float)target.Gain;
                 }
             }
+            double sum = 0.0;
             foreach (var pair in _layers)
             {
                 var layer = pair.Value;
                 float goal = wanted.TryGetValue(pair.Key, out float gain) ? gain : 0f;
-                layer.Volume = Mathf.MoveTowards(layer.Volume, goal, dt / _fade * 1.5f);
-                float volume = layer.Volume * _master * _duck * BusVolume * Levels.Music;
+                StepLayer(layer, goal, dt, ducked != _ducked && BandNames.TypeOf(pair.Key) == "attack");
+                sum += layer.Volume;
+            }
+            _ducked = ducked;
+            float limit = (float)LivePlan.CeilingScale(sum);
+            foreach (var layer in _layers.Values)
+            {
+                float volume = layer.Volume * limit * _master * _duck * BusVolume * Levels.Music;
                 foreach (var source in layer.Sources) source.volume = volume;
             }
             for (int i = _oneShots.Count - 1; i >= 0; i--)
@@ -295,6 +307,29 @@ namespace Lullbreakers.Game
                 if (shot.Source == null) { _oneShots.RemoveAt(i); continue; }
                 if (AudioSettings.dspTime > shot.EndsAt) { Destroy(shot.Source.gameObject); _oneShots.RemoveAt(i); }
             }
+        }
+
+        /// <summary>
+        /// En direct, le gain va à son but en un temps de la grille (le retrait ou le retour de la batterie d'un one-shot en
+        /// <see cref="DuckFade"/>) ; à l'arrêt, il fond en <see cref="StopFade"/>.
+        /// </summary>
+        private void StepLayer(Layer layer, float goal, float dt, bool duckEdge)
+        {
+            if (!_live)
+            {
+                layer.Volume = Mathf.MoveTowards(layer.Volume, goal, dt / StopFade * 1.5f);
+                layer.Goal = goal;
+                return;
+            }
+            if (goal != layer.Goal)
+            {
+                layer.From = layer.Volume;
+                layer.Goal = goal;
+                layer.RampTime = 0f;
+                layer.RampSeconds = duckEdge ? DuckFade : LayerFade;
+            }
+            layer.RampTime += dt;
+            layer.Volume = Mathf.Lerp(layer.From, layer.Goal, Mathf.Clamp01(layer.RampTime / layer.RampSeconds));
         }
 
         private bool IsDucked(double now)

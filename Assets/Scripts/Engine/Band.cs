@@ -20,8 +20,9 @@ namespace Lullbreakers.Engine
         public const int RiseBar = 12;
         public const int DropBar = 16;
         public const int CutFirstBeat = 3;
-        private const int SparseFirstBar = 9;
-        private const int SparseLastBar = 12;
+        /// <summary>Un changement de gain d'une couche, comme la descente et la remontée de la coupure, dure un temps de la grille.</summary>
+        public const int FadeBeats = 1;
+        public const double FadeSeconds = FadeBeats * BeatSeconds;
         private static readonly int[] CutBars = { 8, 16 };
         private static readonly string[] VariantBySpan = { "a", "b", "a", "c" };
 
@@ -34,12 +35,6 @@ namespace Lullbreakers.Engine
         public static int NextSpanBar(int bar) => ((bar - 1) / SpanBars + 1) * SpanBars + 1;
 
         public static bool IsCut(int bar, int beat) => Array.IndexOf(CutBars, BarInCycle(bar)) >= 0 && beat >= CutFirstBeat;
-
-        public static bool DrumsOut(int bar)
-        {
-            int inCycle = BarInCycle(bar);
-            return inCycle >= SparseFirstBar && inCycle <= SparseLastBar;
-        }
 
         /// <summary>One-shot qui mène hors de la mesure : "drop" quand la section C se termine, "rise" à la mesure 12 quand la suivante est C, sinon null.</summary>
         public static string TransitionAt(int bar)
@@ -142,15 +137,24 @@ namespace Lullbreakers.Engine
         private static readonly string[] DrumOneShotChampions = { "keena", "lathe", "rally", "mend", "fray", "tarry", "crank", "pager", "silt" };
     }
 
-    /// <summary>Couches du groupe pendant un tour du joueur et leur gain.</summary>
+    /// <summary>Couches du groupe pendant un combat et leur gain : elles s'accumulent, celles des tours passés jouent à moitié.</summary>
     public sealed class LivePlan
     {
         public const double LoudGain = 1.4125375446227544; // +3 dB
         public const double GravyGain = 0.8710; // -1,2 dB
-        public const double SocleGain = 0.5011872336272722; // -6 dB
+        /// <summary>Gain de la seule couche Guard de base, tant qu'aucune carte n'a été jouée dans le combat (-12 dB).</summary>
+        public const double StartGain = 0.25;
+        /// <summary>Facteur sur le gain plein d'une couche jouée à un tour précédent.</summary>
+        public const double AgedFactor = 0.5;
+        /// <summary>Gain du master du groupe sur les temps de la coupure : il ne tombe plus à 0.</summary>
+        public const double CutMasterGain = 0.5;
+        /// <summary>Plafond de la somme des gains des couches : au-delà, toutes baissent du même facteur.</summary>
+        public const double MixCeiling = 2.0;
+        private static readonly string[] TypeOrder = { "attack", "guard", "trick", "anthem" };
         private readonly string _champion;
-        private readonly Dictionary<string, bool> _played = new Dictionary<string, bool>();
+        private readonly Dictionary<string, (bool loud, int turn)> _played = new Dictionary<string, (bool, int)>();
         private string _ally;
+        private int _turn;
 
         public LivePlan(string champion) { _champion = champion; }
 
@@ -161,10 +165,11 @@ namespace Lullbreakers.Engine
             public Target(string name, double gain) { Name = name; Gain = gain; }
         }
 
-        public void ResetTurn(string allyCardId)
+        /// <summary>Ouvre un tour : les couches jouées avant passent à la moitié de leur gain ; l'allié est celui sur scène.</summary>
+        public void StartTurn(string allyCardId)
         {
+            _turn++;
             _ally = BandNames.Ally(_champion, allyCardId);
-            _played.Clear();
         }
 
         /// <summary>Note une carte jouée. Les types Status et inconnus ne changent rien.</summary>
@@ -177,7 +182,8 @@ namespace Lullbreakers.Engine
             }
             string prefix = PrefixOf(type);
             if (prefix == null) return;
-            _played[prefix] = (_played.TryGetValue(prefix, out bool before) && before) || loud;
+            bool keepLoud = _played.TryGetValue(prefix, out var before) && before.turn == _turn && before.loud;
+            _played[prefix] = (loud || keepLoud, _turn);
         }
 
         private static string PrefixOf(CardType type)
@@ -198,26 +204,21 @@ namespace Lullbreakers.Engine
             return name.EndsWith("_loud", StringComparison.Ordinal) ? LoudGain : 1.0;
         }
 
-        public static double Scale(int count) => 1.0 / Math.Sqrt(Math.Max(1, count));
+        /// <summary>Facteur à appliquer à toutes les couches quand la somme de leurs gains dépasse <see cref="MixCeiling"/>.</summary>
+        public static double CeilingScale(double sumOfGains) => sumOfGains > MixCeiling ? MixCeiling / sumOfGains : 1.0;
 
-        /// <summary>Couches à jouer. En <paramref name="sparse"/>, la couche Attack de base se tait tant qu'aucune carte Attack n'est jouée.</summary>
-        public List<Target> Targets(bool sparse = false)
+        /// <summary>Couches à jouer : la seule couche Guard de base tant qu'aucune carte n'est jouée, puis les couches des cartes et l'allié.</summary>
+        public List<Target> Targets()
         {
-            double scale = Scale(_played.Count + (_ally != null ? 1 : 0));
             var layers = new List<Target>();
-            foreach (var prefix in new[] { "attack", "guard", "trick", "anthem" })
+            if (_played.Count == 0) layers.Add(new Target(BandNames.Layer(_champion, "guard"), StartGain));
+            foreach (var prefix in TypeOrder)
             {
-                if (_played.TryGetValue(prefix, out bool loud))
-                {
-                    string name = BandNames.Layer(_champion, prefix, loud);
-                    layers.Add(new Target(name, LayerGain(name) * scale));
-                }
-                else if ((prefix == "attack" || prefix == "guard") && !(sparse && prefix == "attack"))
-                {
-                    layers.Add(new Target(BandNames.Layer(_champion, prefix), SocleGain));
-                }
+                if (!_played.TryGetValue(prefix, out var card)) continue;
+                string name = BandNames.Layer(_champion, prefix, card.loud);
+                layers.Add(new Target(name, LayerGain(name) * (card.turn == _turn ? 1.0 : AgedFactor)));
             }
-            if (_ally != null) layers.Add(new Target(_ally, LayerGain(_ally) * scale));
+            if (_ally != null) layers.Add(new Target(_ally, LayerGain(_ally)));
             return layers;
         }
     }

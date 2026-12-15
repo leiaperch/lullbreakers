@@ -45,12 +45,13 @@ namespace Lullbreakers.Engine.Tests
         }
 
         [Test]
-        public void DrumsAreOutFromBarNineToTwelve()
+        public void TheConstantsOfTheRule()
         {
-            Assert.IsFalse(BandGrid.DrumsOut(8));
-            Assert.IsTrue(BandGrid.DrumsOut(9));
-            Assert.IsTrue(BandGrid.DrumsOut(12));
-            Assert.IsFalse(BandGrid.DrumsOut(13));
+            Assert.AreEqual(0.25, LivePlan.StartGain);
+            Assert.AreEqual(0.5, LivePlan.AgedFactor);
+            Assert.AreEqual(0.5, LivePlan.CutMasterGain);
+            Assert.AreEqual(BandGrid.BeatSeconds, BandGrid.FadeSeconds, 1e-12);
+            Assert.AreEqual(60.0 / 96.0, BandGrid.FadeSeconds, 1e-12);
         }
 
         [Test]
@@ -89,51 +90,130 @@ namespace Lullbreakers.Engine.Tests
             foreach (var champion in new[] { "keena", "lathe", "bodge", "rally", "mend" }) Assert.AreEqual(6, BandNames.Base(champion).Count, champion);
         }
 
-        [Test]
-        public void QuietTurnPlaysTheTwoSocleLayers()
+        private static LivePlan Started(string champion, string ally = null)
         {
-            var plan = new LivePlan("rasp");
-            plan.ResetTurn(null);
-            var targets = plan.Targets();
-            CollectionAssert.AreEqual(new[] { "attack_quiet", "guard_quiet" }, targets.Select(t => t.Name).ToArray());
-            Assert.AreEqual(LivePlan.SocleGain, targets[0].Gain, 1e-9);
+            var plan = new LivePlan(champion);
+            plan.StartTurn(ally);
+            return plan;
+        }
+
+        private static double GainOf(LivePlan plan, string name) => plan.Targets().First(t => t.Name == name).Gain;
+
+        [Test]
+        public void ACombatStartsOnTheLoneGuardLayerAtAQuarter()
+        {
+            var targets = Started("rasp").Targets();
+            Assert.AreEqual(1, targets.Count);
+            Assert.AreEqual("guard_quiet", targets[0].Name);
+            Assert.AreEqual(0.25, targets[0].Gain, 1e-12);
+            Assert.AreEqual("keena_guard", Started("keena").Targets()[0].Name);
         }
 
         [Test]
-        public void PlayedCardsReplaceTheSocleAndScaleTheMix()
+        public void TheAllyJoinsTheLoneGuardAtItsOwnGain()
         {
-            var plan = new LivePlan("rasp");
-            plan.ResetTurn("gravy");
+            var targets = Started("rasp", "gravy").Targets();
+            CollectionAssert.AreEqual(new[] { "guard_quiet", "gravy" }, targets.Select(t => t.Name).ToArray());
+            Assert.AreEqual(LivePlan.GravyGain, targets[1].Gain, 1e-12);
+        }
+
+        [Test]
+        public void TheFirstCardRemovesTheBaseGuardAndPlaysAtFullGain()
+        {
+            var plan = Started("rasp");
+            plan.PlayCard(CardType.Attack, loud: false, "hit");
+            var targets = plan.Targets();
+            CollectionAssert.AreEqual(new[] { "attack_quiet" }, targets.Select(t => t.Name).ToArray());
+            Assert.AreEqual(1.0, targets[0].Gain, 1e-12);
+        }
+
+        [Test]
+        public void LayersAccumulateWithoutTheSquareRootScale()
+        {
+            var plan = Started("rasp", "nightjar");
             plan.PlayCard(CardType.Attack, loud: true, "hit");
             plan.PlayCard(CardType.Trick, loud: false, "x");
+            plan.PlayCard(CardType.Anthem, loud: false, "y");
             var targets = plan.Targets();
-            CollectionAssert.AreEqual(new[] { "attack_loud", "guard_quiet", "trick_quiet", "gravy" }, targets.Select(t => t.Name).ToArray());
-            double scale = 1.0 / System.Math.Sqrt(3);
-            Assert.AreEqual(LivePlan.LoudGain * scale, targets[0].Gain, 1e-9);
-            Assert.AreEqual(LivePlan.SocleGain, targets[1].Gain, 1e-9);
-            Assert.AreEqual(LivePlan.GravyGain * scale, targets[3].Gain, 1e-9);
+            CollectionAssert.AreEqual(new[] { "attack_loud", "trick_quiet", "anthem_quiet", "nightjar" }, targets.Select(t => t.Name).ToArray());
+            Assert.AreEqual(LivePlan.LoudGain, targets[0].Gain, 1e-12);
+            Assert.AreEqual(1.0, targets[1].Gain, 1e-12);
+            Assert.AreEqual(1.0, targets[2].Gain, 1e-12);
+            Assert.AreEqual(1.0, targets[3].Gain, 1e-12);
         }
 
         [Test]
-        public void SparseLeavesOutTheBaseAttackLayerUnlessPlayed()
+        public void TheNextTurnTakesEarlierLayersToHalfGainAndKeepsTheAlly()
         {
-            var plan = new LivePlan("keena");
-            plan.ResetTurn(null);
-            CollectionAssert.AreEqual(new[] { "keena_guard" }, plan.Targets(sparse: true).Select(t => t.Name).ToArray());
-            plan.PlayCard(CardType.Attack, loud: false, "x");
-            Assert.IsTrue(plan.Targets(sparse: true).Any(t => t.Name == "keena_attack"));
+            var plan = Started("rasp", "gravy");
+            plan.PlayCard(CardType.Attack, loud: true, "hit");
+            plan.PlayCard(CardType.Trick, loud: false, "x");
+            plan.StartTurn("gravy");
+            Assert.AreEqual(LivePlan.LoudGain * 0.5, GainOf(plan, "attack_loud"), 1e-12);
+            Assert.AreEqual(0.5, GainOf(plan, "trick_quiet"), 1e-12);
+            Assert.AreEqual(LivePlan.GravyGain, GainOf(plan, "gravy"), 1e-12);
         }
 
         [Test]
-        public void AllyCardSetsTheAllyLayerAndNewTurnResetsPlays()
+        public void LayersStayForTheWholeCombatAndAreHalvedOnlyOnce()
         {
-            var plan = new LivePlan("lathe");
-            plan.ResetTurn(null);
+            var plan = Started("rasp");
+            plan.PlayCard(CardType.Guard, loud: false, "x");
+            for (int turn = 0; turn < 5; turn++) plan.StartTurn(null);
+            var targets = plan.Targets();
+            CollectionAssert.AreEqual(new[] { "guard_quiet" }, targets.Select(t => t.Name).ToArray());
+            Assert.AreEqual(0.5, targets[0].Gain, 1e-12);
+        }
+
+        [Test]
+        public void ReplayingATypeInTheNewTurnTakesItsLayerBackToFullGain()
+        {
+            var plan = Started("rasp");
+            plan.PlayCard(CardType.Attack, loud: false, "hit");
+            plan.PlayCard(CardType.Guard, loud: false, "x");
+            plan.StartTurn(null);
+            plan.PlayCard(CardType.Attack, loud: false, "hit");
+            Assert.AreEqual(1.0, GainOf(plan, "attack_quiet"), 1e-12);
+            Assert.AreEqual(0.5, GainOf(plan, "guard_quiet"), 1e-12);
+        }
+
+        [Test]
+        public void ALoudThenAQuietCardInTheSameTurnStaysLoudButTheLatestTurnWins()
+        {
+            var plan = Started("rasp");
+            plan.PlayCard(CardType.Attack, loud: true, "hit");
+            plan.PlayCard(CardType.Attack, loud: false, "hit");
+            CollectionAssert.AreEqual(new[] { "attack_loud" }, plan.Targets().Select(t => t.Name).ToArray());
+            plan.StartTurn(null);
+            plan.PlayCard(CardType.Attack, loud: false, "hit");
+            CollectionAssert.AreEqual(new[] { "attack_quiet" }, plan.Targets().Select(t => t.Name).ToArray());
+            Assert.AreEqual(1.0, GainOf(plan, "attack_quiet"), 1e-12);
+        }
+
+        [Test]
+        public void AllyCardSetsTheAllyLayerAndNewTurnTakesTheAllyOnStage()
+        {
+            var plan = Started("lathe");
             plan.PlayCard(CardType.Ally, false, "fen");
             plan.PlayCard(CardType.Anthem, false, "x");
             Assert.IsTrue(plan.Targets().Any(t => t.Name == "lathe_fen"));
-            plan.ResetTurn("fen");
-            CollectionAssert.AreEqual(new[] { "lathe_attack", "lathe_guard", "lathe_fen" }, plan.Targets().Select(t => t.Name).ToArray());
+            plan.StartTurn("dorsey");
+            CollectionAssert.AreEqual(new[] { "lathe_anthem", "lathe_dorsey" }, plan.Targets().Select(t => t.Name).ToArray());
+        }
+
+        [Test]
+        public void StatusCardsChangeNothing()
+        {
+            var plan = Started("rasp");
+            plan.PlayCard(CardType.Status, false, "daze");
+            CollectionAssert.AreEqual(new[] { "guard_quiet" }, plan.Targets().Select(t => t.Name).ToArray());
+        }
+
+        [Test]
+        public void TheCeilingScalesTheMixOnlyAboveTheLimit()
+        {
+            Assert.AreEqual(1.0, LivePlan.CeilingScale(LivePlan.MixCeiling));
+            Assert.AreEqual(0.5, LivePlan.CeilingScale(LivePlan.MixCeiling * 2), 1e-12);
         }
     }
 }
