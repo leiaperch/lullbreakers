@@ -131,7 +131,7 @@ namespace Lullbreakers.EditorTools
             try
             {
                 Lullbreakers.Game.Motion.ForceReduced(true);
-                foreach (string id in new[] { "silt", "lathe", "rasp" })
+                foreach (string id in new[] { "silt", "pager", "lathe", "rasp" })
                 {
                     var app = GameApp.Create(TrophyStore());
                     try
