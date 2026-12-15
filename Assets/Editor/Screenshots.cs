@@ -124,6 +124,32 @@ namespace Lullbreakers.EditorTools
             }
         }
 
+        /// <summary>L'écran de choix du champion, tous ouverts, avec Silt, Lathe et Rasp au centre (choix-id.png).</summary>
+        public static void CaptureChoice()
+        {
+            Directory.CreateDirectory(OutDir);
+            try
+            {
+                Lullbreakers.Game.Motion.ForceReduced(true);
+                foreach (string id in new[] { "silt", "lathe", "rasp" })
+                {
+                    var app = GameApp.Create(TrophyStore());
+                    try
+                    {
+                        var column = app.Content.GetComponentsInChildren<PosterColumn>(true).FirstOrDefault();
+                        if (column == null) throw new System.InvalidOperationException("colonne d'affiches introuvable");
+                        column.Scrub(-1f);
+                        column.GoToFace(Lullbreakers.Game.GameText.Champions.ToList().FindIndex(c => c.Id == id));
+                        Write(app, "choix-" + id);
+                    }
+                    finally { Object.DestroyImmediate(app.gameObject); }
+                }
+                Debug.Log("[Screenshots] fait");
+            }
+            catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }
+            finally { EditorApplication.Exit(0); }
+        }
+
         private static MemoryStore TrophyStore()
         {
             var p = Lullbreakers.Engine.ProfileRules.NewProfile(0);

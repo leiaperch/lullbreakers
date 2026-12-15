@@ -381,6 +381,9 @@ namespace Lullbreakers.Game
             var nameBand = Fill(flyer, "FlyerName", 0f, H - 22f * F, W, 22f * F, Pal.Ink);
             Txt(nameBand, Faces[id].Genre.ToUpperInvariant(), 13f * F, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W, 22f * F);
             face.FlyerName = nameBand.gameObject;
+            // Tampon de l'affiche : sur le calque de l'affiche, sous la découpe (.pc-flyer-tag du proto), donc jamais sur le champion.
+            var live = Fill(flyer, "Live", 6f * F, 6f * F, 68f * F, 11f * F, Cream, -3f);
+            Txt(live, "LIVE / NO PERMIT", 6.35f * F, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 68f * F, 11f * F);
             face.Left = Half(slot, id, false);
             face.Right = Half(slot, id, true);
             // Découpe : 112 % de la hauteur de l'affiche, calée en bas et centrée, elle dépasse en haut (.pc-cutout du proto).
@@ -399,8 +402,6 @@ namespace Lullbreakers.Game
             face.Tag = tagRoot.gameObject.AddComponent<CanvasGroup>();
             face.Tag.alpha = 0f;
             face.Tag.blocksRaycasts = false;
-            var live = Fill(tagRoot, "Live", 18.5f * F, -3f * F, 90f * F, 14f * F, Cream);
-            Txt(live, "LIVE / NO PERMIT", 7.5f * F, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 90f * F, 14f * F);
             var tag = Fill(tagRoot, "NameTag", 2.5f * F, 148f * F, 92f * F, 33f * F, Pal.AccentOf(id), -2f);
             Txt(tag, Cards.Champions[id].Name.ToUpperInvariant(), 26f * F, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 92f * F, 33f * F);
             return face;
