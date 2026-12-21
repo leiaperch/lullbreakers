@@ -79,6 +79,7 @@ namespace Lullbreakers.Game
             }
             app.Render();
             if (app._view == View.Loading) app.StartLoading();
+            GameServices.SetDelivery(app.CreditPack);
             if (withCamera && Application.isPlaying) GameServices.Start();
             return app;
         }

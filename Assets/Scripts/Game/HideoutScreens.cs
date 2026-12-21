@@ -22,6 +22,9 @@ namespace Lullbreakers.Game
         private const int GalleryColumns = 3;
         private const long MillisPerMinute = 60000L;
         private const string AdNote = "No ad available right now.";
+        private const string StoreOffNote = "Google Play is not reachable right now.";
+        /// <summary>Valeur de PurchaseFailureReason.UserCancelled telle que le service d'achat la rend.</summary>
+        private const string CancelledReason = "UserCancelled";
         private static readonly Color Disabled = new Color32(0x55, 0x55, 0x58, 255);
 
         private Profile _profile;
@@ -35,6 +38,7 @@ namespace Lullbreakers.Game
         private string _note;
         private string _detail;
         private string _confirm;
+        private bool _buying;
         private View _helpFrom = View.Menu;
 
         // ---- compte ---------------------------------------------------------
@@ -397,8 +401,9 @@ namespace Lullbreakers.Game
             Shelf(list, "Run bonuses", "rare");
             foreach (string kind in ProfileConstants.BonusKinds) BonusOffer(list, p, kind);
             Shelf(list, "Cassette packs", "cassette");
-            Ui.Label(list, ProfileConstants.PacksNote + ".", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
-            foreach (var pack in ProfileConstants.CassettePacks) PackRow(list, pack);
+            var store = GameServices.Purchases;
+            if (!store.IsReady) Ui.Label(list, StoreOffNote, Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
+            foreach (var pack in store.Packs) PackRow(list, pack, store.IsReady);
             Note(sheet);
             BackButton(sheet);
         }
@@ -456,10 +461,34 @@ namespace Lullbreakers.Game
             WithIcon(SideAction(row, "buy:" + kind, $"Buy for {price} cassettes", can, () => Spend(q => ProfileRules.BuyBonus(q, kind), BonusName(kind) + " is in reserve.")), "cassette");
         }
 
-        private void PackRow(Transform list, ProfileConstants.CassettePack pack)
+        /// <summary>Un paquet au prix localisé par Google Play ; le crédit arrive par <see cref="CreditPack"/>, pas par ce rappel.</summary>
+        private void PackRow(Transform list, CoinPack pack, bool storeReady)
         {
-            var row = OfferRow(list, "pack:" + pack.Id, Art.Icon("cassette"), $"{pack.Cassettes} cassettes", pack.Price);
-            WithIcon(SideAction(row, "buy:" + pack.Id, pack.Price, false, null), "cassette");
+            string price = pack.Price.Length > 0 ? pack.Price : "Buy";
+            var row = OfferRow(list, "pack:" + pack.Id, Art.Icon("cassette"), $"{pack.Coins} cassettes", pack.Price);
+            WithIcon(SideAction(row, "buy:" + pack.Id, _buying ? "Waiting for the store" : price, storeReady && !_buying, () => BuyPack(pack.Id)), "cassette");
+        }
+
+        private void BuyPack(string id)
+        {
+            _buying = true;
+            _note = null;
+            Render();
+            GameServices.Purchases.Buy(id, (coins, error) =>
+            {
+                _buying = false;
+                if (error != null) _note = error == CancelledReason ? "Purchase cancelled." : $"Purchase failed ({error}).";
+                Render();
+            });
+        }
+
+        /// <summary>Crédite un paquet payé et l'écrit tout de suite sur le disque, avant que le magasin ne le consomme.</summary>
+        private void CreditPack(int coins)
+        {
+            Mutate(q => ProfileRules.AddCassettes(q, coins));
+            PlayerPrefs.Save();
+            _note = $"{coins} cassettes added.";
+            Render();
         }
 
         // ---- galerie des champions ------------------------------------------

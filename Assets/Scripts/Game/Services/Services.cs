@@ -14,7 +14,7 @@ namespace Lullbreakers.Game
         public string Currency = "";
     }
 
-    /// <summary>Identifiants placeholder des paquets de monnaie, à remplacer par ceux de la Play Console.</summary>
+    /// <summary>Paquets de cassettes, aux identifiants et quantités des produits de la Play Console.</summary>
     public static class CoinPacks
     {
         public const string Small = "lb_coins_small";
@@ -105,8 +105,34 @@ namespace Lullbreakers.Game
             _started = false;
         }
 
+        private static Action<int> _deliver;
+        private static int _undelivered;
+
         /// <summary>Remet les faux (tests).</summary>
-        public static void UseFakes() => Install(new FakeConsentService(), new FakeAdsService(), new FakePurchaseService(), new NullCrashReporter(), new FakeAnalyticsSink());
+        public static void UseFakes()
+        {
+            Install(new FakeConsentService(), new FakeAdsService(), new FakePurchaseService(), new NullCrashReporter(), new FakeAnalyticsSink());
+            _deliver = null;
+            _undelivered = 0;
+        }
+
+        /// <summary>Branche le crédit des cassettes payées ; verse aussitôt ce qui est arrivé avant.</summary>
+        public static void SetDelivery(Action<int> deliver)
+        {
+            _deliver = deliver;
+            if (deliver == null || _undelivered == 0) return;
+            int coins = _undelivered;
+            _undelivered = 0;
+            deliver(coins);
+        }
+
+        /// <summary>Crédite un paquet payé, y compris un achat rendu par le magasin au démarrage hors de tout appui.</summary>
+        public static void Deliver(int coins)
+        {
+            if (coins <= 0) return;
+            if (_deliver == null) _undelivered += coins;
+            else _deliver(coins);
+        }
 
         public static void Track(string name, params AnalyticsParam[] parameters) => Analytics.Log(name, parameters);
 
@@ -216,6 +242,7 @@ namespace Lullbreakers.Game
             var pack = _packs.Find(p => p.Id == productId);
             if (!IsReady || pack == null) { done?.Invoke(0, "unknown product"); return; }
             GameServices.TrackPackPurchase(pack.Id, pack.Amount, pack.Currency);
+            GameServices.Deliver(pack.Coins);
             done?.Invoke(pack.Coins, null);
         }
 

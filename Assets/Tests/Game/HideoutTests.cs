@@ -102,7 +102,26 @@ namespace Lullbreakers.Game.Tests
             Assert.IsTrue(Click("buy:pager"), "le Dealer vend un champion en un appui, comme le proto");
             CollectionAssert.Contains(Account().Unlocked, "pager");
             Assert.AreEqual(140, Account().Cassettes);
-            Assert.IsFalse(Named("buy:pack-small").interactable, "les packs payants restent fermés");
+            Assert.IsFalse(Named("buy:" + CoinPacks.Small).interactable, "magasin pas prêt, paquet fermé");
+        }
+
+        [Test]
+        public void DealerSellsCassettePacksThroughTheStore()
+        {
+            GameServices.Purchases.Initialize(null);
+            Open();
+            _app.ShowForTest("dealer");
+            Assert.IsTrue(Click("buy:" + CoinPacks.Medium));
+            Assert.AreEqual(550, Account().Cassettes);
+            Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>(false).Any(t => t.text == "550 CASSETTES ADDED."), "la note en gras passe en capitales");
+        }
+
+        [Test]
+        public void PurchaseReturnedBeforeTheAppOpensIsCredited()
+        {
+            GameServices.Deliver(100);
+            Open();
+            Assert.AreEqual(100, Account().Cassettes, "achat rendu par Play au démarrage");
         }
 
         [Test]

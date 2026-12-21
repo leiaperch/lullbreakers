@@ -7,7 +7,7 @@ using UnityEngine.Purchasing.Extension;
 
 namespace Lullbreakers.Services.Android
 {
-    /// <summary>Unity IAP sur Google Play Billing, paquets de monnaie consommables aux identifiants placeholder.</summary>
+    /// <summary>Unity IAP sur Google Play Billing, paquets de cassettes consommables ; le crédit passe par <see cref="GameServices.Deliver"/>.</summary>
     public sealed class PlayBillingPurchaseService : Lullbreakers.Game.IPurchaseService, IDetailedStoreListener
     {
         private readonly List<CoinPack> _packs = CoinPacks.Defaults();
@@ -62,6 +62,7 @@ namespace Lullbreakers.Services.Android
             {
                 if (args.purchasedProduct.metadata != null) Price(pack, args.purchasedProduct);
                 GameServices.TrackPackPurchase(pack.Id, pack.Amount, pack.Currency);
+                GameServices.Deliver(pack.Coins);
             }
             done?.Invoke(pack?.Coins ?? 0, pack == null ? "unknown product" : null);
             return PurchaseProcessingResult.Complete;

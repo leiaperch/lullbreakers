@@ -75,21 +75,6 @@ namespace Lullbreakers.Engine
         public static readonly IReadOnlyDictionary<string, int> BonusPrices = new Dictionary<string, int> { [RareCard] = 60, [ExtraLife] = 80, [StartGoldBonus] = 40 };
         public const int StartGold = 40;
 
-        public sealed class CassettePack
-        {
-            public string Id;
-            public int Cassettes;
-            public string Price;
-        }
-
-        public static readonly IReadOnlyList<CassettePack> CassettePacks = new[]
-        {
-            new CassettePack { Id = "pack-small", Cassettes = 120, Price = "€0.99" },
-            new CassettePack { Id = "pack-medium", Cassettes = 650, Price = "€4.99" },
-            new CassettePack { Id = "pack-large", Cassettes = 1400, Price = "€9.99" },
-        };
-        public const string PacksNote = "Payments arrive with the store version";
-
         public const int FreeOfferCassettes = 30;
 
         public const int MaxReserveLives = 3;
