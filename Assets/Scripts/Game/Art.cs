@@ -131,6 +131,15 @@ namespace Lullbreakers.Game
 
         public static Sprite Champion(string id) => Load("champions/" + id);
 
+        /// <summary>Découpe en pied propre à une pose (proto : stageUrl) : `champions/<id>_alt` ou `_alt2` ; null tant que le fichier manque.</summary>
+        public static Sprite Stage(string id, string pose) => pose == Equipment.Default ? Champion(id) : Load("champions/" + id + Suffix(pose));
+
+        /// <summary>Découpe en pied de la pose, ou celle d'origine tant que la pose n'a pas la sienne.</summary>
+        public static Sprite Champion(string id, string pose) => Stage(id, pose) ?? Champion(id);
+
+        /// <summary>Affiche de concert d'une variante, ou celle d'origine si la variante manque.</summary>
+        public static Sprite Flyer(string id, string variant) => (variant == Equipment.Default ? null : Load("flyers/" + id + Suffix(variant))) ?? Flyer(id);
+
         /// <summary>Affiche de concert d'un champion (face de la colonne du titre).</summary>
         public static Sprite Flyer(string id) => Load("flyers/" + id);
 

@@ -374,10 +374,20 @@ namespace Lullbreakers.Game
             face.Slot = slot;
             Fill(slot, "Border", -1.5f * F, -1.5f * F, W + 3f * F, H + 3f * F, Pal.Ink);
             var flyer = Box(slot, "Flyer", 0f, 0f, W, H);
+            var worn = ProfileRules.EquippedOf(_profile, id);
+            // La pose portée n'est pas celle imprimée sur l'affiche portée : l'affiche est recomposée, décor puis pose au même cadre (proto : flyerArt).
+            bool composed = worn.Pose != worn.Backdrop;
             var flyerImg = flyer.gameObject.AddComponent<Image>();
-            flyerImg.sprite = Art.Flyer(id);
+            flyerImg.sprite = composed ? Art.Backdrop(id, worn.Backdrop) ?? Art.Flyer(id) : Art.Flyer(id, worn.Backdrop);
             flyerImg.color = Color.white;
             flyerImg.raycastTarget = false;
+            var flyerPose = composed ? Art.Pose(id, worn.Pose) : null;
+            if (flyerPose != null)
+            {
+                var poseImg = Box(flyer, "FlyerPose", 0f, 0f, W, H).gameObject.AddComponent<Image>();
+                poseImg.sprite = flyerPose;
+                poseImg.raycastTarget = false;
+            }
             var nameBand = Fill(flyer, "FlyerName", 0f, H - 22f * F, W, 22f * F, Pal.Ink);
             Txt(nameBand, Faces[id].Genre.ToUpperInvariant(), 13f * F, Zine.Marker, Cream, TextAnchor.MiddleCenter, 0f, 0f, W, 22f * F);
             face.FlyerName = nameBand.gameObject;
@@ -387,10 +397,15 @@ namespace Lullbreakers.Game
             face.Left = Half(slot, id, false);
             face.Right = Half(slot, id, true);
             // Découpe : 112 % de la hauteur de l'affiche, calée en bas et centrée, elle dépasse en haut (.pc-cutout du proto).
-            var cut = Box(slot, "Cutout", -0.1f * W, -0.12f * H, 1.2f * W, 1.12f * H);
+            // Une pose sans découpe en pied garde le cadre de l'affiche : elle sort de l'affiche sur place (.pc-cutout.is-pose du proto).
+            var ownStage = Art.Stage(id, worn.Pose);
+            var framePose = ownStage == null ? Art.Pose(id, worn.Pose) : null;
+            var cut = framePose != null
+                ? Box(slot, "Cutout", 0f, 0f, W, H)
+                : Box(slot, "Cutout", -0.1f * W, -0.12f * H, 1.2f * W, 1.12f * H);
             face.Cutout = cut.gameObject.AddComponent<Image>();
-            face.Cutout.sprite = Art.Champion(id);
-            face.Cutout.preserveAspect = true;
+            face.Cutout.sprite = framePose ?? Art.Champion(id, worn.Pose);
+            face.Cutout.preserveAspect = framePose == null;
             face.Cutout.raycastTarget = false;
             if (!ProfileRules.IsUnlocked(_profile, id))
             {

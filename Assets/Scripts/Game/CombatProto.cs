@@ -407,7 +407,7 @@ namespace Lullbreakers.Game
             Fill(boards, "Edge", 0f, -2f, 382f, 2f, new Color32(0x77, 0x77, 0x7C, 255));
             Fill(boards, "Rim", 0f, 0f, 382f, 3f, Pal.Ink);
             for (int i = 0; i < 8; i++) Fill(boards, "Seam", 46f + i * 48f, 3f, 2f, 35f, new Color(0f, 0f, 0f, 0.55f));
-            var stage = Art.Champion(_s.Champion);
+            var stage = Art.Champion(_s.Champion, ProfileRules.EquippedOf(_profile, _s.Champion).Pose);
             if (stage != null)
             {
                 var pic = Box(root, "Stage", 16f, 218f - TopPx, 85f, 153f, -0.6f);
