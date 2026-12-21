@@ -18,12 +18,14 @@ public final class TikTokBridge {
 
     private TikTokBridge() {}
 
-    public static void start(String androidAppId, String ttAppId) {
+    public static void start(String androidAppId, String ttAppId, String appSecret) {
         try {
             Activity activity = UnityPlayer.currentActivity;
             if (activity == null) return;
             if (!TikTokBusinessSdk.isInitialized()) {
-                TikTokBusinessSdk.TTConfig config = new TikTokBusinessSdk.TTConfig(activity.getApplicationContext())
+                TikTokBusinessSdk.TTConfig config = (appSecret == null || appSecret.isEmpty()
+                        ? new TikTokBusinessSdk.TTConfig(activity.getApplicationContext())
+                        : new TikTokBusinessSdk.TTConfig(activity.getApplicationContext(), appSecret))
                         .setAppId(androidAppId)
                         .setTTAppId(ttAppId)
                         .disableAutoIapTrack()

@@ -10,6 +10,8 @@ namespace Lullbreakers.Services.Android
     {
         public string tiktokAppId;
         public string tiktokAndroidAppId;
+        /// <summary>App Secret de l'Events Manager ; vide, le SDK démarre sans.</summary>
+        public string tiktokAppSecret;
 
         private const string Resource = "AttributionIds";
 
@@ -33,7 +35,7 @@ namespace Lullbreakers.Services.Android
 
         public TikTokAttributionClient(AttributionIds ids) => _ids = ids;
 
-        public void Start() => Call("start", _ids.tiktokAndroidAppId, _ids.tiktokAppId);
+        public void Start() => Call("start", _ids.tiktokAndroidAppId, _ids.tiktokAppId, _ids.tiktokAppSecret ?? "");
 
         public void Stop() => Call("stop");
 

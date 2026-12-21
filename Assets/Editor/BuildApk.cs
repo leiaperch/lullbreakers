@@ -154,6 +154,7 @@ namespace Lullbreakers.EditorTools
         private const string GoogleServicesVariable = "LB_GOOGLE_SERVICES";
         private const string ProjectGoogleServices = "Assets/google-services.json";
         private const string AttributionIdsFile = "Assets/Resources/AttributionIds.txt";
+        private const string TikTokSecretVariable = "LB_TIKTOK_SECRET";
         /// <summary>Fichiers que les outils Firebase tirent de google-services.json au moment du build.</summary>
         private static readonly string[] GeneratedFirebaseFiles = { "Assets/StreamingAssets/google-services-desktop.json", "Assets/Plugins/Android/FirebaseApp.androidlib" };
 
@@ -181,6 +182,8 @@ namespace Lullbreakers.EditorTools
             public string rewardedUnitId;
             public string tiktokAppId;
             public string tiktokAndroidAppId;
+            /// <summary>Lu dans LB_TIKTOK_SECRET, jamais dans le fichier versionné.</summary>
+            public string tiktokAppSecret;
         }
 
         [Serializable] private sealed class GoogleServices { public GoogleProjectInfo project_info; public GoogleClient[] client; }
@@ -271,6 +274,9 @@ namespace Lullbreakers.EditorTools
             {
                 Validate("tiktokAppId", config.tiktokAppId, TikTokAppIdPattern, "TikTok App ID de l'Events Manager, 10 à 20 chiffres", path);
                 Validate("tiktokAndroidAppId", config.tiktokAndroidAppId, AndroidAppIdPattern, "App ID Android de l'Events Manager, de la forme com.exemple.jeu", path);
+                config.tiktokAppSecret = Environment.GetEnvironmentVariable(TikTokSecretVariable) ?? "";
+                if (config.tiktokAppSecret.Length == 0)
+                    Debug.LogWarning($"[BuildRelease] {TikTokSecretVariable} est vide : le SDK TikTok démarre sans App Secret.");
             }
             else
             {
@@ -333,7 +339,7 @@ namespace Lullbreakers.EditorTools
                 if (File.Exists(AttributionIdsFile)) AssetDatabase.DeleteAsset(AttributionIdsFile);
                 return;
             }
-            File.WriteAllText(AttributionIdsFile, JsonUtility.ToJson(new ReleaseConfig { tiktokAppId = config.tiktokAppId, tiktokAndroidAppId = config.tiktokAndroidAppId }));
+            File.WriteAllText(AttributionIdsFile, JsonUtility.ToJson(new ReleaseConfig { tiktokAppId = config.tiktokAppId, tiktokAndroidAppId = config.tiktokAndroidAppId, tiktokAppSecret = config.tiktokAppSecret }));
             AssetDatabase.Refresh();
         }
 
