@@ -251,6 +251,7 @@ namespace Lullbreakers.Game
         private void Persist()
         {
             if (_s == null || _store == null || _fight != null) return;
+            TrackFirstFights();
             if (_s.Run.Stage == MapStage.End)
             {
                 _store.Clear();
@@ -278,6 +279,7 @@ namespace Lullbreakers.Game
             _doubled = false;
             _s.Heard += OnHeard;
             _recorded = false;
+            SkipTrackedFights();
             _view = View.Run;
             _overlayKind = null;
             GameServices.Track(AnalyticsEvents.RunStart, new AnalyticsParam(AnalyticsEvents.Champion, champion), new AnalyticsParam(AnalyticsEvents.Mode, ModeOf(_s)));
@@ -310,6 +312,7 @@ namespace Lullbreakers.Game
             _s = restored;
             _s.Heard += OnHeard;
             _recorded = false;
+            SkipTrackedFights();
             _view = View.Run;
             Render();
         }
@@ -338,7 +341,7 @@ namespace Lullbreakers.Game
         /// <summary>Ouvre l'écran de sélection sur ce champion, sans animation d'entrée.</summary>
         private void ShowSelect(string champion)
         {
-            _champion = champion;
+            ShowPoster(champion);
             _view = View.Menu;
             _columnReady = true;
             _column.Target = ChampionIndex(champion);
@@ -382,7 +385,7 @@ namespace Lullbreakers.Game
 
         private void Render()
         {
-            Pal.SetChampion(_view == View.Run && _s != null ? _s.Champion : _champion);
+            Pal.SetChampion(_view == View.Run && _s != null ? _s.Champion : _view == View.Menu ? ShownPoster : _champion);
             if (ScreenName != "combat") ClearLull();
             if (_clip != null && ScreenName != "end") DisposeClip();
             Clear(_content);

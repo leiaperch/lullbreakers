@@ -59,6 +59,7 @@ namespace Lullbreakers.Game
             _s = new GameSession((uint)_seeds.Next(1, int.MaxValue), champion);
             _s.Heard += OnHeard;
             _s.StartGuided();
+            GameServices.Track(AnalyticsEvents.TutorialBegin, new AnalyticsParam(AnalyticsEvents.Champion, champion));
             _recorded = true;
             _gains = default;
             _doubled = false;

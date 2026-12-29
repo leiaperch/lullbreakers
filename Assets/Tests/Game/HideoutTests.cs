@@ -188,6 +188,35 @@ namespace Lullbreakers.Game.Tests
         }
 
         [Test]
+        public void ComingChampionsHaveALockedPosterInTheColumn()
+        {
+            Open();
+            foreach (var (id, name) in new[] { ("rudie", "RUDIE"), ("knell", "KNELL"), ("veil", "VEIL") })
+            {
+                _app.SelectForTest(id);
+                Assert.IsFalse(GameText.Champions.Any(c => c.Id == id), id + " n'est pas jouable");
+                var face = _app.Content.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "Face:" + id);
+                var texts = face.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+                CollectionAssert.IsSubsetOf(new[] { "COMING SOON", name }, texts);
+                CollectionAssert.DoesNotContain(texts, "LOCKED");
+                Assert.IsNotNull(face.GetComponentsInChildren<Image>(true).Single(i => i.name == "Cutout").sprite, id + " a son visage");
+                var buttons = _app.Content.GetComponentsInChildren<Button>(false);
+                Assert.IsFalse(buttons.Single(b => b.name == "soon").interactable);
+                Assert.IsFalse(buttons.Any(b => b.name == "start" || b.name == "unlock" || b.name == "locked" || b.name == "try-fight"), id);
+            }
+        }
+
+        [Test]
+        public void HelpFromAComingPosterOffersAPlayableChampion()
+        {
+            Open();
+            _app.SelectForTest("rasp");
+            _app.SelectForTest("knell");
+            Assert.IsTrue(Click("help"));
+            Assert.IsTrue(_app.Content.GetComponentsInChildren<Text>(false).Any(t => t.text.ToLowerInvariant().Contains("practice fight with rasp")));
+        }
+
+        [Test]
         public void ChampionDetailAsksTwicePressesToUnlock()
         {
             Give(p => p.Cassettes = ProfileConstants.ChampionPrice);

@@ -59,3 +59,8 @@ node_modules/
 # Dépôt local que le Android Resolver régénère à chaque résolution (srcaar de Firebase convertis en aar)
 /Assets/GeneratedLocalRepo/
 /Assets/GeneratedLocalRepo.meta
+
+
+# Fichiers de travail des visuels et des pubs (le profil de navigateur contient des sessions)
+/Store/*/work/
+/Store/play.zip

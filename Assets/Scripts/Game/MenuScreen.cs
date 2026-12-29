@@ -29,6 +29,9 @@ namespace Lullbreakers.Game
             ["crank"] = new Face { Notice = "NOTICE 97-B", Lines = new[] { "SIRENS PROTECT YOU", "SCRAP IS CITY PROPERTY" }, Genre = "Nu metal", Mechanic = "Sample the enemy's next move, Remix it, play it back at them." },
             ["pager"] = new Face { Notice = "NOTICE 104-B", Lines = new[] { "TUNE TO CITY RADIO", "NO UNLICENSED SIGNALS" }, Genre = "Electronicore", Mechanic = "Plug effects into the Rack: filters weaken enemies, effects boost you." },
             ["silt"] = new Face { Notice = "NOTICE 111-B", Lines = new[] { "KEEP MOVING, CITIZEN", "NO STANDING IN THE TUNNEL" }, Genre = "Doom", Mechanic = "Sludge clings to enemies: at 4 or more, an enemy loses its next action. Heavy cards hit harder per Sludge." },
+            ["rudie"] = new Face { Notice = "NOTICE 118-B", Lines = new[] { "MARCH IN STEP, SUNDAY AND ALWAYS", "ONE BAND, ONE PARK" }, Genre = "Ska", Mechanic = "Rudie joins the lineup in a later update." },
+            ["knell"] = new Face { Notice = "NOTICE 125-B", Lines = new[] { "TIMBER IS PROGRESS", "DEAD WOOD STAYS DEAD" }, Genre = "Black metal", Mechanic = "Knell joins the lineup in a later update." },
+            ["veil"] = new Face { Notice = "NOTICE 132-B", Lines = new[] { "ALL TRANSFERS ARE FINAL", "FOG IS NOT A PERMIT" }, Genre = "Shoegaze", Mechanic = "Veil joins the lineup in a later update." },
         };
 
 
@@ -45,6 +48,9 @@ namespace Lullbreakers.Game
             ["crank"] = new[] { "Never been in the city. Heard the parking's terrible.", "Don't touch my tools. Don't look at my tools.", "[grunts] Fine. I'll go. Complaining the whole way." },
             ["pager"] = new[] { "Last pirate on air. My ratings? Illegal.", "The city filters everything. I filter the city. Fair's fair.", "Silence? Sounds like a skill issue." },
             ["silt"] = new[] { "No rush. River's not going anywhere.", "They always come running. I always sit.", "Fish don't bite if you shout." },
+            ["rudie"] = new[] { "Stand up straight before you talk to me, young man.", "You came for a lesson? Good, because class starts tonight.", "The stew is on and the horns are polished, so who's late?" },
+            ["knell"] = new[] { "The crows told me you'd come.", "I don't remember you, and that's fine.", "Can you hear the roots? They're awake." },
+            ["veil"] = new[] { "Okay, love, you're on in five.", "Where's my exit? Oh, there it is, brilliant.", "So I said to the guard, right, I said... anyway, long story." },
         };
 
         /// <summary>Fichiers de public/voix/slogans, dans l'ordre des deux slogans imprimés de chaque affiche.</summary>
@@ -81,7 +87,7 @@ namespace Lullbreakers.Game
 
         private void OnColumnArrive(int index)
         {
-            string id = GameText.Champions[index].Id;
+            string id = ComingSoon.Posters[index];
             var lines = StopLines[id];
             _column.LastLine.TryGetValue(id, out int last);
             int next = (last + 1 + Random.Range(0, lines.Length - 1)) % lines.Length;
@@ -89,28 +95,29 @@ namespace Lullbreakers.Game
             bool fresh = !_column.Torn.Contains(id);
             if (fresh && SloganIds.TryGetValue(id, out var slogans)) VoicePlayer.Announce(slogans[Random.Range(0, slogans.Length)]);
             VoicePlayer.Reply(id, $"{id}_select_{next + 1:00}", fresh);
-            _champion = id;
+            ShowPoster(id);
             _column.PendingReveal = true;
             Render();
         }
 
         private int ChampionIndex(string id)
         {
-            for (int i = 0; i < GameText.Champions.Count; i++) if (GameText.Champions[i].Id == id) return i;
+            for (int i = 0; i < ComingSoon.Posters.Count; i++) if (ComingSoon.Posters[i] == id) return i;
             return 0;
         }
 
         private void StepChampion(int delta)
         {
             if (_posters != null) { _posters.Go(delta); return; }
-            int n = GameText.Champions.Count;
-            _champion = GameText.Champions[(ChampionIndex(_champion) + delta + n) % n].Id;
+            int n = ComingSoon.Posters.Count;
+            ShowPoster(ComingSoon.Posters[(ChampionIndex(ShownPoster) + delta + n) % n]);
             Render();
         }
 
         private void BuildMenu()
         {
-            string shown = GameText.Champions[ChampionIndex(_champion)].Id;
+            string shown = ComingSoon.Posters[ChampionIndex(ShownPoster)];
+            bool soon = ComingSoon.Has(shown);
             _menuExtra = !ProfileRules.IsUnlocked(_profile, shown) && Guides.Has(shown) ? TryExtra : 0f;
             var root = MenuScroller(_content);
             const float Y = 66f - TopPx;
@@ -128,31 +135,30 @@ namespace Lullbreakers.Game
             bool saved = !string.IsNullOrEmpty(_store.Load());
             var helpButton = MenuButton(root, "help", "How to play", 166f, 233f - TopPx, 117f, 44f, 14.4f, false, () => OpenHelp(View.Menu));
             BuildBring(root);
-            var info = GameText.Champions[ChampionIndex(_champion)];
-            var face = Faces[info.Id];
+            var face = Faces[shown];
             var panel = Fill(root, "Select", 30f, PanelY - TopPx, 390f, 578f, Pal.Accent);
             Ink(panel.gameObject, 3f, 0f);
-            BuildPosters(root, info.Id);
+            BuildPosters(root, shown);
             helpButton.transform.SetAsLastSibling();
             MenuButton(root, "prev", "‹", 36f, 549f - TopPx, ArrowSize, ArrowSize, 30.4f, false, () => StepChampion(-1));
             MenuButton(root, "next", "›", 370f, 549f - TopPx, ArrowSize, ArrowSize, 30.4f, false, () => StepChampion(1));
             var bubble = Sheet(root, "Bubble", 36f, 763f - TopPx, 378f, 92f, Cream, 0f, false, false, 0f, 8);
             Ink(bubble.gameObject, 2.4f, 0f);
-            Words(bubble, BubbleLine(info.Id), 15.2f, 16f, 12f, 346f);
-            bool locked = !ProfileRules.IsUnlocked(_profile, info.Id);
-            var action = locked
-                ? LockedAction(root, info.Id)
+            Words(bubble, BubbleLine(shown), 15.2f, 16f, 12f, 346f);
+            bool locked = !soon && !ProfileRules.IsUnlocked(_profile, shown);
+            var action = soon ? SoonAction(root) : locked
+                ? LockedAction(root, shown)
                 : MenuButton(root, "start", "", 36f, 863f - TopPx, 378f, 77f, 16f, true, () => { VoicePlayer.Reply(_champion, _champion + "_pick"); BeginRun(_champion); });
             var label = action.GetComponentInChildren<Text>();
-            if (!locked) label.text = $"Play as {Cards.Champions[info.Id].Name}";
+            if (!locked && !soon) label.text = $"Play as {Cards.Champions[shown].Name}";
             label.fontSize = Mathf.RoundToInt(16f * K);
             label.alignment = TextAnchor.UpperCenter;
             var rt = label.rectTransform;
             rt.offsetMin = new Vector2(0f, 0f);
             rt.offsetMax = new Vector2(0f, -10f * K);
-            var mech = Txt(action.transform, locked ? LockedHint(info.Id) : face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 16f, 36f, 346f, 32f);
+            var mech = Txt(action.transform, locked ? LockedHint(shown) : face.Mechanic, 12.8f, Ui.Font, Color.white, TextAnchor.UpperCenter, 16f, 36f, 346f, 32f);
             mech.horizontalOverflow = HorizontalWrapMode.Wrap;
-            if (_menuExtra > 0f) MenuButton(root, "try-fight", Guides.TryLabel, 36f, 947f - TopPx, 378f, 44f, 14.4f, false, () => StartGuided(info.Id));
+            if (_menuExtra > 0f) MenuButton(root, "try-fight", Guides.TryLabel, 36f, 947f - TopPx, 378f, 44f, 14.4f, false, () => StartGuided(shown));
             else if (_note != null) Txt(root, _note, 13f, Ui.Font, Pal.Ink, TextAnchor.MiddleCenter, 30f, 947f - TopPx, 390f, 40f).horizontalOverflow = HorizontalWrapMode.Wrap;
             MenuButton(root, "hub", "Back to the hideout", 30f, 993f + _menuExtra - TopPx, 194f, 44f, 14.4f, false, ToHub);
             if (saved) MenuButton(root, "continue", "Continue run", 230f, 993f + _menuExtra - TopPx, 190f, 44f, 14.4f, true, ContinueRun);
@@ -303,7 +309,7 @@ namespace Lullbreakers.Game
 
         private void BuildPosters(Transform root, string id)
         {
-            int n = GameText.Champions.Count;
+            int n = ComingSoon.Posters.Count;
             if (!_columnReady)
             {
                 _columnReady = true;
@@ -315,7 +321,7 @@ namespace Lullbreakers.Game
             hit.color = new Color(0f, 0f, 0f, 0f);
             _posters = stage.gameObject.AddComponent<PosterColumn>();
             var faces = new ColumnFace[n];
-            for (int i = 0; i < n; i++) faces[i] = BuildFace(stage, GameText.Champions[i].Id);
+            for (int i = 0; i < n; i++) faces[i] = BuildFace(stage, ComingSoon.Posters[i]);
             var flash = Ui.Node(stage, "Flash");
             flash.anchorMin = flash.anchorMax = new Vector2(0.5f, 0.5f);
             flash.sizeDelta = new Vector2(310f * K, 310f * K);
@@ -407,7 +413,12 @@ namespace Lullbreakers.Game
             face.Cutout.sprite = framePose ?? Art.Champion(id, worn.Pose);
             face.Cutout.preserveAspect = framePose == null;
             face.Cutout.raycastTarget = false;
-            if (!ProfileRules.IsUnlocked(_profile, id))
+            if (ComingSoon.Has(id))
+            {
+                face.Cutout.color = SoonTint;
+                SoonBand(slot, F);
+            }
+            else if (!ProfileRules.IsUnlocked(_profile, id))
             {
                 face.Cutout.color = new Color(0.22f, 0.22f, 0.24f, 1f);
                 var lockBand = Fill(slot, "Locked", 14f * F, 6f * F, W - 28f * F, 22f * F, Pal.Ink, -2f);
@@ -418,7 +429,7 @@ namespace Lullbreakers.Game
             face.Tag.alpha = 0f;
             face.Tag.blocksRaycasts = false;
             var tag = Fill(tagRoot, "NameTag", 2.5f * F, 148f * F, 92f * F, 33f * F, Pal.AccentOf(id), -2f);
-            Txt(tag, Cards.Champions[id].Name.ToUpperInvariant(), 26f * F, Zine.Marker, Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 92f * F, 33f * F);
+            Txt(tag, ComingSoon.NameOf(id).ToUpperInvariant(), 26f * F, Zine.Marker, id == "knell" ? Cream : Pal.Ink, TextAnchor.MiddleCenter, 0f, 0f, 92f * F, 33f * F);
             return face;
         }
 

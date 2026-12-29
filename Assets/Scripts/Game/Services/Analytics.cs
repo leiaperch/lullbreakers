@@ -23,7 +23,10 @@ namespace Lullbreakers.Game
         public const string ChampionPurchase = "champion_purchase";
         public const string CassettePackPurchase = "cassette_pack_purchase";
         public const string RewardedAdWatched = "rewarded_ad_watched";
+        public const string TutorialBegin = "tutorial_begin";
         public const string TutorialComplete = "tutorial_complete";
+        public const string FightStart = "fight_start";
+        public const string FightEnd = "fight_end";
 
         public const string Champion = "champion";
         public const string Mode = "mode";
@@ -32,6 +35,8 @@ namespace Lullbreakers.Game
         public const string Crossroad = "crossroad";
         public const string PackId = "pack_id";
         public const string Placement = "placement";
+        public const string Fight = "fight";
+        public const string Turns = "turns";
 
         public const string ResultVictory = "victory";
         public const string ResultDefeat = "defeat";

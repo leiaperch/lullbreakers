@@ -88,10 +88,18 @@ namespace Lullbreakers.EditorTools
                 SettleSelect(app);
                 ScrollToBottom(app);
                 Write(app, "planque-selection");
-                Click(app, "prev");
+                app.SelectForTest("silt");
                 SettleSelect(app);
                 ScrollToBottom(app);
                 Write(app, "planque-selection-verrouillee");
+                foreach (string id in new[] { "rudie", "knell", "veil" })
+                {
+                    app.SelectForTest(id);
+                    SettleSelect(app);
+                    Write(app, "planque-carrousel-" + id);
+                    ScrollToBottom(app);
+                    Write(app, "planque-carrousel-" + id + "-bas");
+                }
                 Debug.Log("[Screenshots] fait");
             }
             catch (System.Exception e) { Debug.LogError("[Screenshots] echec : " + e); }

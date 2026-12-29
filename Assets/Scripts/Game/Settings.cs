@@ -97,7 +97,7 @@ namespace Lullbreakers.Game
             ActionButton(list, "restore", "Restore purchases", () => GameServices.Purchases.Restore((count, error) => Note(error ?? (count == 0 ? "No purchase to restore." : $"{count} purchase(s) restored."))));
             EraseRows(list);
             if (DebugMenuVisible) DebugRows(list);
-            var credits = Ui.Label(list, "Credits: placeholder, to be written.", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
+            var credits = Ui.Label(list, "A game by Léïa Percherancier (Altaxia).", Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
             credits.name = "credits";
             var version = Ui.Label(list, BuildLabel, Ui.Small, Pal.Ink, TextAnchor.MiddleLeft);
             version.name = "version";

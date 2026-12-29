@@ -146,7 +146,7 @@ namespace Lullbreakers.Game
         /// <summary>Chemins à charger avant l'écran titre : champions, affiches et cases de la BD.</summary>
         public static System.Collections.Generic.IEnumerable<string> WarmupPaths()
         {
-            foreach (string id in Cards.Champions.Keys)
+            foreach (string id in ComingSoon.Posters)
             {
                 yield return Root + "champions/" + id;
                 yield return Root + "flyers/" + id;

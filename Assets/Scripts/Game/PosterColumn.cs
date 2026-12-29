@@ -70,12 +70,12 @@ namespace Lullbreakers.Game
     }
 
     /// <summary>
-    /// Colonne de six affiches qui tourne comme celle du proto (posterColumn.js) : perspective simulée à plat, glissement en
+    /// Colonne d'affiches qui tourne comme celle du proto (posterColumn.js) : perspective simulée à plat, glissement en
     /// ease-out cubique, affiche de la ville déchirée une fois par face, puis à chaque arrêt la découpe, le flash et la réplique.
     /// </summary>
     public sealed class PosterColumn : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IInitializePotentialDragHandler
     {
-        public static int FaceCount => GameText.Champions.Count;
+        public static int FaceCount => ComingSoon.Posters.Count;
         public static float FaceAngle => 360f / FaceCount;
         /// <summary>Colonne du proto à 450 px de large : --pc-face-h 255 px et --pc-face-w 170 px (0,667).</summary>
         public const float FaceW = 170f, FaceH = 255f;
